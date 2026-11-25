@@ -40,15 +40,17 @@ One standardised format, BIDS-shaped, written by `standardise/default_sink.py` (
 - per trial: `_<datatype>.json` (sampling rate, ..., `Provenance`), `_channels.tsv` (types, units, good/bad),
   `_events.tsv` (one row per stimulus at onset 0 with `role` attended/ignored, `stim_file` relative to
   `/stimuli`, `stim_feature_<feature>_file` relative to the root; plus the recording's annotations);
-- per session: `scans.tsv` (condition, task and the condition factors `TrialRecord.factors` as columns),
-  `electrodes.tsv` + `coordsystem.json` for EEG positions;
+- per session: `scans.tsv` (condition, task and the condition factors `TrialRecord.factors` as columns); in the
+  datatype folder `electrodes.tsv` + `coordsystem.json` for EEG positions;
 - stimuli: audio as 32-bit float wav in `/stimuli/<modality>/`, other features (envelopes as npz with `data`/`fs`,
-  TextGrids, text) in `/derivatives/<modality>/<feature>/`; `stimuli.tsv` lists every file with fs, length, sha1;
+  TextGrids, text) in `/derivatives/cnsp_features/<modality>/<feature>/`; `stimuli.tsv` lists every file with fs,
+  length, sha1; names are percent-encoded where needed, and two stimuli can never share a file;
 - `dataset_description.json` carries the adaptor options, the git commit and the dataset.json metadata.
 `cnsp_datasets.reader.read_dataset(root)` returns a DataFrame (one row per trial file x stimulus, with
 `neural_path`, `audio_path`, `<feature>_path`, condition factors and provenance fields); `load_neural`,
 `load_feature`, `trials`, `read_events`, `read_datasets`, and `DefaultSource` / `open_source` (TrialRecords for the
-validator). The old flat format is read-only (`standardise/legacy_flat.py`); the CND sink was removed.
+validator). Factor and provenance names cannot overwrite reader columns (provenance clashes get a `prov_`
+prefix); one sink per output directory at a time. The old flat format is read-only (`standardise/legacy_flat.py`); the CND sink was removed.
 
 ### Neural data
 - **Sample rate:** native rates up to 1024 Hz are kept (never upsample). Higher rates are resampled to 1000 or
