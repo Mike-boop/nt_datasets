@@ -42,6 +42,8 @@ revised adaptors; the "Deferred" list is work agreed but not yet done.
   `TrialRecord.task` per trial (etard2019: quiet/noise/foreign/competing; accou2023, presacco2016,
   habersetzer2025, herrmann2025, karunathilake2023/2025, shan2024 speech/music, wang2025, gao2024 echo, li2025),
   and `TrialRecord.factors` (attend side, SNR, vocoder channels, ...) should replace parsing condition strings.
+  Several adaptors put condition facts into the provenance JSON (thornton2025: `attended_talker`, `story`); they
+  belong in `factors`, so the reader shows them under `condition` instead of `provenance`.
   Single-montage ear-EEG datasets (thornton2025) could name the montage in ns_type (e.g. `in-ear-eeg`).
 - Validator: per-subject circular-shift p-values (50 shifts, 0.02 resolution) depend on which tiers run (shared
   random stream), so borderline subjects can flip (thornton2025 pilot 2026-11-26: same r, 7 vs 10/19 significant).

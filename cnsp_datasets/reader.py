@@ -1,20 +1,29 @@
 """
-Read a dataset in the default standardised format (cnsp_datasets.standardise.default_sink) as a pandas DataFrame.
+Read a dataset in the default standardised format (cnsp_datasets.standardise.default_sink).
 
-    from cnsp_datasets.reader import read_dataset, load_neural, load_feature
+`read_dataset(root)` returns one row per trial file, with MultiIndex columns grouped by what you filter on:
 
-    df = read_dataset("/path/to/standardised/fuglsang2018")      # one row per trial file x stimulus
-    att = df[(df.task == "competing_speakers") & (df.role == "attended") & df.envelope_path.notna()]
-    for row in att.itertuples():
-        raw = load_neural(row.neural_path)       # mne Raw; bads, channel types, positions, annotations restored
-        env = load_feature(row.envelope_path)    # {"fs": ..., "data": float32 (n_channels, n_times)}
+    trial       dataset subject session run task acq datatype ns_type neural_path sfreq duration_s bads stimuli
+    condition   label, plus one column per condition factor (attend_side, snr_db, ...; strings)
+    provenance  alignment_method, trigger_type, drift_ppm, ... (whatever the adaptor recorded)
+    attended    name modality onset duration audio envelope textgrid ...   one group per stimulus slot:
+    ignored     ...                                                         attended, ignored, ignored_2, ...,
+    stimulus    ...                                                         stimulus (no role), stimulus_2, ...
 
-Only the small text files (tsv, json) are read; data are loaded on demand. Paths are absolute pathlib.Paths, and
-features a trial lacks are NaN. Condition factors (scans.tsv) are columns with string values. Provenance fields
-are columns too; one whose name is taken (e.g. `run`) is prefixed `prov_`. `trials(df)` folds a (filtered) long
-table into one row per trial file, `read_events` gives the non-stimulus events (switch cues, BAD spans),
-`read_datasets` concatenates several datasets, and `DefaultSource(root).iter_trials()` yields TrialRecords (for
-the validator and the alignment code).
+Datasets differ in which factors, provenance fields, stimulus slots and features they have; absent ones are NaN
+(or missing columns). Feature columns hold absolute paths. Examples:
+
+    from cnsp_datasets.reader import read_dataset, with_stimulus, load_neural, load_feature
+    df = read_dataset("/path/to/standardised/fuglsang2018")
+    left = df[(df["trial", "task"] == "competing_speakers") & (df["condition", "attend_side"] == "left")]
+    story = df[with_stimulus(df, "story_a")]            # attended, ignored or unmarked
+    for _, row in left.iterrows():
+        raw = load_neural(row["trial", "neural_path"])  # bads, channel types, positions, annotations restored
+        env = load_feature(row["attended", "envelope"])  # {"fs": ..., "data": float32 (n_channels, n_times)}
+
+`stimuli_long(df)` unfolds the stimulus slots into one row per trial x stimulus; `read_events` gives the
+non-stimulus events (switch cues, BAD spans); `read_datasets` concatenates datasets; `DefaultSource(root)` yields
+TrialRecords (validator, alignment code). Only the small text files are read; data are loaded on demand.
 """
 from __future__ import annotations
 
@@ -30,7 +39,7 @@ import numpy as np
 import pandas as pd
 import soundfile
 
-from cnsp_datasets.standardise.default_sink import NA, RESERVED_FACTORS, to_snake
+from cnsp_datasets.standardise.default_sink import NA, to_snake
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 log = logging.getLogger(__name__)
@@ -42,8 +51,13 @@ FROM_BIDS_TYPE = {"EEG": "eeg", "EOG": "eog", "VEOG": "eog", "HEOG": "eog", "ECG
                   "MISC": "misc", "TRIG": "stim", "MEGMAG": "mag", "MEGGRADPLANAR": "grad", "MEGREFMAG": "ref_meg",
                   "SEEG": "seeg", "ECOG": "ecog", "DBS": "dbs", "RESP": "resp", "GSR": "gsr", "TEMP": "temperature",
                   "SYSCLOCK": "syst"}
-STIM_COLUMNS = ["stim_name", "stim_modality", "role", "stim_onset", "stim_duration", "audio_path"]
+FIXED_GROUPS = ("trial", "condition", "provenance")
+STIM_FIELDS = ("name", "modality", "onset", "duration")
 
+
+# ---------------------------------------------------------------------------------------------------------------
+# files
+# ---------------------------------------------------------------------------------------------------------------
 
 def _read_tsv(path: Path, floats: Iterable[str] = ()) -> pd.DataFrame:
     """Every column as strings ('n/a' -> NaN), except `floats`."""
@@ -98,23 +112,28 @@ def _subjects(root: Path) -> Dict[str, Any]:
     return out
 
 
-def read_dataset(root: str | Path, long: bool = True) -> pd.DataFrame:
-    """
-    The dataset at `root` as a DataFrame: one row per trial file x stimulus (long=True; a trial without stimuli has
-    one row with NaN stimulus columns), or one row per trial file (long=False, same as trials(read_dataset(root))).
+def _stimuli(root: Path, events: pd.DataFrame) -> List[Dict[str, Any]]:
+    """Stimulus rows of events.tsv -> {"role", "name", "modality", "onset", "duration", <feature>: path}."""
+    out = []
+    for s in events[events.stim_name.notna()].to_dict("records"):
+        entry = {"role": s["role"] if isinstance(s["role"], str) else None, "name": s["stim_name"],
+                 "modality": s["stim_modality"], "onset": s["onset"], "duration": s["duration"]}
+        if isinstance(s.get("stim_file"), str):
+            entry["audio"] = root / "stimuli" / s["stim_file"]
+        for k, v in s.items():
+            m = re.fullmatch(r"stim_feature_(.+)_file", k)
+            if m and isinstance(v, str):
+                entry[m.group(1)] = root / v
+        out.append(entry)
+    return out
 
-    Columns: dataset, subject, session, run (the trial), task (snake_case), acq (montage), datatype, condition,
-    ns_type, the condition factors (scans.tsv), neural_path, sfreq, n_times, duration_s, bads, the provenance
-    fields (alignment_method, trigger_type, drift_ppm, ...), and per stimulus stim_name, stim_modality, role
-    (attended / ignored / NaN), stim_onset, stim_duration, audio_path and one <feature>_path per feature
-    (envelope_path, textgrid_path, ...). df.attrs: "dataset" (dataset.json metadata), "factors", "root".
-    """
-    root = Path(root).resolve()
+
+def _trials(root: Path) -> tuple[List[Dict[str, Any]], dict]:
+    """One dict per trial file: {"trial": {...}, "condition": {...}, "provenance": {...}, "stimuli": [...]}."""
     description = json.loads((root / "dataset_description.json").read_text(encoding="utf-8"))
     dataset = description.get("CnspDataset", root.name)
     scans, subjects = _scans(root), _subjects(root)
-    rows: List[Dict[str, Any]] = []
-    factor_keys: set = set()
+    out = []
     for path in _neural_files(root):
         m = ENTITY.match(path.name.rsplit(".", 1)[0])
         base = _base(path)
@@ -122,87 +141,120 @@ def read_dataset(root: str | Path, long: bool = True) -> pd.DataFrame:
         channels = _read_tsv(Path(f"{base}_channels.tsv"))
         scan = dict(scans.get(path.resolve(), {}))
         sfreq = float(sidecar["SamplingFrequency"])
+        stimuli = _stimuli(root, _read_tsv(Path(f"{base}_events.tsv"), floats=("onset", "duration")))
         trial = {
             "dataset": dataset, "subject": subjects.get(m["sub"], m["sub"]), "session": int(m["ses"]),
             "run": int(m["run"]),
             "task": scan.pop("task", None) or sidecar.get("CnspTask") or to_snake(m["task"]),
             "acq": m["acq"], "datatype": m["datatype"],
-            "condition": scan.pop("condition", sidecar.get("CnspCondition")),
             "ns_type": scan.pop("ns_type", sidecar.get("CnspMontage")),
-            "neural_path": path, "sfreq": sfreq,
-            "n_times": int(round(sidecar["RecordingDuration"] * sfreq)), "duration_s": sidecar["RecordingDuration"],
+            "neural_path": path, "sfreq": sfreq, "n_times": int(round(sidecar["RecordingDuration"] * sfreq)),
+            "duration_s": sidecar["RecordingDuration"],
             "bads": channels.loc[channels.status == "bad", "name"].tolist(),
+            "stimuli": tuple(s["name"] for s in stimuli),
         }
+        label = scan.pop("condition", sidecar.get("CnspCondition"))
         scan.pop("trial", None)
-        factor_keys |= set(scan)
-        trial.update(scan)  # condition factors
-        for key, value in (sidecar.get("Provenance") or {}).items():
-            name = f"prov_{key}" if key in trial or key in RESERVED_FACTORS else key
-            trial[name] = json.dumps(value) if isinstance(value, (dict, list)) else value
-        events = _read_tsv(Path(f"{base}_events.tsv"), floats=("onset", "duration"))
-        stims = [_stim_entry(root, s) for s in events[events.stim_name.notna()].to_dict("records")]
-        if not long:
-            rows.append({**trial, "stimuli": stims})
-        elif not stims:
-            rows.append(trial)
-        else:
-            rows += [{**trial, **s} for s in stims]
+        provenance = {k: (json.dumps(v) if isinstance(v, (dict, list)) else v)
+                      for k, v in (sidecar.get("Provenance") or {}).items()}
+        out.append({"trial": trial, "condition": {"label": label, **scan}, "provenance": provenance,
+                    "stimuli": stimuli})
+    return out, description
+
+
+def _slot_names(stimuli: List[Dict[str, Any]]) -> List[str]:
+    """attended, attended_2, ignored, ignored_2, ..., stimulus, stimulus_2, ... in the trial's order."""
+    counts: Dict[str, int] = {}
+    names = []
+    for s in stimuli:
+        base = s["role"] or "stimulus"
+        counts[base] = counts.get(base, 0) + 1
+        names.append(base if counts[base] == 1 else f"{base}_{counts[base]}")
+    return names
+
+
+def _slot_order(slot: str) -> tuple:
+    base, _, n = slot.partition("_")
+    return ({"attended": 0, "ignored": 1, "stimulus": 2}.get(base, 3), int(n) if n.isdigit() else 1, slot)
+
+
+def _field_order(field: str) -> tuple:
+    return (STIM_FIELDS.index(field) if field in STIM_FIELDS else len(STIM_FIELDS) + (field != "audio"), field)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# tables
+# ---------------------------------------------------------------------------------------------------------------
+
+def read_dataset(root: str | Path) -> pd.DataFrame:
+    """
+    The dataset at `root`: one row per trial file, MultiIndex columns (group, field) as in the module docstring.
+    df.attrs: "dataset" (the dataset.json metadata), "root".
+    """
+    root = Path(root).resolve()
+    trials, description = _trials(root)
+    rows = []
+    for t in trials:
+        row = {(g, k): v for g in FIXED_GROUPS for k, v in t[g].items()}
+        for slot, s in zip(_slot_names(t["stimuli"]), t["stimuli"]):
+            row.update({(slot, k): v for k, v in s.items() if k != "role"})
+        rows.append(row)
     df = pd.DataFrame(rows)
-    if long:
-        for c in STIM_COLUMNS:
-            if c not in df:
-                df[c] = np.nan
-    else:
-        df = _fold_rows(df)
-    df.attrs.update(dataset=description.get("CnspMetadata", {}), factors=sorted(factor_keys), root=root)
+    df.columns = pd.MultiIndex.from_tuples(list(df.columns))
+    df = _sorted_columns(df)
+    df.attrs.update(dataset=description.get("CnspMetadata", {}), root=root)
     return df
 
 
-def _stim_entry(root: Path, s: Dict[str, Any]) -> Dict[str, Any]:
-    entry = {"stim_name": s["stim_name"], "stim_modality": s["stim_modality"],
-             "role": s["role"] if isinstance(s["role"], str) else np.nan,
-             "stim_onset": s["onset"], "stim_duration": s["duration"],
-             "audio_path": (root / "stimuli" / s["stim_file"]) if isinstance(s.get("stim_file"), str) else np.nan}
-    for k, v in s.items():
-        m = re.fullmatch(r"stim_feature_(.+)_file", k)
-        if m:
-            entry[f"{m.group(1)}_path"] = (root / v) if isinstance(v, str) else np.nan
-    return entry
+def _sorted_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Fixed groups first, then the stimulus slots, each slot with the same fields (the union; NaN if absent)."""
+    slots = sorted({c[0] for c in df.columns if c[0] not in FIXED_GROUPS}, key=_slot_order)
+    fields = {c[1] for c in df.columns if c[0] in slots}
+    missing = [(s, f) for s in slots for f in fields if (s, f) not in df.columns]
+    if missing:
+        df = pd.concat([df, pd.DataFrame(np.nan, index=df.index, columns=pd.MultiIndex.from_tuples(missing))],
+                       axis=1)
+    fixed = {g: [c for c in df.columns if c[0] == g] for g in FIXED_GROUPS}
+    order = fixed["trial"] + [("condition", "label")] * (("condition", "label") in df.columns)
+    order += sorted(c for c in fixed["condition"] if c != ("condition", "label")) + sorted(fixed["provenance"])
+    for slot in slots:
+        order += sorted((c for c in df.columns if c[0] == slot), key=lambda c: _field_order(c[1]))
+    return df[order]
 
 
-def _fold_rows(df: pd.DataFrame) -> pd.DataFrame:
-    """Rows with a `stimuli` list -> attended_* columns (or stim_* for a single unmarked stimulus), ignored_stims."""
-    out = []
-    for row in df.to_dict("records"):
-        stims = row["stimuli"]
-        attended = [s for s in stims if s["role"] == "attended"]
-        first = attended[0] if attended else (stims[0] if len(stims) == 1 else None)
-        prefix = "attended" if attended else "stim"
-        if first is not None:
-            row.update({f"{prefix}_{k[5:] if k.startswith('stim_') else k}": v for k, v in first.items()
-                        if k != "role"})
-        row["ignored_stims"] = [s["stim_name"] for s in stims if s["role"] == "ignored"]
-        out.append(row)
-    return pd.DataFrame(out)
+def stimulus_slots(df: pd.DataFrame) -> List[str]:
+    """The stimulus groups of a read_dataset table (attended, ignored, ..., stimulus, ...)."""
+    return sorted({c[0] for c in df.columns if c[0] not in FIXED_GROUPS}, key=_slot_order)
 
 
-def trials(df: pd.DataFrame) -> pd.DataFrame:
-    """Fold a (possibly filtered) long read_dataset table into one row per trial file (stimuli as a list)."""
-    stim_cols = [c for c in df.columns if c in STIM_COLUMNS or (c.endswith("_path") and c != "neural_path")]
+def with_stimulus(df: pd.DataFrame, name: str) -> pd.Series:
+    """Mask of the trials that have stimulus `name` in any slot (attended, ignored or unmarked)."""
+    return df["trial", "stimuli"].apply(lambda names: name in names)
+
+
+def stimuli_long(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    One row per trial x stimulus: the trial and condition columns (flat), slot, role, name, modality, onset,
+    duration and one column per feature (paths). Handy to load every stimulus of a filtered selection.
+    """
+    keep = [c for c in df.columns if c[0] in ("trial", "condition")]
     rows = []
-    for _, group in df.groupby("neural_path", sort=True):
-        row = group.iloc[0].drop(labels=stim_cols).to_dict()
-        row["stimuli"] = [s for s in group[stim_cols].to_dict("records") if isinstance(s.get("stim_name"), str)]
-        rows.append(row)
-    out = _fold_rows(pd.DataFrame(rows))
-    out.attrs.update(df.attrs)
-    return out
+    for _, r in df.iterrows():
+        base = {f"{g}_{k}" if g == "condition" else k: r[(g, k)] for g, k in keep}
+        for slot in stimulus_slots(df):
+            if (slot, "name") in df.columns and isinstance(r[(slot, "name")], str):
+                fields = {k: r[(slot, k)] for g, k in df.columns if g == slot}
+                role = slot.split("_")[0]
+                rows.append({**base, "slot": slot, "role": role if role in ("attended", "ignored") else None,
+                             **fields})
+    return pd.DataFrame(rows)
 
 
-def read_datasets(roots: Iterable[str | Path], long: bool = True) -> pd.DataFrame:
-    """Several datasets in one DataFrame (the `dataset` column tells them apart)."""
-    frames = [read_dataset(r, long=long) for r in roots]
+def read_datasets(roots: Iterable[str | Path]) -> pd.DataFrame:
+    """Several datasets in one table (the ("trial", "dataset") column tells them apart; columns are united)."""
+    frames = [read_dataset(r) for r in roots]
     df = pd.concat(frames, ignore_index=True, sort=False)
+    df = _sorted_columns(df)
     df.attrs["datasets"] = {f.attrs["root"]: f.attrs["dataset"] for f in frames}
     return df
 
@@ -301,21 +353,17 @@ class DefaultSource:
     """TrialRecords of a dataset in the default format (is_attended from events.tsv roles)."""
 
     def __init__(self, root: str | Path):
-        self.root = Path(root)
+        self.root = Path(root).resolve()
 
     def iter_trials(self) -> Iterator[TrialRecord]:
-        df = read_dataset(self.root, long=False)
-        for row in df.to_dict("records"):
-            stimuli = []
-            for s in row["stimuli"]:
-                files = {"audio": s.get("audio_path")}
-                files.update({k[:-5]: v for k, v in s.items() if k.endswith("_path") and k != "audio_path"})
-                for feature, p in files.items():
-                    if isinstance(p, Path):
-                        stimuli.append(StimulusRecord(s["stim_modality"], s["stim_name"], partial(load_feature, p),
-                                                      is_attended=s["role"] == "attended", feature_name=feature))
-            factors = {k: row[k] for k in df.attrs["factors"] if not pd.isna(row.get(k))}
-            yield TrialRecord(subject=row["subject"], session=row["session"], trial=row["run"],
-                              condition=row["condition"], ns_type=row["ns_type"], stimulus=stimuli,
-                              neural_data_fn=partial(load_neural, row["neural_path"]), task=row["task"],
+        trials, _ = _trials(self.root)
+        for t in trials:
+            stimuli = [StimulusRecord(s["modality"], s["name"], partial(load_feature, p),
+                                      is_attended=s["role"] == "attended", feature_name=feature)
+                       for s in t["stimuli"] for feature, p in s.items() if isinstance(p, Path)]
+            info = t["trial"]
+            factors = {k: v for k, v in t["condition"].items() if k != "label" and not pd.isna(v)}
+            yield TrialRecord(subject=info["subject"], session=info["session"], trial=info["run"],
+                              condition=t["condition"]["label"], ns_type=info["ns_type"], stimulus=stimuli,
+                              neural_data_fn=partial(load_neural, info["neural_path"]), task=info["task"],
                               factors=factors)

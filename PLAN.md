@@ -46,11 +46,15 @@ One standardised format, BIDS-shaped, written by `standardise/default_sink.py` (
   TextGrids, text) in `/derivatives/cnsp_features/<modality>/<feature>/`; `stimuli.tsv` lists every file with fs,
   length, sha1; names are percent-encoded where needed, and two stimuli can never share a file;
 - `dataset_description.json` carries the adaptor options, the git commit and the dataset.json metadata.
-`cnsp_datasets.reader.read_dataset(root)` returns a DataFrame (one row per trial file x stimulus, with
-`neural_path`, `audio_path`, `<feature>_path`, condition factors and provenance fields); `load_neural`,
-`load_feature`, `trials`, `read_events`, `read_datasets`, and `DefaultSource` / `open_source` (TrialRecords for the
-validator). Factor and provenance names cannot overwrite reader columns (provenance clashes get a `prov_`
-prefix); one sink per output directory at a time. The old flat format is read-only (`standardise/legacy_flat.py`); the CND sink was removed.
+`cnsp_datasets.reader.read_dataset(root)` returns one row per trial file with MultiIndex columns grouped for
+filtering: `trial` (subject, session, run, task, acq, datatype, neural_path, sfreq, bads, stimuli, ...),
+`condition` (label + one column per factor), `provenance` (whatever the adaptor recorded), and one group per
+stimulus slot (`attended`, `ignored`, `ignored_2`, ..., `stimulus` for unmarked ones), each with name, modality,
+onset, duration and one path column per feature (audio, envelope, textgrid, ...; every slot has the same fields,
+NaN where absent). Datasets differ in which columns exist. Helpers: `with_stimulus(df, name)` (any slot),
+`stimulus_slots`, `stimuli_long` (one row per trial x stimulus), `read_events`, `read_datasets`, `load_neural`,
+`load_feature`, and `DefaultSource` / `open_source` (TrialRecords for the validator). One sink per output
+directory at a time. The old flat format is read-only (`standardise/legacy_flat.py`); the CND sink was removed.
 
 ### Neural data
 - **Sample rate:** native rates up to 1024 Hz are kept (never upsample). Higher rates are resampled to 1000 or

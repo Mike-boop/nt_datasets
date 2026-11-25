@@ -59,11 +59,8 @@ NA = "n/a"
 STIMULUS = "stimulus"  # trial_type of stimulus rows in events.tsv (identified by stim_name, not by this label)
 DERIVATIVES = "cnsp_features"  # the BIDS derivatives pipeline holding stimulus features
 DERIVATIVES_DIR = f"derivatives/{DERIVATIVES}"
-# column names of cnsp_datasets.reader tables that condition factors must not use
-RESERVED_FACTORS = {"filename", "trial", "condition", "task", "ns_type", "dataset", "subject", "session", "run",
-                    "acq", "datatype", "neural_path", "sfreq", "n_times", "duration_s", "bads", "stim_name",
-                    "stim_modality", "role", "stim_onset", "stim_duration", "audio_path", "stimuli",
-                    "ignored_stims"}
+# scans.tsv columns (and the reader's condition label) that condition factors must not use
+RESERVED_FACTORS = {"filename", "trial", "condition", "task", "ns_type", "label"}
 
 
 # ---------------------------------------------------------------------------------------------------------------

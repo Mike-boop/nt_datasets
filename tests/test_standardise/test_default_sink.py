@@ -2,6 +2,7 @@ import json
 
 import mne
 import numpy as np
+import pandas as pd
 import pytest
 
 from cnsp_datasets import reader
@@ -83,28 +84,35 @@ def test_layout_and_sidecars(tmp_path):
     assert "switch_cue" in events and "BAD boundary" in events and "audio/story_a.wav" in events
 
 
-def test_reader_long_table(tmp_path):
+def test_reader_table(tmp_path):
     _write(tmp_path)
     df = reader.read_dataset(tmp_path)
-    assert len(df) == 2 * 2 * 2 + 1  # (ear + scalp) x 2 trials x 2 stimuli + the MEG trial
-    att = df[(df.task == "competing_speakers") & (df.role == "attended") & (df.acq == "ear")]
-    assert len(att) == 2 and att.attend_side.eq("left").all()
-    row = att.iloc[0]
-    assert row.audio_path.name == "story_a.wav" and row.envelope_path.exists() and row.textgrid_path.exists()
-    assert row.stim_duration == pytest.approx(2.0) and row.bads == ["Cz"] and row.drift_ppm == 3.0
-    ignored = df[df.role == "ignored"]
-    assert ignored.audio_path.isna().all() and ignored.envelope_path.notna().all()
-    meg = df[df.datatype == "meg"].iloc[0]
-    assert meg.subject == "S2a" and meg.task == "speech_in_quiet" and (meg.acq is None or np.isnan(meg.acq))
-    assert df.attrs["dataset"] == {"title": "Toy"} and set(df.attrs["factors"]) == {"attend_side", "acoustics"}
+    assert len(df) == 5 and df.columns.nlevels == 2  # (ear + scalp) x 2 trials + the MEG trial
+    assert reader.stimulus_slots(df) == ["attended", "ignored"]
+    ear = df[(df["trial", "task"] == "competing_speakers") & (df["trial", "acq"] == "ear")]
+    assert len(ear) == 2 and ear["condition", "attend_side"].eq("left").all()
+    assert ear["condition", "label"].eq("competing_fL_dry").all()
+    row = ear.iloc[0]
+    assert row["attended", "name"] == "story_a" and row["attended", "audio"].name == "story_a.wav"
+    assert row["attended", "envelope"].exists() and row["attended", "textgrid"].exists()
+    assert row["attended", "duration"] == pytest.approx(2.0) and row["trial", "bads"] == ["Cz"]
+    assert row["ignored", "name"] == "story_b1" and pd.isna(row["ignored", "audio"]) and row["ignored", "envelope"]
+    assert row["provenance", "drift_ppm"] == 3.0
+    meg = df[df["trial", "datatype"] == "meg"].iloc[0]
+    assert meg["trial", "subject"] == "S2a" and meg["trial", "task"] == "speech_in_quiet"
+    assert meg["attended", "name"] == "story_a" and pd.isna(meg["ignored", "name"])
+    assert df.attrs["dataset"] == {"title": "Toy"}
+    assert df.columns.get_level_values(0).tolist()[:1] == ["trial"]
 
 
-def test_trials_and_events(tmp_path):
+def test_filter_on_any_stimulus_and_long_view(tmp_path):
     _write(tmp_path)
-    t = reader.trials(reader.read_dataset(tmp_path))
-    assert len(t) == 5
-    eeg = t[t.datatype == "eeg"].iloc[0]
-    assert eeg.attended_name == "story_a" and eeg.ignored_stims == ["story_b1"]
+    df = reader.read_dataset(tmp_path)
+    assert reader.with_stimulus(df, "story_b2").sum() == 2  # ignored in trial 2 (ear + scalp)
+    assert reader.with_stimulus(df, "story_a").sum() == 5
+    long = reader.stimuli_long(df[df["trial", "acq"] == "ear"])
+    assert len(long) == 4 and sorted(long.role.unique()) == ["attended", "ignored"]
+    assert {"envelope", "audio", "condition_attend_side", "neural_path"} <= set(long.columns)
     ev = reader.read_events(tmp_path)
     assert set(ev.trial_type) == {"switch_cue", "BAD boundary"}
 
@@ -199,7 +207,7 @@ def test_format_dataset_uses_the_default_sink_and_dataset_task(tmp_path, monkeyp
     monkeypatch.setattr(fd, "get_adaptor_class", lambda name: Adaptor)
     fd.format_dataset("li2022", str(tmp_path), str(tmp_path / "out"))
     df = reader.read_dataset(tmp_path / "out")
-    assert df.task.iloc[0] == "competing_speakers" and df.dataset.iloc[0] == "li2022"
+    assert df["trial", "task"].iloc[0] == "competing_speakers" and df["trial", "dataset"].iloc[0] == "li2022"
 
 
 # -- review findings (2026-11-26) ----------------------------------------------------------------------------------
@@ -236,9 +244,11 @@ def test_identifiers_stay_strings(tmp_path):
                                          factors={"snr_db": float("nan"), "level": "05"})])
     assert not sink.failed
     df = reader.read_dataset(tmp_path)
-    assert df.bads.iloc[0] == ["2"] and df.condition.iloc[0] == "007" and df.subject.iloc[0] == "007"
-    assert sorted(df.stim_name) == ["12", "13"] and df.level.iloc[0] == "05" and df.snr_db.isna().all()
-    assert reader.load_neural(df.neural_path.iloc[0]).info["bads"] == ["2"]
+    r = df.iloc[0]
+    assert r["trial", "bads"] == ["2"] and r["condition", "label"] == "007" and r["trial", "subject"] == "007"
+    assert (r["attended", "name"], r["ignored", "name"]) == ("12", "13") and r["trial", "stimuli"] == ("12", "13")
+    assert r["condition", "level"] == "05" and pd.isna(r["condition", "snr_db"])
+    assert reader.load_neural(r["trial", "neural_path"]).info["bads"] == ["2"]
     assert "nan" not in (tmp_path / "sub-007/ses-001/sub-007_ses-001_scans.tsv").read_text()
 
 
@@ -249,11 +259,12 @@ def test_provenance_and_factor_names_do_not_overwrite_columns(tmp_path):
         return raw
     _write(tmp_path, [_rec(raw_fn, trial=2)])
     df = reader.read_dataset(tmp_path)
-    assert (df.run.iloc[0], df.task.iloc[0], df.prov_run.iloc[0], df.prov_task.iloc[0]) == (2, "speech_in_quiet", 9,
-                                                                                            "other")
+    r = df.iloc[0]
+    assert (r["trial", "run"], r["trial", "task"], r["provenance", "run"], r["provenance", "task"]) == (
+        2, "speech_in_quiet", 9, "other")
     assert next(reader.DefaultSource(tmp_path).iter_trials()).trial == 2
     sink = ds.DefaultSink(tmp_path / "f")
-    assert not sink.save_record(_rec(_eeg, factors={"run": 3}))
+    assert not sink.save_record(_rec(_eeg, factors={"label": 3}))
 
 
 def test_stimulus_file_collisions_raise(tmp_path):
@@ -270,13 +281,18 @@ def test_stimulus_file_collisions_raise(tmp_path):
     assert not sink.save_record(_rec(_eeg, 4, [x]))  # a different name already owns that file
 
 
-def test_trials_of_a_filtered_table(tmp_path):
-    _write(tmp_path)
+def test_unmarked_and_multiple_stimuli_get_their_own_slots(tmp_path):
+    env = {"fs": 64, "data": np.ones((1, 64), np.float32)}
+    three = [StimulusRecord("audio", "t1", lambda: env, is_attended=True, feature_name="envelope"),
+             StimulusRecord("audio", "t2", lambda: env, feature_name="envelope"),
+             StimulusRecord("audio", "t3", lambda: env, feature_name="envelope")]
+    single = [StimulusRecord("audio", "solo", lambda: env, feature_name="envelope")]
+    _write(tmp_path, [_rec(_eeg, 1, three), _rec(_eeg, 2, single)])
     df = reader.read_dataset(tmp_path)
-    t = reader.trials(df[df.acq == "ear"])
-    assert len(t) == 2 and set(t.acq) == {"ear"} and t.attended_name.eq("story_a").all()
+    assert reader.stimulus_slots(df) == ["attended", "ignored", "ignored_2", "stimulus"]
+    assert df["ignored_2", "name"].tolist()[0] == "t3" and df["stimulus", "name"].tolist()[1] == "solo"
     both = reader.read_datasets([tmp_path, tmp_path])
-    assert len(reader.trials(both)) == 5  # same files twice -> grouped by path
+    assert len(both) == 4 and reader.stimulus_slots(both) == reader.stimulus_slots(df)
 
 
 def test_overwrite_rewrites_stimuli(tmp_path):
