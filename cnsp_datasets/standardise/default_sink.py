@@ -6,10 +6,10 @@ The default standardised format: BIDS-shaped, one file per trial (the trial is t
       participants.tsv                participant_id, original_label
       stimuli.tsv                     every stimulus/feature file: modality, name, feature, file, fs, n_samples, sha1
       stimuli/<modality>/<name>.wav   stimulus audio (32-bit float wav; .npz if the rate is not an integer)
-      derivatives/<modality>/<feature>/<name>.npz | .TextGrid | .txt   other features (envelopes, TextGrids, ...)
+      derivatives/cnsp_features/<modality>/<feature>/<name>.npz | .TextGrid | .txt   other features (envelopes, ...)
       sub-<sub>/ses-<ses>/
         sub-<sub>_ses-<ses>_scans.tsv                              filename, trial, condition, task, factor columns
-        sub-<sub>_ses-<ses>[_acq-<acq>]_electrodes.tsv, ..._coordsystem.json   EEG positions (if any)
+        <datatype>/sub-<sub>_ses-<ses>[_acq-<acq>]_electrodes.tsv, ..._coordsystem.json   EEG positions (if any)
         <datatype>/sub-<sub>_ses-<ses>_task-<task>[_acq-<acq>]_run-<trial>_<datatype>.vhdr|.fif
                    ..._<datatype>.json     SamplingFrequency, TaskName, ..., Provenance (the trial's provenance)
                    ..._channels.tsv        name, type, units, status (good/bad)
@@ -37,6 +37,7 @@ from typing import Any, Dict, List, Optional
 import mne
 import numpy as np
 import pandas as pd
+import soundfile
 
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
@@ -55,6 +56,14 @@ BIDS_TYPES = {"eeg": "EEG", "eog": "EOG", "ecg": "ECG", "emg": "EMG", "misc": "M
 UNITS = {"eeg": "V", "eog": "V", "ecg": "V", "emg": "V", "seeg": "V", "ecog": "V", "dbs": "V",
          "mag": "T", "ref_meg": "T", "grad": "T/m"}
 NA = "n/a"
+STIMULUS = "stimulus"  # trial_type of stimulus rows in events.tsv (identified by stim_name, not by this label)
+DERIVATIVES = "cnsp_features"  # the BIDS derivatives pipeline holding stimulus features
+DERIVATIVES_DIR = f"derivatives/{DERIVATIVES}"
+# column names of cnsp_datasets.reader tables that condition factors must not use
+RESERVED_FACTORS = {"filename", "trial", "condition", "task", "ns_type", "dataset", "subject", "session", "run",
+                    "acq", "datatype", "neural_path", "sfreq", "n_times", "duration_s", "bads", "stim_name",
+                    "stim_modality", "role", "stim_onset", "stim_duration", "audio_path", "stimuli",
+                    "ignored_stims"}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -95,6 +104,7 @@ def datatype_and_acq(ns_type: str) -> tuple[str, Optional[str]]:
 
 
 def check_task(task: Optional[str]) -> str:
+    """The trial's task: a snake_case label (raises if missing); warns if it is not one of TASKS."""
     if not task:
         raise ValueError("the trial has no task: set TrialRecord.task, or a default 'task' in the dataset.json")
     if not re.fullmatch(r"[a-z][a-z0-9_]*", task):
@@ -105,17 +115,23 @@ def check_task(task: Optional[str]) -> str:
 
 
 def _filename_safe(name: str) -> str:
-    """A stimulus name usable as a file name (path separators replaced)."""
-    return name.replace(os.sep, "_").replace("/", "_")
+    """A stimulus name usable as a file name (path separators percent-encoded, so distinct names stay distinct)."""
+    return name.replace("%", "%25").replace("/", "%2F").replace(os.sep, "%2F")
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# small file helpers
+# small file helpers (writes are atomic: one sink per root, but a crash never leaves a half-written table)
 # ---------------------------------------------------------------------------------------------------------------
+
+def _atomic_write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
 
 def _write_json(path: Path, obj) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, indent=2, ensure_ascii=False, default=_json_default) + "\n", encoding="utf-8")
+    _atomic_write(path, json.dumps(obj, indent=2, ensure_ascii=False, default=_json_default) + "\n")
 
 
 def _json_default(x):
@@ -126,18 +142,23 @@ def _json_default(x):
     return str(x)
 
 
+def _na(v):
+    """None / NaN -> 'n/a' (the BIDS missing value); anything else unchanged."""
+    return NA if v is None or (isinstance(v, float) and np.isnan(v)) else v
+
+
 def _write_tsv(path: Path, df: pd.DataFrame) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(path, sep="\t", index=False, na_rep=NA)
+    _atomic_write(path, df.map(_na).to_csv(sep="\t", index=False, na_rep=NA))
 
 
 def _read_tsv(path: Path) -> pd.DataFrame:
+    """A tsv with every value a string (identifiers like '007' or channel '1' stay strings), 'n/a' -> NaN."""
     return pd.read_csv(path, sep="\t", na_values=[NA], keep_default_na=False, dtype=str)
 
 
 def _upsert_tsv(path: Path, row: Dict[str, Any], key: str) -> None:
     """Add `row` to the tsv at path, replacing a row with the same `key` value (new columns are added)."""
-    new = pd.DataFrame([{k: (NA if v is None else v) for k, v in row.items()}]).astype(str)
+    new = pd.DataFrame([{k: str(_na(v)) for k, v in row.items()}])
     if path.exists():
         old = _read_tsv(path)
         old = old[old[key] != str(row[key])]
@@ -181,8 +202,9 @@ def _provenance(raw: mne.io.BaseRaw) -> Dict[str, Any]:
 class DefaultSink:
     """
     Write TrialRecords in the default format (module docstring). A trial whose neural file exists is skipped
-    unless overwrite (resumable runs); each stimulus file is written once, the first time a trial uses it.
-    Failures are logged with their traceback and counted (format_dataset raises at the end if any failed).
+    unless overwrite (resumable runs); each stimulus file is written once per run, the first time a trial uses it
+    (and not again on resume, unless overwrite). Failures are logged with their traceback and counted
+    (format_dataset raises at the end if any failed). One sink per root at a time (the tables are not locked).
     """
 
     def __init__(self, save_directory: str | os.PathLike, dataset_name: Optional[str] = None,
@@ -197,14 +219,20 @@ class DefaultSink:
         self.n_skipped = 0
         self.failed: List[str] = []
         self._stimuli: Dict[tuple, Dict[str, Any]] = {}
-        if (self.root / "stimuli.tsv").exists():
+        if (self.root / "stimuli.tsv").exists() and not overwrite:
             for row in _read_tsv(self.root / "stimuli.tsv").to_dict("records"):
-                self._stimuli[(row["modality"], row["name"], row["feature"])] = row
-        self._write_description(adaptor_options or {}, metadata or {})
+                if (self.root / row["file"]).exists():  # a deleted file is written again
+                    self._stimuli[(row["modality"], row["name"], row["feature"])] = row
+        self._participants: Dict[str, str] = {}
+        if (self.root / "participants.tsv").exists():
+            for row in _read_tsv(self.root / "participants.tsv").to_dict("records"):
+                self._participants[row["participant_id"]] = row["original_label"]
+        self._write_description(adaptor_options, metadata or {})
 
     # -- public ---------------------------------------------------------------------------------------------------
 
     def save_record(self, record: TrialRecord) -> bool:
+        """Save one trial; a failure is logged and counted, not raised. True unless it failed."""
         try:
             saved = self._save(record)
         except Exception:
@@ -222,8 +250,19 @@ class DefaultSink:
 
     # -- dataset level ---------------------------------------------------------------------------------------------
 
-    def _write_description(self, adaptor_options: dict, metadata: dict) -> None:
-        _write_json(self.root / "dataset_description.json", {
+    def _write_description(self, adaptor_options: Optional[dict], metadata: dict) -> None:
+        """dataset_description.json; adaptor_options None (unknown, e.g. resuming by hand) keeps an existing one."""
+        path = self.root / "dataset_description.json"
+        if adaptor_options is None:
+            if path.exists():
+                return
+            adaptor_options = {}
+        elif path.exists() and not self.overwrite:
+            old = json.loads(path.read_text(encoding="utf-8")).get("CnspAdaptorOptions")
+            if old is not None and old != json.loads(json.dumps(adaptor_options, default=_json_default)):
+                raise ValueError(f"{self.root} was written with adaptor options {old}, not {adaptor_options}: "
+                                 "resume with the same options, or use overwrite=True / a new directory")
+        _write_json(path, {
             "Name": metadata.get("title") or self.dataset_name,
             "BIDSVersion": BIDS_VERSION,
             "DatasetType": "raw",
@@ -234,7 +273,7 @@ class DefaultSink:
             "CnspAdaptorOptions": adaptor_options,
             "CnspMetadata": metadata,
         })
-        _write_json(self.root / "derivatives" / "dataset_description.json", {
+        _write_json(self.root / "derivatives" / DERIVATIVES / "dataset_description.json", {
             "Name": f"{self.dataset_name} stimulus features", "BIDSVersion": BIDS_VERSION,
             "DatasetType": "derivative",
             "GeneratedBy": [{"Name": "cnsp_datasets", "Description": "stimulus features (envelopes, TextGrids, ...)"
@@ -249,11 +288,18 @@ class DefaultSink:
         run = f"{int(record.trial):03d}"
         task = check_task(record.task or self.default_task)
         datatype, acq = datatype_and_acq(record.ns_type)
+        clash = RESERVED_FACTORS & set(record.factors)
+        if clash:
+            raise ValueError(f"factor names {sorted(clash)} are reserved (reader columns)")
+        original = str(record.subject)
+        if self._participants.get(f"sub-{sub}", original) != original:
+            raise ValueError(f"subjects {self._participants[f'sub-{sub}']!r} and {original!r} both map to sub-{sub}")
         stem = f"sub-{sub}_ses-{ses}_task-{to_camel(task)}" + (f"_acq-{acq}" if acq else "") + f"_run-{run}"
         ses_dir = self.root / f"sub-{sub}" / f"ses-{ses}"
         out_dir = ses_dir / datatype
         neural = out_dir / f"{stem}_{datatype}.{DATATYPES[datatype]}"
-        if neural.exists() and not self.overwrite:
+        split = out_dir / f"{stem}_split-01_{datatype}.fif"
+        if (neural.exists() or split.exists()) and not self.overwrite:
             return False
 
         raw = record.neural_data
@@ -264,27 +310,32 @@ class DefaultSink:
         _write_tsv(out_dir / f"{stem}_channels.tsv", self._channels(raw))
         _write_tsv(out_dir / f"{stem}_events.tsv", self._events(raw, stimuli))
         if datatype in ("eeg", "ieeg"):
-            self._electrodes(raw, ses_dir, sub, ses, acq, datatype)
+            self._electrodes(raw, out_dir, sub, ses, acq, datatype)
         _upsert_tsv(ses_dir / f"sub-{sub}_ses-{ses}_scans.tsv",
                     {"filename": f"{datatype}/{neural.name}", "trial": int(record.trial),
                      "condition": record.condition, "task": task, "ns_type": record.ns_type, **record.factors},
                     key="filename")
         _upsert_tsv(self.root / "participants.tsv",
-                    {"participant_id": f"sub-{sub}", "original_label": str(record.subject)}, key="participant_id")
+                    {"participant_id": f"sub-{sub}", "original_label": original,
+                     "label_type": "int" if isinstance(record.subject, (int, np.integer)) else "str"},
+                    key="participant_id")
+        self._participants[f"sub-{sub}"] = original
         self._write_neural(raw, neural, datatype)  # last: its existence marks the trial as done
         return True
 
-    def _write_neural(self, raw: mne.io.BaseRaw, path: Path, datatype: str) -> None:
+    @staticmethod
+    def _write_neural(raw: mne.io.BaseRaw, path: Path, datatype: str) -> None:
         with tempfile.TemporaryDirectory(dir=path.parent, prefix=".tmp-") as tmp:
             tmp_path = Path(tmp) / path.name
             if datatype == "meg":
-                raw.save(tmp_path, overwrite=True, verbose="ERROR")
-                outputs = [tmp_path]
+                # files over 2 GB are split: <stem>_split-01_meg.fif, _split-02_..., as BIDS names them
+                raw.save(tmp_path, overwrite=True, split_naming="bids", verbose="ERROR")
             else:
                 with warnings.catch_warnings():
                     warnings.filterwarnings("ignore", message=".*non-voltage units.*")
                     mne.export.export_raw(tmp_path, raw, fmt="brainvision", overwrite=True, verbose="ERROR")
-                outputs = [tmp_path.with_suffix(s) for s in (".eeg", ".vmrk", ".vhdr")]  # header last
+            # data files first, the header (.vhdr / first fif part) last
+            outputs = sorted(Path(tmp).iterdir(), key=lambda p: (p.suffix in (".vhdr",), p.name))
             for out in outputs:
                 os.replace(out, path.parent / out.name)
 
@@ -298,14 +349,17 @@ class DefaultSink:
             "RecordingDuration": raw.n_times / raw.info["sfreq"],
             "PowerLineFrequency": float(line) if line else NA,
             "SoftwareFilters": NA,
-            "HardwareFilters": {"HighpassFilter": {"CutoffFrequency": raw.info["highpass"]},
-                                "LowpassFilter": {"CutoffFrequency": raw.info["lowpass"]}},
+            "HardwareFilters": provenance.get("online_filters", NA),
+            # MNE's info filters cover hardware and software filtering (lowpass defaults to Nyquist when unknown)
+            "CnspInfoFilters": {"highpass": raw.info["highpass"], "lowpass": raw.info["lowpass"]},
             "CnspCondition": record.condition,
             "CnspMontage": record.ns_type,
             "Provenance": provenance,
         }
-        if datatype in ("eeg", "ieeg"):
-            sidecar[f"{'EEG' if datatype == 'eeg' else 'iEEG'}Reference"] = provenance.get("reference", NA)
+        if datatype == "ieeg":
+            sidecar["iEEGReference"] = provenance.get("reference", NA)
+        elif datatype == "eeg" or "eeg" in raw.get_channel_types():
+            sidecar["EEGReference"] = provenance.get("reference", NA)
         if datatype == "meg":
             sidecar.update(DewarPosition=NA, DigitizedLandmarks=bool(raw.info.get("dig")),
                            DigitizedHeadPoints=bool(raw.info.get("dig")))
@@ -325,16 +379,16 @@ class DefaultSink:
 
     @staticmethod
     def _events(raw, stimuli: List[Dict[str, Any]]) -> pd.DataFrame:
+        """Stimulus rows (stim_name set) and the recording's annotations (stim_name n/a), onsets from sample 0."""
         rows = []
         for s in stimuli:
-            row = {"onset": 0.0, "duration": s["duration"], "trial_type": "stimulus", "stim_name": s["name"],
+            row = {"onset": 0.0, "duration": s["duration"], "trial_type": STIMULUS, "stim_name": s["name"],
                    "stim_modality": s["modality"], "role": s["role"], "stim_file": s.get("stim_file", NA)}
             row.update({f"stim_feature_{f}_file": p for f, p in s["features"].items()})
             rows.append(row)
         ann = raw.annotations
-        offset = raw.first_time if ann.orig_time is not None else 0.0
-        for onset, duration, description in zip(ann.onset, ann.duration, ann.description):
-            rows.append({"onset": round(float(onset - offset), 6), "duration": round(float(duration), 6),
+        for onset, duration, description in zip(ann.onset - raw.first_time, ann.duration, ann.description):
+            rows.append({"onset": round(float(onset), 6), "duration": round(float(duration), 6),
                          "trial_type": str(description)})
         cols = ["onset", "duration", "trial_type", "stim_name", "stim_modality", "role", "stim_file"]
         df = pd.DataFrame(rows)
@@ -342,20 +396,23 @@ class DefaultSink:
             if c not in df:
                 df[c] = NA
         feature_cols = sorted(c for c in df.columns if c.startswith("stim_feature_"))
-        return df[cols + feature_cols].fillna(NA)
+        return df[cols + feature_cols]
 
     @staticmethod
-    def _electrodes(raw, ses_dir: Path, sub: str, ses: str, acq: Optional[str], datatype: str) -> None:
+    def _electrodes(raw, out_dir: Path, sub: str, ses: str, acq: Optional[str], datatype: str) -> None:
+        """EEG positions per session (and montage), in the datatype folder as BIDS has them; written once."""
         stem = f"sub-{sub}_ses-{ses}" + (f"_acq-{acq}" if acq else "")
-        path = ses_dir / f"{stem}_electrodes.tsv"
+        path = out_dir / f"{stem}_electrodes.tsv"
         picks = mne.pick_types(raw.info, eeg=True, seeg=True, ecog=True, dbs=True, exclude=[])
-        pos = [raw.info["chs"][i]["loc"][:3] for i in picks]
-        if path.exists() or not len(picks) or not np.isfinite(pos).all() or not np.any(pos):
+        pos = np.array([raw.info["chs"][i]["loc"][:3] for i in picks]).reshape(-1, 3)
+        known = np.isfinite(pos).all(1) & np.any(pos != 0, 1)
+        if path.exists() or not known.any():
             return
-        _write_tsv(path, pd.DataFrame({"name": [raw.ch_names[i] for i in picks], "x": [p[0] for p in pos],
-                                       "y": [p[1] for p in pos], "z": [p[2] for p in pos]}))
+        pos[~known] = np.nan  # written as n/a
+        _write_tsv(path, pd.DataFrame({"name": [raw.ch_names[i] for i in picks],
+                                       "x": pos[:, 0], "y": pos[:, 1], "z": pos[:, 2]}))
         key = "EEG" if datatype == "eeg" else "iEEG"
-        _write_json(ses_dir / f"{stem}_coordsystem.json", {
+        _write_json(out_dir / f"{stem}_coordsystem.json", {
             f"{key}CoordinateSystem": "Other", f"{key}CoordinateUnits": "m",
             f"{key}CoordinateSystemDescription": "MNE head coordinates (template positions unless the release "
                                                  "shipped digitised ones; see the dataset's notes)"})
@@ -369,7 +426,7 @@ class DefaultSink:
         for stim in record.stimulus:
             key = (stim.modality, stim.name)
             entry = out.setdefault(key, {"name": stim.name, "modality": stim.modality, "features": {},
-                                         "role": NA, "duration": NA})
+                                         "role": NA, "duration": None})
             if stim.is_attended:
                 entry["role"] = "attended"
             elif any_attended and entry["role"] == NA:
@@ -379,10 +436,9 @@ class DefaultSink:
                 entry["stim_file"] = row["file"][len("stimuli/"):]  # BIDS: relative to /stimuli
             else:
                 entry["features"][stim.feature_name] = row["file"]
-            if not pd.isna(row.get("fs")) and row.get("fs") != NA and not pd.isna(row.get("n_samples")) \
-                    and row.get("n_samples") != NA:
+            if pd.notna(row.get("fs")) and pd.notna(row.get("n_samples")):
                 duration = round(float(row["n_samples"]) / float(row["fs"]), 6)
-                entry["duration"] = duration if entry["duration"] == NA else max(entry["duration"], duration)
+                entry["duration"] = max(entry["duration"] or 0.0, duration)
         return list(out.values())
 
     def _stimulus_file(self, stim: StimulusRecord) -> Dict[str, Any]:
@@ -391,42 +447,40 @@ class DefaultSink:
             return self._stimuli[key]
         data = stim.data_fn()
         name = _filename_safe(stim.name)
-        fs = n_samples = n_channels = NA
+        fs = n_samples = n_channels = None
         if isinstance(data, str):
             ext = ".TextGrid" if stim.feature_name == "textgrid" else ".txt"
-            rel = f"derivatives/{stim.modality}/{stim.feature_name}/{name}{ext}"
-            path = self.root / rel
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(data, encoding="utf-8")
+            rel = f"{DERIVATIVES_DIR}/{stim.modality}/{stim.feature_name}/{name}{ext}"
         else:
             arr = np.atleast_2d(np.asarray(data["data"]))
             fs = data["fs"]
             n_channels, n_samples = arr.shape
-            if stim.feature_name == "audio" and float(fs).is_integer():
-                rel = f"stimuli/{stim.modality}/{name}.wav"
-                path = self.root / rel
-                path.parent.mkdir(parents=True, exist_ok=True)
-                import soundfile
-                soundfile.write(path, arr.T.astype(np.float32), int(fs), subtype="FLOAT")
-            else:
-                folder = f"stimuli/{stim.modality}" if stim.feature_name == "audio" else \
-                    f"derivatives/{stim.modality}/{stim.feature_name}"
-                rel = f"{folder}/{name}.npz"
-                path = self.root / rel
-                path.parent.mkdir(parents=True, exist_ok=True)
-                extra = {}
-                for k, v in data.items():
-                    if k in ("data", "fs"):
-                        continue
-                    v = np.asarray(v)
-                    if v.dtype == object:  # not storable without pickle
-                        log.warning("stimulus %s: key %r is not an array of numbers/strings; not saved", key, k)
-                        continue
-                    extra[k] = v
-                np.savez_compressed(path, data=arr.astype(np.float32), fs=np.float64(fs), **extra)
+            is_wav = stim.feature_name == "audio" and float(fs).is_integer()
+            folder = f"stimuli/{stim.modality}" if stim.feature_name == "audio" else \
+                f"{DERIVATIVES_DIR}/{stim.modality}/{stim.feature_name}"
+            rel = f"{folder}/{name}.{'wav' if is_wav else 'npz'}"
+        for other in self._stimuli.values():
+            if other["file"] == rel:
+                raise ValueError(f"stimuli {other['name']!r} and {stim.name!r} would share the file {rel}")
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(data, str):
+            path.write_text(data, encoding="utf-8")
+        elif rel.endswith(".wav"):
+            soundfile.write(path, arr.T.astype(np.float32), int(fs), subtype="FLOAT")
+        else:
+            extra = {}
+            for k, v in data.items():
+                if k in ("data", "fs"):
+                    continue
+                v = np.asarray(v)
+                if v.dtype == object:  # not storable without pickle
+                    log.warning("stimulus %s: key %r is not an array of numbers/strings; not saved", key, k)
+                    continue
+                extra[k] = v
+            np.savez_compressed(path, data=arr.astype(np.float32), fs=np.float64(fs), **extra)
         row = {"modality": stim.modality, "name": stim.name, "feature": stim.feature_name, "file": rel,
                "fs": fs, "n_samples": n_samples, "n_channels": n_channels, "sha1": _sha1(path)}
         self._stimuli[key] = row
         _write_tsv(self.root / "stimuli.tsv", pd.DataFrame(list(self._stimuli.values())))
         return row
-

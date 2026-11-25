@@ -72,8 +72,8 @@ def test_layout_and_sidecars(tmp_path):
         assert (eeg / f"{stem}{suffix}").exists(), suffix
     assert (tmp_path / "sub-S2a/ses-002/meg/sub-S2a_ses-002_task-speechInQuiet_run-001_meg.fif").exists()
     assert (tmp_path / "stimuli/audio/story_a.wav").exists()
-    assert (tmp_path / "derivatives/audio/envelope/story_a.npz").exists()
-    assert (tmp_path / "derivatives/audio/textgrid/story_a.TextGrid").exists()
+    assert (tmp_path / "derivatives/cnsp_features/audio/envelope/story_a.npz").exists()
+    assert (tmp_path / "derivatives/cnsp_features/audio/textgrid/story_a.TextGrid").exists()
     side = json.loads((eeg / f"{stem}_eeg.json").read_text())
     assert side["TaskName"] == "competingSpeakers" and side["EEGReference"] == "M1"
     assert side["Provenance"]["drift_ppm"] == 3.0
@@ -129,7 +129,7 @@ def test_features_round_trip(tmp_path):
     audio = reader.load_feature(tmp_path / "stimuli/audio/story_a.wav")
     assert audio["fs"] == 16000 and audio["data"].dtype == np.float32
     assert np.array_equal(audio["data"], _stims(1)[0].data_fn()["data"])
-    env = reader.load_feature(tmp_path / "derivatives/audio/envelope/story_a.npz")
+    env = reader.load_feature(tmp_path / "derivatives/cnsp_features/audio/envelope/story_a.npz")
     assert env["fs"] == 64 and env["data"].shape == (1, 128)
 
 
@@ -179,7 +179,7 @@ def test_stimulus_written_once_and_not_reloaded(tmp_path, feature, data, ext):
     stim = StimulusRecord("audio", "story", data_fn, feature_name=feature)
     records = [TrialRecord(1, 1, t, "c", "eeg", [stim], _eeg, task="speech_in_quiet") for t in (1, 2)]
     _write(tmp_path, records)
-    assert (tmp_path / f"derivatives/audio/{feature}/story.{ext}").exists() and len(calls) == 1
+    assert (tmp_path / f"derivatives/cnsp_features/audio/{feature}/story.{ext}").exists() and len(calls) == 1
     again = ds.DefaultSink(tmp_path)  # a resumed run reads stimuli.tsv and does not reload either
     again.save_record(TrialRecord(1, 1, 3, "c", "eeg", [stim], _eeg, task="speech_in_quiet"))
     assert len(calls) == 1
@@ -200,3 +200,108 @@ def test_format_dataset_uses_the_default_sink_and_dataset_task(tmp_path, monkeyp
     fd.format_dataset("li2022", str(tmp_path), str(tmp_path / "out"))
     df = reader.read_dataset(tmp_path / "out")
     assert df.task.iloc[0] == "competing_speakers" and df.dataset.iloc[0] == "li2022"
+
+
+# -- review findings (2026-11-26) ----------------------------------------------------------------------------------
+
+def _rec(raw_fn, trial=1, stimuli=None, **kw):
+    stims = stimuli if stimuli is not None else [StimulusRecord("audio", "s", lambda: {"fs": 100, "data": np.ones(5)})]
+    return TrialRecord(kw.pop("subject", 1), 1, trial, "c", "eeg", stims, raw_fn, task="speech_in_quiet", **kw)
+
+
+@pytest.mark.parametrize("meas_date", [True, False])
+def test_annotation_onsets_relative_to_the_first_sample(tmp_path, meas_date):
+    def cropped():
+        raw = mne.io.RawArray(np.zeros((1, 3000)), mne.create_info(["Cz"], 500.0, "eeg"), verbose="ERROR")
+        if not meas_date:
+            raw.set_meas_date(None)
+        raw.set_annotations(mne.Annotations([3.0], [0.1], ["blink"]))
+        return raw.crop(tmin=1.0)  # first_samp 500; the annotation is 2.0 s into the data
+    _write(tmp_path, [_rec(cropped)])
+    ev = reader.read_events(tmp_path)
+    assert ev.onset.tolist() == [pytest.approx(2.0)]
+    raw = reader.load_neural(ev.neural_path.iloc[0])
+    sample = mne.events_from_annotations(raw, verbose="ERROR")[0][0, 0] - raw.first_samp
+    assert sample == 1000
+
+
+def test_identifiers_stay_strings(tmp_path):
+    def numeric_names():
+        raw = mne.io.RawArray(np.zeros((3, 100)), mne.create_info(["1", "2", "3"], 100.0, "eeg"), verbose="ERROR")
+        raw.info["bads"] = ["2"]
+        return raw
+    stims = [StimulusRecord("audio", "12", lambda: {"fs": 100, "data": np.ones(5)}, is_attended=True),
+             StimulusRecord("audio", "13", lambda: {"fs": 100, "data": np.ones(5)})]
+    sink = _write(tmp_path, [TrialRecord("007", 1, 1, "007", "eeg", stims, numeric_names, task="speech_in_quiet",
+                                         factors={"snr_db": float("nan"), "level": "05"})])
+    assert not sink.failed
+    df = reader.read_dataset(tmp_path)
+    assert df.bads.iloc[0] == ["2"] and df.condition.iloc[0] == "007" and df.subject.iloc[0] == "007"
+    assert sorted(df.stim_name) == ["12", "13"] and df.level.iloc[0] == "05" and df.snr_db.isna().all()
+    assert reader.load_neural(df.neural_path.iloc[0]).info["bads"] == ["2"]
+    assert "nan" not in (tmp_path / "sub-007/ses-001/sub-007_ses-001_scans.tsv").read_text()
+
+
+def test_provenance_and_factor_names_do_not_overwrite_columns(tmp_path):
+    def raw_fn():
+        raw = _eeg()
+        raw.info["description"] = provenance("hw_trigger", "hardware", "n", run=9, task="other", bads=["x"])
+        return raw
+    _write(tmp_path, [_rec(raw_fn, trial=2)])
+    df = reader.read_dataset(tmp_path)
+    assert (df.run.iloc[0], df.task.iloc[0], df.prov_run.iloc[0], df.prov_task.iloc[0]) == (2, "speech_in_quiet", 9,
+                                                                                            "other")
+    assert next(reader.DefaultSource(tmp_path).iter_trials()).trial == 2
+    sink = ds.DefaultSink(tmp_path / "f")
+    assert not sink.save_record(_rec(_eeg, factors={"run": 3}))
+
+
+def test_stimulus_file_collisions_raise(tmp_path):
+    sink = ds.DefaultSink(tmp_path, default_task="speech_in_quiet")
+    a = StimulusRecord("audio", "a/b", lambda: {"fs": 64, "data": np.ones(4)}, feature_name="envelope")
+    b = StimulusRecord("audio", "a%2Fb", lambda: {"fs": 64, "data": np.zeros(4)}, feature_name="envelope")
+    c = StimulusRecord("audio", "a_b", lambda: {"fs": 64, "data": np.zeros(4)}, feature_name="envelope")
+    for t, s in enumerate((a, b, c), 1):  # names are percent-encoded reversibly: three distinct files
+        assert sink.save_record(_rec(_eeg, t, [s]))
+    assert len(list((tmp_path / "derivatives/cnsp_features/audio/envelope").glob("*.npz"))) == 3
+    sink._stimuli[("audio", "other", "envelope")] = {"file": "derivatives/cnsp_features/audio/envelope/x.npz",
+                                                      "name": "other"}
+    x = StimulusRecord("audio", "x", lambda: {"fs": 64, "data": np.ones(4)}, feature_name="envelope")
+    assert not sink.save_record(_rec(_eeg, 4, [x]))  # a different name already owns that file
+
+
+def test_trials_of_a_filtered_table(tmp_path):
+    _write(tmp_path)
+    df = reader.read_dataset(tmp_path)
+    t = reader.trials(df[df.acq == "ear"])
+    assert len(t) == 2 and set(t.acq) == {"ear"} and t.attended_name.eq("story_a").all()
+    both = reader.read_datasets([tmp_path, tmp_path])
+    assert len(reader.trials(both)) == 5  # same files twice -> grouped by path
+
+
+def test_overwrite_rewrites_stimuli(tmp_path):
+    value = {"x": 1.0}
+    stim = StimulusRecord("audio", "s", lambda: {"fs": 64, "data": np.full(4, value["x"])}, feature_name="envelope")
+    _write(tmp_path, [_rec(_eeg, stimuli=[stim])])
+    value["x"] = 2.0
+    _write(tmp_path, [_rec(_eeg, stimuli=[stim])], overwrite=True)
+    assert reader.load_feature(tmp_path / "derivatives/cnsp_features/audio/envelope/s.npz")["data"].max() == 2.0
+
+
+def test_subject_label_clash_and_resume_options(tmp_path):
+    sink = _write(tmp_path, [_rec(_eeg, subject=1)])
+    assert not sink.save_record(_rec(_eeg, trial=2, subject="001"))
+    with pytest.raises(ValueError, match="adaptor options"):
+        ds.DefaultSink(tmp_path, adaptor_options={"onset": "other"})
+
+
+def test_electrodes_written_with_missing_positions(tmp_path):
+    def raw_fn():
+        raw = _eeg()
+        raw.info["chs"][2]["loc"][:3] = np.nan  # Pz without a position
+        return raw
+    _write(tmp_path, [_rec(raw_fn)])
+    path = next(tmp_path.glob("sub-001/ses-001/eeg/*_electrodes.tsv"))
+    assert "n/a" in path.read_text() and "Fz" in path.read_text()
+    raw = reader.load_neural(next(tmp_path.glob("sub-001/ses-001/eeg/*.vhdr")))
+    assert np.isfinite(raw.info["chs"][0]["loc"][:3]).all()

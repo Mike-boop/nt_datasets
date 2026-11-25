@@ -6,15 +6,14 @@ cnsp_datasets.reader.
 """
 import logging
 import re
-import mne
-import numpy as np
-import pandas as pd
-
 from abc import ABC, abstractmethod
 from functools import partial
 from glob import escape as glob_escape
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Tuple
+
+import mne
+import numpy as np
 
 from cnsp_datasets.standardise.trial_record import TrialRecord, StimulusRecord
 
@@ -207,63 +206,3 @@ class FlatSourceV1(BaseSource):
             feature = f.stem.split(self.sep, 1)[1] if self.sep in f.stem else f.stem
             out.append((f, feature))
         return out
-
-    def iter_stimuli(self) -> Iterator[StimulusRecord]:
-        """Yield unique StimulusRecord objects across all trials."""
-        seen: set[tuple[str, str, str]] = set()
-        for trial in self.iter_trials():
-            for stim in trial.stimulus:
-                key = (stim.modality, stim.name, stim.feature_name)
-                if key in seen:
-                    continue
-                seen.add(key)
-                yield stim
-
-    @staticmethod
-    def _get_overview(save_directory: str | Path):
-        save_directory = Path(save_directory)
-        records = []
-
-        for ns_dir in save_directory.iterdir():
-            if not ns_dir.is_dir():
-                continue
-            ns_type = ns_dir.name
-
-            for fif_file in ns_dir.glob("*.fif"):
-                parts = fif_file.stem.split("_-_")
-
-                # Drop trailing ns_type suffix if present (e.g. "..._-_eeg")
-                if parts and parts[-1] == ns_type:
-                    parts = parts[:-1]
-
-                record_dict = {}
-                for part in parts:
-                    if "-" in part:
-                        key, *values = part.split("-")
-                        record_dict[key] = "-".join(values)
-                    else:
-                        record_dict[part] = None
-
-                record_dict["ns_path"] = str(fif_file)
-                record_dict["ns_type"] = ns_type
-
-                # Snapshot audio fields BEFORE mutating record_dict
-                audio_fields = {
-                    k: v for k, v in record_dict.items()
-                    if k.startswith("audio") and v is not None
-                }
-
-                modality = "audio"
-                feature_dir = save_directory / modality
-                for audio_name in audio_fields.values():
-                    if not feature_dir.is_dir():
-                        continue
-                    for feature_file in feature_dir.glob(f"{audio_name}_-_*"):
-                        stem = feature_file.stem
-                        feature_name = stem.split("_-_", 1)[1] if "_-_" in stem else stem
-                        record_dict[f"feature_{feature_name}"] = str(feature_file)
-
-                records.append(record_dict)
-
-        df = pd.DataFrame(records)
-        return df

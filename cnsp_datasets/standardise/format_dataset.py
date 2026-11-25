@@ -5,14 +5,13 @@ Standardise a download with its dataset's adaptor.
 """
 import argparse
 import ast
+import inspect
 from importlib import import_module
 
 import logging
 
 from cnsp_datasets import registry
 from cnsp_datasets.log import standardise_log
-
-import inspect
 
 from cnsp_datasets.standardise.default_sink import DefaultSink
 
