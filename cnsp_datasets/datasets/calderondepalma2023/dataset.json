@@ -21,5 +21,6 @@
   "alignment_quality": "medium",
   "validation_tier": "low (ceiling at 64 Hz)",
   "participants": 13,
-  "listening_hours": 16.42
+  "listening_hours": 16.42,
+  "task": "vocoded_speech"
 }

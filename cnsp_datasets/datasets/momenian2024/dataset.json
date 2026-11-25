@@ -26,5 +26,6 @@
   "alignment_quality": "poor",
   "validation_tier": "low",
   "participants": 51,
-  "listening_hours": 15.78
+  "listening_hours": 15.78,
+  "task": "speech_in_quiet"
 }

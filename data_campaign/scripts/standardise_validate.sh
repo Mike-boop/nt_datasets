@@ -1,6 +1,6 @@
 #!/bin/bash
 # usage: standardise_validate.sh <dataset> [--adaptor-opt key=value ...] [extra validate args...]
-# Standardises <review>/<dataset>/download with the dataset's adaptor (FlatSinkV1), then validates the result.
+# Standardises <review>/<dataset>/download with the dataset's adaptor (default format), then validates the result.
 # Leading --adaptor-opt pairs go to the adaptor constructor (values parsed as Python literals where possible).
 set -u
 R=/data_storage/gu08wuvu/datasets/tmp/review

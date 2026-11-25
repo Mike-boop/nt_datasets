@@ -18,5 +18,6 @@
   "alignment_quality": "good",
   "validation_tier": "brainstem",
   "participants": 66,
-  "listening_hours": 99.0
+  "listening_hours": 99.0,
+  "task": "competing_speakers"
 }

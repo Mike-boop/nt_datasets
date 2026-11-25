@@ -12,7 +12,9 @@ import logging
 from cnsp_datasets import registry
 from cnsp_datasets.log import standardise_log
 
-from cnsp_datasets.standardise.flat_sink import FlatSinkV1
+import inspect
+
+from cnsp_datasets.standardise.default_sink import DefaultSink
 
 log = logging.getLogger(__name__)
 
@@ -44,11 +46,23 @@ def parse_adaptor_opt(opt):
         return key, value
 
 
+def _sink_kwargs(sinker_handle, dataset_name, standardised_dir, adaptor_kwargs) -> dict:
+    """save_directory, plus the dataset name, default task, adaptor options and metadata if the sink takes them."""
+    kwargs = {"save_directory": standardised_dir}
+    params = inspect.signature(sinker_handle).parameters
+    if "dataset_name" in params:
+        meta = registry.catalogue().get(dataset_name)
+        info = dict(meta.info, title=meta.title) if meta else {}
+        kwargs.update(dataset_name=dataset_name, default_task=info.get("task"),
+                      adaptor_options=dict(adaptor_kwargs or {}), metadata=info)
+    return kwargs
+
+
 def format_dataset(
     dataset_name,
     download_dir,
     standardised_dir,
-    sinker_handle=FlatSinkV1,
+    sinker_handle=DefaultSink,
     adaptor_kwargs=None,
 ):
     """Run the dataset's adaptor (constructed with `adaptor_kwargs`) and save every record with the sink."""
@@ -57,7 +71,7 @@ def format_dataset(
                  sinker_handle.__name__, adaptor_kwargs or {})
         Adaptor = get_adaptor_class(dataset_name)
         adaptor = Adaptor(download_dir=download_dir, **(adaptor_kwargs or {}))
-        sinker = sinker_handle(save_directory=standardised_dir)
+        sinker = sinker_handle(**_sink_kwargs(sinker_handle, dataset_name, standardised_dir, adaptor_kwargs))
 
         for record in adaptor.parse():
             sinker.save_record(record)

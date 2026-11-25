@@ -25,6 +25,7 @@ nibabel = "5.3.2"
 openpyxl = "3.1.5"
 pyarrow = "25.0.1"
 soundfile = "0.14.0"
+pybv = "0.7.6"  # BrainVision export (mne.export) for the default sink
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^7.0"

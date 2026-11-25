@@ -51,5 +51,6 @@
   "alignment_quality": "medium",
   "validation_tier": "low (scalp + cEEGrid)",
   "participants": 40,
-  "listening_hours": 17.5
+  "listening_hours": 17.5,
+  "task": "competing_speakers"
 }

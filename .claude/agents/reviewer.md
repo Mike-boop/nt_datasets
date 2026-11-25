@@ -12,7 +12,7 @@ Look for:
 - Code that isn't minimal: dead code, speculative options, defensive checks for impossible cases, needless
   abstractions, duplicated logic.
 - Reimplementations of existing helpers (`cnsp_datasets/preprocess`, `cnsp_datasets/align/scan.py`,
-  `standardise/base_sink.py`, other adaptors).
+  `standardise/iohelpers.py`, `standardise/default_sink.py`, other adaptors).
 - Missing, wrong or verbose docstrings: one line, or a short paragraph for non-obvious logic.
 - Format violations of PLAN.md section 2 (channel types, units, provenance sidecar) that are visible in the code.
 

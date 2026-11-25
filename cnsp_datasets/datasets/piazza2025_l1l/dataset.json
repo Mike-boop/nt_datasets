@@ -13,5 +13,6 @@
   "validation_tier": "low",
   "participants": 25,
   "system": "BioSemi ActiveTwo (64 ch)",
-  "listening_hours": 16.93
+  "listening_hours": 16.93,
+  "task": "speech_in_noise"
 }

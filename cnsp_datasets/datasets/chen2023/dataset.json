@@ -21,5 +21,6 @@
   "alignment_quality": "poor",
   "validation_tier": "brainstem (with 510 ppm drift, 4/4 subj)",
   "participants": 24,
-  "listening_hours": 19.39
+  "listening_hours": 19.39,
+  "task": "vocoded_speech"
 }

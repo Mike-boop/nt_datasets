@@ -26,5 +26,6 @@
   "alignment_quality": "good",
   "validation_tier": "brainstem (MEG)",
   "participants": 3,
-  "listening_hours": 30.0
+  "listening_hours": 30.0,
+  "task": "speech_in_quiet"
 }

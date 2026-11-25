@@ -10,7 +10,7 @@ import os
 
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")  # threads otherwise race on ~/.mne/mne-python.json
 
-from cnsp_datasets.standardise.flat_sink import FlatSourceV1
+from cnsp_datasets.reader import open_source
 from cnsp_datasets.standardise.format_dataset import get_adaptor_class
 from cnsp_datasets.validate import group_by_subject, report, validate
 
@@ -20,8 +20,8 @@ def main(argv=None):
     p.add_argument("dataset")
     src = p.add_mutually_exclusive_group(required=True)
     src.add_argument("--download-dir", help="run the dataset's adaptor on this download")
-    src.add_argument("--standardised-dir", help="read a FlatSinkV1 directory")
-    p.add_argument("--first-attended", action="store_true", help="standardised dir: first stimulus is attended")
+    src.add_argument("--standardised-dir", help="read a standardised directory (default format, or the legacy flat one)")
+    p.add_argument("--first-attended", action="store_true", help="legacy flat dir: first stimulus is attended")
     p.add_argument("--picks", default="eeg", help="channels passed to raw.pick(), e.g. eeg, meg, mag, or EP1,EP2")
     p.add_argument("--reference", default=None, help="'average' or comma-separated channel names")
     p.add_argument("--n-subjects", type=int, default=20, help="pilot size (0: all subjects)")
@@ -35,7 +35,7 @@ def main(argv=None):
     if args.download_dir:
         records = get_adaptor_class(args.dataset)(download_dir=args.download_dir).parse()
     else:
-        records = FlatSourceV1(args.standardised_dir, assume_first_attended=args.first_attended).iter_trials()
+        records = open_source(args.standardised_dir, assume_first_attended=args.first_attended).iter_trials()
     reference = args.reference.split(",") if args.reference and args.reference != "average" else args.reference
 
     subjects = group_by_subject(records, args.n_subjects or None, args.seed)

@@ -32,5 +32,6 @@
   "alignment_quality": "medium",
   "validation_tier": "low (mlr population only)",
   "participants": 12,
-  "listening_hours": 9.3
+  "listening_hours": 9.3,
+  "task": "speech_in_quiet"
 }

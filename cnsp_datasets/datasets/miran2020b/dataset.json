@@ -21,5 +21,6 @@
   "alignment_quality": "medium",
   "validation_tier": "low",
   "participants": 7,
-  "listening_hours": 0.7
+  "listening_hours": 0.7,
+  "task": "attention_switch"
 }

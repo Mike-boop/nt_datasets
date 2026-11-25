@@ -21,5 +21,6 @@
   "alignment_quality": "medium",
   "validation_tier": "low",
   "participants": 19,
-  "listening_hours": 14.9
+  "listening_hours": 14.9,
+  "task": "competing_speakers"
 }

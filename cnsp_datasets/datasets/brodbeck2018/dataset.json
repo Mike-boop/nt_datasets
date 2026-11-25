@@ -21,5 +21,6 @@
   "alignment_quality": "medium",
   "validation_tier": "low (ceiling at 100 Hz); attended > ignored 26/26",
   "participants": 26,
-  "listening_hours": 10.4
+  "listening_hours": 10.4,
+  "task": "competing_speakers"
 }

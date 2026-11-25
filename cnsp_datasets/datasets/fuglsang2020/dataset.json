@@ -21,5 +21,6 @@
   "alignment_quality": "medium",
   "validation_tier": "mlr (scalp); low (ear-EEG)",
   "participants": 44,
-  "listening_hours": 30.1
+  "listening_hours": 30.1,
+  "task": "competing_speakers"
 }

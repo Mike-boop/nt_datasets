@@ -12,5 +12,6 @@
   "paper": {
     "doi": "10.1038/s41597-026-06579-8"
   },
-  "licence": "CC-BY-4.0"
+  "licence": "CC-BY-4.0",
+  "task": "speech_in_quiet"
 }

@@ -74,8 +74,8 @@ def test_failed_trials_are_logged_and_raise(tmp_path, monkeypatch):
             pass
 
         def parse(self):
-            yield TrialRecord(1, 1, 1, "c", "eeg", stim, good)
-            yield TrialRecord(1, 1, 2, "c", "eeg", stim, broken)
+            yield TrialRecord(1, 1, 1, "c", "eeg", stim, good, task="speech_in_quiet")
+            yield TrialRecord(1, 1, 2, "c", "eeg", stim, broken, task="speech_in_quiet")
 
     monkeypatch.setattr(fd, "get_adaptor_class", lambda name: Adaptor)
     with pytest.raises(RuntimeError, match="1 trials could not be saved"):

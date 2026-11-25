@@ -3,9 +3,8 @@ import os
 import warnings
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
-from typing import Callable
+from typing import Any, Callable
 
-from cnsp_datasets.standardise.base_sink import BaseSink, BaseSource
 from cnsp_datasets.standardise.trial_record import TrialRecord, StimulusRecord
 
 
@@ -76,7 +75,7 @@ def apply_preproc_pipeline(
 def _process_single(
     record: TrialRecord,
     pipeline: dict[str, list[Callable]],
-    sinker: BaseSink,
+    sinker: Any,  # anything with save_record(record), e.g. DefaultSink
     on_missing_key: str,
 ) -> None:
     record = apply_preproc_pipeline(record, pipeline, on_missing_key=on_missing_key)
@@ -84,9 +83,9 @@ def _process_single(
 
 
 def preprocess_dataset(
-    source: BaseSource,
+    source: Any,  # anything with iter_trials(), e.g. cnsp_datasets.reader.DefaultSource
     pipeline: dict[str, list[Callable]],
-    sinker: BaseSink,
+    sinker: Any,
     on_missing_key: str = "ignore",
     n_jobs: int = 1,
 ) -> None:

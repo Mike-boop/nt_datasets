@@ -1,7 +1,14 @@
+"""
+Read-only support for the old flat standardised format (FlatSinkV1, removed 2026-11-26): `<root>/<ns_type>/*.fif`
+with metadata in `_-_`-separated file names and stimuli in `<root>/<modality>/<name>_-_<feature>.npz`. Kept for
+outputs written before the default format (cnsp_datasets.standardise.default_sink); new data use that format and
+cnsp_datasets.reader.
+"""
 import logging
 import re
 import mne
 import numpy as np
+import pandas as pd
 
 from abc import ABC, abstractmethod
 from functools import partial
@@ -12,11 +19,6 @@ from typing import Any, Callable, Dict, Iterable, Iterator, List, Tuple
 from cnsp_datasets.standardise.trial_record import TrialRecord, StimulusRecord
 
 log = logging.getLogger(__name__)
-
-
-def save_textfile(full_path: Path, text: str):
-    with open(full_path, "w") as f:
-        f.write(text)
 
 
 def _load_npz(fpath: Path) -> dict:
@@ -40,81 +42,6 @@ def _raise_missing_stim(modality: str, name: str) -> None:
     raise FileNotFoundError(
         f"No saved feature files found for stimulus '{name}' (modality '{modality}')."
     )
-
-
-class BaseSink(ABC):
-    def __init__(self, save_directory: str, fname_separator: str = "_-_", overwrite = False):
-        self.save_directory = save_directory
-        self.fname_separator = fname_separator
-        self.overwrite = overwrite
-        self.n_saved = 0
-        self.failed: List[str] = []  # repr of every record that could not be saved
-
-    def save_record(self, record: TrialRecord) -> bool:
-        """Save one trial; a failure is logged with its traceback (standardisation log) and counted, not raised."""
-        try:
-            self._save_neural_data(record)
-            self._save_stimuli(record)
-        except Exception:
-            log.exception("could not save %r", record)
-            self.failed.append(repr(record))
-            return False
-        self.n_saved += 1
-        return True
-
-    @abstractmethod
-    def _get_ns_relative_path(self, record: TrialRecord) -> Tuple[Path, str]:
-        """Return (save_dir, fname_stem) for a given trial's neural data."""
-
-    def _build_fname(self, record: TrialRecord) -> str:
-        stimulus_modalities = set(stim.modality for stim in record.stimulus)
-        # one token per stimulus: a stimulus with several features (audio, envelope, textgrid) has several records
-        stimuli_names = {
-            m: list(dict.fromkeys(
-                stim.name
-                for stim in sorted(record.stimulus, key=lambda s: (not s.is_attended, s.name))
-                if stim.modality == m
-            ))
-            for m in stimulus_modalities
-        }
-        return self.fname_separator.join([
-            f"sub-{record.subject:03d}",
-            f"ses-{record.session:03d}",
-            f"trial-{record.trial:03d}",
-            f"cond-{record.condition}",
-            *[f"{m}{i:02d}-{name}" for m, names in stimuli_names.items() for i, name in enumerate(names, 1)],
-            record.ns_type,
-        ])
-
-    def _save_neural_data(self, record: TrialRecord):
-        save_dir, fname = self._get_ns_relative_path(record)
-        save_dir.mkdir(parents=True, exist_ok=True)
-
-        if not self.overwrite and (save_dir / f"{fname}.fif").exists():
-            return
-
-        raw = record.neural_data
-        raw.save(save_dir / f"{fname}.fif", overwrite=True)
-
-    def _save_stimuli(self, record: TrialRecord):
-        for stim in record.stimulus:
-            save_dir = Path(self.save_directory) / "stimuli" / stim.modality
-            save_dir.mkdir(parents=True, exist_ok=True)
-            fname = self.fname_separator.join([stim.name, stim.feature_name])
-
-            # the extension depends on the data (text or arrays): check every candidate before loading it
-            if stim.feature_name == "textgrid":
-                candidates = [save_dir / f"{fname}.TextGrid"]
-            else:
-                candidates = [save_dir / f"{fname}.txt", save_dir / f"{fname}.npz"]
-            if not self.overwrite and any(path.exists() for path in candidates):
-                continue
-
-            data = stim.data_fn()
-            if stim.feature_name == "textgrid" or isinstance(data, str):
-                save_textfile(candidates[0], data)
-            else:
-                np.savez(candidates[1], **data)
 
 
 class BaseSource(ABC):
@@ -259,3 +186,84 @@ class BaseSource(ABC):
 
     def _missing_stim_fn(self, modality: str, name: str) -> Callable[[], Any]:
         return partial(_raise_missing_stim, modality, name)
+
+
+class FlatSourceV1(BaseSource):
+    def _find_fif_files(self) -> Iterable[Path]:
+        # Flat layout: <root>/<ns_type>/*.fif
+        for ns_dir in sorted(self.root.iterdir()):
+            if ns_dir.is_dir():
+                yield from sorted(ns_dir.glob("*.fif"))
+
+    def _find_feature_files(self, modality: str, name: str) -> List[Tuple[Path, str]]:
+        # Flat layout: <root>/<modality>/ (no 'stimuli' subdirectory)
+        out: List[Tuple[Path, str]] = []
+        mod_dir = self.root / modality
+        if not mod_dir.exists():
+            return out
+        for f in sorted(mod_dir.glob(f"{glob_escape(name)}{self.sep}*")):
+            if not f.is_file():
+                continue
+            feature = f.stem.split(self.sep, 1)[1] if self.sep in f.stem else f.stem
+            out.append((f, feature))
+        return out
+
+    def iter_stimuli(self) -> Iterator[StimulusRecord]:
+        """Yield unique StimulusRecord objects across all trials."""
+        seen: set[tuple[str, str, str]] = set()
+        for trial in self.iter_trials():
+            for stim in trial.stimulus:
+                key = (stim.modality, stim.name, stim.feature_name)
+                if key in seen:
+                    continue
+                seen.add(key)
+                yield stim
+
+    @staticmethod
+    def _get_overview(save_directory: str | Path):
+        save_directory = Path(save_directory)
+        records = []
+
+        for ns_dir in save_directory.iterdir():
+            if not ns_dir.is_dir():
+                continue
+            ns_type = ns_dir.name
+
+            for fif_file in ns_dir.glob("*.fif"):
+                parts = fif_file.stem.split("_-_")
+
+                # Drop trailing ns_type suffix if present (e.g. "..._-_eeg")
+                if parts and parts[-1] == ns_type:
+                    parts = parts[:-1]
+
+                record_dict = {}
+                for part in parts:
+                    if "-" in part:
+                        key, *values = part.split("-")
+                        record_dict[key] = "-".join(values)
+                    else:
+                        record_dict[part] = None
+
+                record_dict["ns_path"] = str(fif_file)
+                record_dict["ns_type"] = ns_type
+
+                # Snapshot audio fields BEFORE mutating record_dict
+                audio_fields = {
+                    k: v for k, v in record_dict.items()
+                    if k.startswith("audio") and v is not None
+                }
+
+                modality = "audio"
+                feature_dir = save_directory / modality
+                for audio_name in audio_fields.values():
+                    if not feature_dir.is_dir():
+                        continue
+                    for feature_file in feature_dir.glob(f"{audio_name}_-_*"):
+                        stem = feature_file.stem
+                        feature_name = stem.split("_-_", 1)[1] if "_-_" in stem else stem
+                        record_dict[f"feature_{feature_name}"] = str(feature_file)
+
+                records.append(record_dict)
+
+        df = pd.DataFrame(records)
+        return df

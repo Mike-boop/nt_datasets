@@ -23,5 +23,6 @@
   "validation_tier": "brainstem (MEG, Set1 only)",
   "participants": 58,
   "listening_hours": 35.6,
-  "system": "4D Neuroimaging Magnes 3600 WH (248 magnetometers)"
+  "system": "4D Neuroimaging Magnes 3600 WH (248 magnetometers)",
+  "task": "competing_speakers"
 }

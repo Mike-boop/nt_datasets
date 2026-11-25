@@ -13,5 +13,6 @@
   "validation_tier": "low (21/25)",
   "participants": 25,
   "system": "Brain Products BrainAmp / actiCAP (64 ch)",
-  "listening_hours": 17.01
+  "listening_hours": 17.01,
+  "task": "speech_in_noise"
 }

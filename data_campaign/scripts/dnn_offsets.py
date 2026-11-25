@@ -28,7 +28,7 @@ from cnsp_datasets.align.scan import lag_scores, peak_offset  # noqa: E402
 from cnsp_datasets.align.specs import load_classifier  # noqa: E402
 from cnsp_datasets.preprocess.base import get_stim_array  # noqa: E402
 from cnsp_datasets.preprocess.neural import ResampleNeural  # noqa: E402
-from cnsp_datasets.standardise.flat_sink import FlatSourceV1  # noqa: E402
+from cnsp_datasets.standardise.legacy_flat import FlatSourceV1  # noqa: E402
 from cnsp_datasets.standardise.format_dataset import get_adaptor_class  # noqa: E402
 
 MODEL = "/home/gu08wuvu/cnsp_datasets/playground/accou2023/classifiers/fs128_1020-64_broadband.pt"

@@ -47,7 +47,7 @@ class TrialRecord:
 
     def __init__(
             self,
-            subject: int,
+            subject: int | str,
             session: int,
             trial: int,
             condition: str,
@@ -57,9 +57,18 @@ class TrialRecord:
             anat: AnatRecord | List[AnatRecord] | None = None,
             structural_data_fn: Callable[[], Any] | None = None,
             behavioural_data_fn: Callable[[], Any] | None = None,
+            task: str | None = None,
+            factors: Dict[str, Any] | None = None,
     ):
-        
+        """
+        subject: int (written zero-padded) or an original alphanumeric label. task: the paradigm, one of
+        cnsp_datasets.standardise.default_sink.TASKS (None: the dataset's default task from dataset.json).
+        factors: condition factors as separate fields, e.g. {"attend_side": "left", "snr_db": 5}, written as columns
+        of scans.tsv and returned by cnsp_datasets.reader as DataFrame columns (condition stays the full label).
+        """
         self.subject = subject
+        self.task = task
+        self.factors = dict(factors or {})
         self.session = session
         self.trial = trial
         self.condition = condition

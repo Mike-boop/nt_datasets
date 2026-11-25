@@ -29,5 +29,6 @@
   "alignment_quality": "good",
   "validation_tier": "brainstem (pilot 4; 30-250 Hz 3/4 subj)",
   "participants": 35,
-  "listening_hours": 25.27
+  "listening_hours": 25.27,
+  "task": "music_listening"
 }

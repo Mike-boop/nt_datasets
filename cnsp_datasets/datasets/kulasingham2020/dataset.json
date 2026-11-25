@@ -25,5 +25,6 @@
   "alignment_quality": "medium",
   "validation_tier": "low (30-250 Hz passes; mlr fails)",
   "participants": 40,
-  "listening_hours": 4.0
+  "listening_hours": 4.0,
+  "task": "speech_in_quiet"
 }

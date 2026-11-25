@@ -25,5 +25,6 @@
   "alignment_quality": "medium",
   "validation_tier": "brainstem (30-250 Hz); mlr fails",
   "participants": 46,
-  "listening_hours": 23.0
+  "listening_hours": 23.0,
+  "task": "speech_in_quiet"
 }

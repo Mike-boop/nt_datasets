@@ -41,6 +41,7 @@ SCHEMA: Dict[str, Any] = {
     "participants": int,
     "listening_hours": (int, float),
     "stimuli": str,         # e.g. "competing speakers", "music"
+    "task": str,            # default paradigm of the trials (standardise.default_sink.TASKS)
     "alignment_quality": str,
     "validation_tier": str,
     "notes": str,

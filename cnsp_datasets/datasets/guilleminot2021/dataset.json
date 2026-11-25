@@ -21,5 +21,6 @@
   "alignment_quality": "good",
   "validation_tier": "mlr",
   "participants": 18,
-  "listening_hours": 25.3
+  "listening_hours": 25.3,
+  "task": "audiotactile_speech"
 }

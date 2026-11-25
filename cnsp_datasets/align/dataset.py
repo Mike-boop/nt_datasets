@@ -32,7 +32,7 @@ class SessionDataset(Dataset):
             ):
         '''
         Match-mismatch dataset for a single EEG trial, loaded and preprocessed from a TrialRecord
-        (e.g. from FlatSourceV1(standardised_dir).iter_trials()).
+        (e.g. from cnsp_datasets.reader.open_source(standardised_dir).iter_trials()).
 
         Each item is (eeg_segment, matched_segment, mismatched_segment), float32 tensors of shape
         (channels, samples). The mismatched segment is taken from the same stimulus at a different time.

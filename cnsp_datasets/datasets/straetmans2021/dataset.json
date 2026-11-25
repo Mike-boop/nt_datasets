@@ -20,5 +20,6 @@
   "alignment_quality": "none",
   "validation_tier": "none (untestable)",
   "participants": 20,
-  "listening_hours": 10.83
+  "listening_hours": 10.83,
+  "task": "competing_speakers"
 }

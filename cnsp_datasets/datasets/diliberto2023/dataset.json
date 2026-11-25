@@ -26,5 +26,6 @@
   "alignment_quality": "medium",
   "validation_tier": "low (all age groups)",
   "participants": 64,
-  "listening_hours": 15.3
+  "listening_hours": 15.3,
+  "task": "speech_in_quiet"
 }

@@ -68,7 +68,7 @@ def train_classifier(
     sessions were preprocessed to (see ClassifierSpec for the broadband and high-frequency variants).
 
     inputs:
-    - data: TrialRecords to load (e.g. from FlatSourceV1(dir).iter_trials()), or SessionDatasets that
+    - data: TrialRecords to load (e.g. from cnsp_datasets.reader.open_source(dir).iter_trials()), or SessionDatasets that
       were already loaded at `fs` (so data can be reused across calls; their window settings are
       overwritten with segment_length, hop_length and mismatch_offset).
     - montage: channels the model sees. The recorded EEG is mapped onto them with a spherical-spline
