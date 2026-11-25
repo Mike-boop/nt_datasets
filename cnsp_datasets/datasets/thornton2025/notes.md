@@ -98,3 +98,8 @@ re-verified from the release; the low tier passes with a plausible TRF latency a
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - Adaptor subclasses BaseAdaptor; h5 subjects and trials iterated in sorted order; wavs read with iohelpers.read_wav
   (float32 as stored, mono checked).
+- **Default-format pilot (2026-11-26, tmp/review/thornton2025/pilot_default/):** first dataset written with the
+  new DefaultSink: 303 trials (19 subjects) in < 1 min, 1.4 GB, no failures. Read back with
+  `cnsp_datasets.reader`: EEG equal to the adaptor's output to float32 precision (max rel. diff 3e-8), audio
+  identical; low tier via DefaultSource: mean r 0.0210730 (identical to the earlier flat-format run), TRF peak
+  172 ms; per-subject significance 7/19 vs 10/19 earlier from the validator's null sampling, not the data.

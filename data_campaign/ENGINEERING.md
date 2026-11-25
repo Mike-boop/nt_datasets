@@ -25,6 +25,8 @@ revised adaptors; the "Deferred" list is work agreed but not yet done.
   `pick_types` without `exclude=[]` in an adaptor.
   Bads a release already marks are kept: a dataset's own list is merged with them (`iohelpers.mark_bads`), never
   replaces them (user, 2026-11-25, for simon_base.crop_meg and in general).
+- **Standardised format.** One default format (`standardise/default_sink.py`, PLAN.md section 2), read with
+  `cnsp_datasets.reader`. Adaptors set `TrialRecord.task` (or rely on dataset.json `task`) and `factors`.
 - **Logging.** Library code logs through `logging.getLogger(__name__)`; `format_dataset` writes
   `<out>/standardise.log` (failed trials with tracebacks, truncated trials) and raises at the end if any trial
   failed. Adaptors never change MNE's log level; users set `MNE_LOGGING_LEVEL`.
@@ -36,9 +38,14 @@ revised adaptors; the "Deferred" list is work agreed but not yet done.
   must pass before the pin is raised.
 
 ## Deferred (agreed, not done)
-- Standardised formats: FlatSinkV2 (short file names, `trials.tsv` / `stimuli.tsv` manifests with roles,
-  original subject labels and content hashes; collisions of stimulus names become errors) and a BIDS sink (EEG as
-  BrainVision via mne-bids, `run-` = trial, `acq-` = montage, stimuli in `/stimuli` referenced from events.tsv).
+- Per-trial tasks and factors (second pass): every dataset.json has a default `task`, but mixed paradigms need
+  `TrialRecord.task` per trial (etard2019: quiet/noise/foreign/competing; accou2023, presacco2016,
+  habersetzer2025, herrmann2025, karunathilake2023/2025, shan2024 speech/music, wang2025, gao2024 echo, li2025),
+  and `TrialRecord.factors` (attend side, SNR, vocoder channels, ...) should replace parsing condition strings.
+  Single-montage ear-EEG datasets (thornton2025) could name the montage in ns_type (e.g. `in-ear-eeg`).
+- Validator: per-subject circular-shift p-values (50 shifts, 0.02 resolution) depend on which tiers run (shared
+  random stream), so borderline subjects can flip (thornton2025 pilot 2026-11-26: same r, 7 vs 10/19 significant).
+  Seed the low-tier null independently of the other tiers, or use more shifts.
 - Option names across adaptors (`drift_correction`, `onset`, `sfreq`, `subjects`): harmonise during the second
   pass, dataset by dataset, together with each README.
 - Validation files: a schema for `validation.json` (user-facing format not decided yet).
