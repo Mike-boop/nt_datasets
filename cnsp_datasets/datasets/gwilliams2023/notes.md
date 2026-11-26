@@ -92,3 +92,13 @@ Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026
 - TextGrid written by `iohelpers.textgrid` (was `broderick2019_natural.utils.multi_tier_dict_to_textgrid`): long
   text format, xmin 0 (was the first onset), gaps filled, quotes escaped. Overlapping word or phoneme events within
   a tier now raise (the old writer wrote them as they were); not yet checked on the events.
+
+## Head position (2026-11-26)
+- Every run (196) has its own marker coil measurement (`sub-XX_ses-Y_task-Z_markers.mrk`); each session (49) has
+  FastSCAN digitisations in mm, tracker frame: `_acq-ELP_headshape.pos` (8 points: NAS, LPA, RPA, 5 coils; MNE's
+  elp order, LPA-RPA 148-149 mm in sub-01) and `_acq-HSP_headshape.pos` (~19,000 head-shape points). MNE does not
+  read `.pos`; the adaptor loads them with numpy (mm -> m) and passes them to `read_raw_kit`, so each trial carries
+  dev_head_t and the (decimated, ~4-5k) dig points. The MEG signals are unchanged.
+- sub-01 (`tmp/review/scripts/gwilliams_headpos2.py`): head origin 51-60 mm below the device origin; the
+  position changes by a few mm between tasks and ~13 mm between sessions.
+- Standardised data before 2026-11-26 had no head position (identity dev_head_t, no dig).

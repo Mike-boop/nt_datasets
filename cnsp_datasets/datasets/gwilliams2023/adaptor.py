@@ -34,8 +34,10 @@ class Gwilliams2023Adaptor(BaseAdaptor):
     onset="audio" (default): each sound's onset is measured on the audio copy (MISC 009) by envelope
     cross-correlation within +-0.5 s of its trigger; the shipped `sound` events (trigger) are ~44 ms early.
     onset="trigger" uses the events as shipped. drift_correction=True (default) resamples the MEG onto the audio
-    clock (-46 ppm). Channels: MEG, reference sensors (bads kept and listed), MISC 009. Stimuli: the wav as shipped
-    (float32) and a TextGrid (words, phones) from the events. See notes.md.
+    clock (-46 ppm). Channels: MEG, reference sensors (bads kept and listed), MISC 009. Head position: dev_head_t
+    from each run's marker coil measurement (`_markers.mrk`) fitted to the session's digitised fiducials and coils
+    (`_acq-ELP_headshape.pos`), with the head shape (`_acq-HSP_headshape.pos`) as dig points. Stimuli: the wav as
+    shipped (float32) and a TextGrid (words, phones) from the events. See notes.md.
     """
 
     def __init__(self, download_dir: str, onset: str = "audio", drift_correction: bool = True):
@@ -107,7 +109,10 @@ class Gwilliams2023Adaptor(BaseAdaptor):
 
 @lru_cache(maxsize=1)
 def _read(con: str) -> mne.io.BaseRaw:
-    return mne.io.read_raw_kit(con, preload=False, verbose="ERROR")
+    """The run with its head position: marker coils of the run, fiducials, coils and head shape of the session."""
+    stem, session = con[: -len("_meg.con")], con.split("_task-")[0]
+    elp, hsp = (np.loadtxt(f"{session}_acq-{kind}_headshape.pos", comments="%") / 1000 for kind in ("ELP", "HSP"))
+    return mne.io.read_raw_kit(con, mrk=stem + "_markers.mrk", elp=elp, hsp=hsp, preload=False, verbose="ERROR")
 
 
 @lru_cache(maxsize=1)
