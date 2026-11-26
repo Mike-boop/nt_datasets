@@ -48,7 +48,8 @@ One standardised format, BIDS-shaped, written by `standardise/default_sink.py` (
 - `dataset_description.json` carries the adaptor options, the git commit and the dataset.json metadata.
 `cnsp_datasets.reader.read_dataset(root)` returns one row per trial file with MultiIndex columns grouped for
 filtering: `trial` (subject, session, run, task, acq, datatype, neural_path, sfreq, bads, stimuli, ...),
-`condition` (label + one column per factor), `provenance` (whatever the adaptor recorded), and one group per
+`condition` (label + one column per factor, typed from scans.json; vocabulary in `standardise/factors.py`),
+`provenance` (whatever the adaptor recorded), and one group per
 stimulus slot (`attended`, `ignored`, `ignored_2`, ..., `stimulus` for unmarked ones), each with name, modality,
 onset, duration and one path column per feature (audio, envelope, textgrid, ...; every slot has the same fields,
 NaN where absent). Datasets differ in which columns exist. Helpers: `with_stimulus(df, name)` (any slot),

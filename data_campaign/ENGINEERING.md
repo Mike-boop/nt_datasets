@@ -27,6 +27,12 @@ revised adaptors; the "Deferred" list is work agreed but not yet done.
   replaces them (user, 2026-11-25, for simon_base.crop_meg and in general).
 - **Standardised format.** One default format (`standardise/default_sink.py`, PLAN.md section 2), read with
   `cnsp_datasets.reader`. Adaptors set `TrialRecord.task` (or rely on dataset.json `task`) and `factors`.
+- **Conditions and roles** (`standardise/factors.py`). Adaptors split condition labels into factors themselves,
+  with the shared names (attend_side, attend_talker, n_talkers, `tmr_db` for competing talkers vs `snr_db` for
+  background noise with `noise_type`, presentation, vocoder_channels, reverb, language, spatialisation); n/a
+  (None) where a factor does not apply, e.g. attend_side in a switch trial. Stimulus roles: attended, ignored,
+  attended_initially / ignored_initially (attention switches, with the switches as events), background (noise).
+  The sink records factor types in scans.json; the reader returns typed condition columns.
 - **Logging.** Library code logs through `logging.getLogger(__name__)`; `format_dataset` writes
   `<out>/standardise.log` (failed trials with tracebacks, truncated trials) and raises at the end if any trial
   failed. Adaptors never change MNE's log level; users set `MNE_LOGGING_LEVEL`.

@@ -163,7 +163,7 @@ def _trials(root: Path) -> tuple[List[Dict[str, Any]], dict]:
 
 
 def _slot_names(stimuli: List[Dict[str, Any]]) -> List[str]:
-    """attended, attended_2, ignored, ignored_2, ..., stimulus, stimulus_2, ... in the trial's order."""
+    """One slot per stimulus, named by its role (attended, ignored_2, background, ...; stimulus without one)."""
     counts: Dict[str, int] = {}
     names = []
     for s in stimuli:
@@ -173,9 +173,18 @@ def _slot_names(stimuli: List[Dict[str, Any]]) -> List[str]:
     return names
 
 
+SLOT_ORDER = ("attended", "attended_initially", "ignored", "ignored_initially", "background", "stimulus")
+
+
+def _slot_base(slot: str) -> tuple[str, int]:
+    """'ignored_initially_2' -> ('ignored_initially', 2); 'attended' -> ('attended', 1)."""
+    m = re.fullmatch(r"(.+?)(?:_(\d+))?", slot)
+    return m.group(1), int(m.group(2) or 1)
+
+
 def _slot_order(slot: str) -> tuple:
-    base, _, n = slot.partition("_")
-    return ({"attended": 0, "ignored": 1, "stimulus": 2}.get(base, 3), int(n) if n.isdigit() else 1, slot)
+    base, n = _slot_base(slot)
+    return (SLOT_ORDER.index(base) if base in SLOT_ORDER else len(SLOT_ORDER), base, n)
 
 
 def _field_order(field: str) -> tuple:
@@ -185,6 +194,26 @@ def _field_order(field: str) -> tuple:
 # ---------------------------------------------------------------------------------------------------------------
 # tables
 # ---------------------------------------------------------------------------------------------------------------
+
+_DTYPES = {"int": "Int64", "float": "float64", "bool": "boolean", "str": "object"}
+
+
+def _typed_conditions(df: pd.DataFrame, root: Path) -> pd.DataFrame:
+    """Condition factor columns converted to the types the sink recorded in scans.json."""
+    path = root / "scans.json"
+    if not path.exists():
+        return df
+    for name, meta in json.loads(path.read_text(encoding="utf-8")).items():
+        col = ("condition", name)
+        t = meta.get("CnspType", "str")
+        if col in df.columns and t != "str":
+            values = df[col]
+            if t == "bool":
+                values = values.map(lambda v: {"True": True, "False": False}.get(v, v) if isinstance(v, str) else v)
+            df[col] = pd.to_numeric(values) if t in ("int", "float") else values
+            df[col] = df[col].astype(_DTYPES[t])
+    return df
+
 
 def read_dataset(root: str | Path) -> pd.DataFrame:
     """
@@ -201,7 +230,7 @@ def read_dataset(root: str | Path) -> pd.DataFrame:
         rows.append(row)
     df = pd.DataFrame(rows)
     df.columns = pd.MultiIndex.from_tuples(list(df.columns))
-    df = _sorted_columns(df)
+    df = _typed_conditions(_sorted_columns(df), root)
     df.attrs.update(dataset=description.get("CnspMetadata", {}), root=root)
     return df
 
@@ -244,9 +273,8 @@ def stimuli_long(df: pd.DataFrame) -> pd.DataFrame:
         for slot in stimulus_slots(df):
             if (slot, "name") in df.columns and isinstance(r[(slot, "name")], str):
                 fields = {k: r[(slot, k)] for g, k in df.columns if g == slot}
-                role = slot.split("_")[0]
-                rows.append({**base, "slot": slot, "role": role if role in ("attended", "ignored") else None,
-                             **fields})
+                role = _slot_base(slot)[0]
+                rows.append({**base, "slot": slot, "role": None if role == "stimulus" else role, **fields})
     return pd.DataFrame(rows)
 
 
@@ -358,8 +386,8 @@ class DefaultSource:
     def iter_trials(self) -> Iterator[TrialRecord]:
         trials, _ = _trials(self.root)
         for t in trials:
-            stimuli = [StimulusRecord(s["modality"], s["name"], partial(load_feature, p),
-                                      is_attended=s["role"] == "attended", feature_name=feature)
+            stimuli = [StimulusRecord(s["modality"], s["name"], partial(load_feature, p), role=s["role"],
+                                      feature_name=feature)
                        for s in t["stimuli"] for feature, p in s.items() if isinstance(p, Path)]
             info = t["trial"]
             factors = {k: v for k, v in t["condition"].items() if k != "label" and not pd.isna(v)}

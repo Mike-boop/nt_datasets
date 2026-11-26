@@ -39,6 +39,7 @@ import numpy as np
 import pandas as pd
 import soundfile
 
+from cnsp_datasets.standardise.factors import FACTORS, check_factors, check_role  # noqa: F401 (re-exported)
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 log = logging.getLogger(__name__)
@@ -288,6 +289,7 @@ class DefaultSink:
         clash = RESERVED_FACTORS & set(record.factors)
         if clash:
             raise ValueError(f"factor names {sorted(clash)} are reserved (reader columns)")
+        factor_types = check_factors(record.factors)
         original = str(record.subject)
         if self._participants.get(f"sub-{sub}", original) != original:
             raise ValueError(f"subjects {self._participants[f'sub-{sub}']!r} and {original!r} both map to sub-{sub}")
@@ -308,6 +310,7 @@ class DefaultSink:
         _write_tsv(out_dir / f"{stem}_events.tsv", self._events(raw, stimuli))
         if datatype in ("eeg", "ieeg"):
             self._electrodes(raw, out_dir, sub, ses, acq, datatype)
+        self._scans_json(factor_types)
         _upsert_tsv(ses_dir / f"sub-{sub}_ses-{ses}_scans.tsv",
                     {"filename": f"{datatype}/{neural.name}", "trial": int(record.trial),
                      "condition": record.condition, "task": task, "ns_type": record.ns_type, **record.factors},
@@ -319,6 +322,23 @@ class DefaultSink:
         self._participants[f"sub-{sub}"] = original
         self._write_neural(raw, neural, datatype)  # last: its existence marks the trial as done
         return True
+
+    def _scans_json(self, factor_types: Dict[str, str]) -> None:
+        """Root scans.json (inherited by every scans.tsv): description and CnspType of each factor column."""
+        path = self.root / "scans.json"
+        known = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        changed = False
+        for k, t in factor_types.items():
+            old = known.get(k, {}).get("CnspType")
+            if old == t:
+                continue
+            if old is not None and {old, t} != {"int", "float"}:
+                raise ValueError(f"factor {k!r} is {t} here but {old} in earlier trials")
+            known[k] = {"Description": FACTORS[k][1] if k in FACTORS else "dataset-specific factor",
+                        "CnspType": "float" if old else t}
+            changed = True
+        if changed:
+            _write_json(path, known)
 
     @staticmethod
     def _write_neural(raw: mne.io.BaseRaw, path: Path, datatype: str) -> None:
@@ -424,7 +444,9 @@ class DefaultSink:
             key = (stim.modality, stim.name)
             entry = out.setdefault(key, {"name": stim.name, "modality": stim.modality, "features": {},
                                          "role": NA, "duration": None})
-            if stim.is_attended:
+            if stim.role is not None:
+                entry["role"] = check_role(stim.role)
+            elif stim.is_attended:
                 entry["role"] = "attended"
             elif any_attended and entry["role"] == NA:
                 entry["role"] = "ignored"
@@ -479,5 +501,5 @@ class DefaultSink:
         row = {"modality": stim.modality, "name": stim.name, "feature": stim.feature_name, "file": rel,
                "fs": fs, "n_samples": n_samples, "n_channels": n_channels, "sha1": _sha1(path)}
         self._stimuli[key] = row
-        _write_tsv(self.root / "stimuli.tsv", pd.DataFrame(list(self._stimuli.values())))
+        _write_tsv(self.root / "stimuli.tsv", pd.DataFrame(list(self._stimuli.values()), dtype=object))
         return row

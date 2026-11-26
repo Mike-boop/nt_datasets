@@ -9,13 +9,19 @@ class StimulusRecord:
             name: str,
             data_fn: Callable[[], Any],
             is_attended: bool = False,
-            feature_name: str | None = None
+            feature_name: str | None = None,
+            role: str | None = None,
             ):
-        
+        """
+        role: the stimulus' role in the trial (cnsp_datasets.standardise.factors.ROLES: attended, ignored,
+        attended_initially, ignored_initially, background). None: derived from is_attended (attended, or ignored
+        when another stimulus of the trial is attended). A role starting with "attended" sets is_attended.
+        """
         self.modality = modality
         self.name = name
         self.data_fn = data_fn
-        self.is_attended = is_attended
+        self.role = role
+        self.is_attended = is_attended or (role is not None and role.startswith("attended"))
 
         # some datasets only provide the envelope etc rather than full audio
         self.feature_name = feature_name if feature_name is not None else modality

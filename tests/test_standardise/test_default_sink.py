@@ -321,3 +321,51 @@ def test_electrodes_written_with_missing_positions(tmp_path):
     assert "n/a" in path.read_text() and "Fz" in path.read_text()
     raw = reader.load_neural(next(tmp_path.glob("sub-001/ses-001/eeg/*.vhdr")))
     assert np.isfinite(raw.info["chs"][0]["loc"][:3]).all()
+
+
+# -- factors and roles (2026-11-26) --------------------------------------------------------------------------------
+
+def test_typed_factors_and_scans_json(tmp_path):
+    stims = [StimulusRecord("audio", "s", lambda: {"fs": 100, "data": np.ones(5)})]
+    _write(tmp_path, [
+        TrialRecord(1, 1, 1, "c1", "eeg", stims, _eeg, task="speech_in_noise",
+                    factors={"snr_db": 5, "noise_type": "babble", "vocoder_channels": None, "custom": 3}),
+        TrialRecord(1, 1, 2, "c2", "eeg", stims, _eeg, task="speech_in_noise",
+                    factors={"snr_db": -2.5, "noise_type": "stationary", "vocoder_channels": 8, "custom": 4})])
+    meta = json.loads((tmp_path / "scans.json").read_text())
+    assert meta["snr_db"]["CnspType"] == "float" and meta["custom"]["CnspType"] == "int"
+    df = reader.read_dataset(tmp_path)
+    assert (df["condition", "snr_db"] > 0).tolist() == [True, False]
+    assert df["condition", "vocoder_channels"].dtype == "Int64" and pd.isna(df["condition", "vocoder_channels"][0])
+    assert df["condition", "custom"].sum() == 7
+    with pytest.raises(ValueError, match="should be float"):
+        ds.check_factors({"snr_db": "loud"})
+    sink = ds.DefaultSink(tmp_path, default_task="speech_in_noise")
+    assert not sink.save_record(TrialRecord(1, 1, 3, "c", "eeg", stims, _eeg, factors={"custom": "x"}))
+
+
+def test_attention_switch_roles_and_background(tmp_path):
+    env = lambda: {"fs": 64, "data": np.ones((1, 64), np.float32)}
+    stims = [StimulusRecord("audio", "m", env, feature_name="envelope", role="attended_initially"),
+             StimulusRecord("audio", "f", env, feature_name="envelope", role="ignored_initially"),
+             StimulusRecord("audio", "babble", env, feature_name="envelope", role="background")]
+    _write(tmp_path, [TrialRecord(1, 1, 1, "switch", "eeg", stims, _eeg, task="attention_switch",
+                                  factors={"attend_side": None})])
+    df = reader.read_dataset(tmp_path)
+    assert reader.stimulus_slots(df) == ["attended_initially", "ignored_initially", "background"]
+    assert df["background", "name"][0] == "babble" and pd.isna(df["condition", "attend_side"][0])
+    rec = next(reader.DefaultSource(tmp_path).iter_trials())
+    roles = {s.name: (s.role, s.is_attended) for s in rec.stimulus}
+    assert roles == {"m": ("attended_initially", True), "f": ("ignored_initially", False),
+                     "babble": ("background", False)}
+    long = reader.stimuli_long(df)
+    assert long.role.tolist() == ["attended_initially", "ignored_initially", "background"]
+    bad = ds.DefaultSink(tmp_path / "b", default_task="attention_switch")
+    assert not bad.save_record(TrialRecord(1, 1, 1, "c", "eeg", [StimulusRecord("audio", "x", env, role="loud")],
+                                           _eeg))
+
+
+def test_stimuli_tsv_keeps_integers(tmp_path):
+    _write(tmp_path)
+    text = (tmp_path / "stimuli.tsv").read_text()
+    assert "\t16000\t32000\t1\t" in text and "16000.0" not in text
