@@ -17,9 +17,10 @@ from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 DRIFT_PPM = 5.7      # MEG clock vs audio clock, median over all story parts (notes.md section 7)
 REPEAT_CODES = (100, 150)  # noise-ceiling passage (stimuli/noise_ceiling.wav)
-# kept next to MEG and reference sensors: audio copy, EyeLink x, y, pupil (paper, Table 5); EEG057-064 carry no
-# signal and are dropped (notes.md section 5)
-KEEP = ("UADC003", "UADC005", "UADC006", "UADC007")
+# kept next to MEG and reference sensors: audio copy, EyeLink x, y, pupil (paper, Table 5), and the continuous head
+# localisation channels HLC* (3 coils; mne.chpi.extract_chpi_locs_ctf); EEG057-064 carry no signal and are dropped
+# (notes.md section 5)
+KEEP = ("UADC003", "UADC005", "UADC006", "UADC007", "HLC")
 # (participant, session): run 3 of sub-003 ses-008 crashed and was restarted; the restart has no wav_onset event.
 # Its onset was measured on UADC003 (08_3.wav, r = 0.98; ends at the run-3 offset marker; notes.md section 6).
 EXTRA_ONSETS = {(3, 8): [(30, 2022.901)]}
@@ -36,8 +37,8 @@ class Armeni2022Adaptor(BaseAdaptor):
 
     One trial per wav_onset event (condition `story` or `repeat`), plus the restarted run 3 of sub-003 ses-008 (no
     event; onset measured). Onsets as shipped: the authors already corrected each part's audio delay from the UADC003
-    audio channel (checked: within +-2 ms). Channels: MEG, reference sensors, UADC003 (audio), UADC005-007 (EyeLink
-    x, y, pupil); the paper's unstable channels of sub-003 ses-004 and any the CTF header marks bad are kept and
+    audio channel (checked: within +-2 ms). Channels: MEG, reference sensors, HLC* (continuous head position),
+    UADC003 (audio), UADC005-007 (EyeLink x, y, pupil); the paper's unstable channels of sub-003 ses-004 and any the CTF header marks bad are kept and
     listed in info["bads"]. drift_correction=True (default) resamples onto the audio clock (+5.7 ppm), in the same
     interpolation as the resampling. Stimuli: the wav as shipped (float32) and, for story parts, a TextGrid (words,
     phones) from the events. See notes.md.

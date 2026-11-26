@@ -40,7 +40,7 @@ Audio as shipped, TextGrids (words, phones) for story parts, transcripts in `sti
 
 ## 5. Neural data
 - CTF-275: 269 axial gradiometers (MNE `mag`; 6 dead/removed), 29 reference sensors (`ref_meg`), 1200 Hz (analog
-  anti-alias low-pass 300 Hz), head casts (continuous head localisation channels HLC* dropped).
+  anti-alias low-pass 300 Hz), head casts. Continuous head localisation channels HLC* kept since 2026-11-26 (were dropped).
 - Kept extra channels (paper, Table 5): UADC003 (audio), UADC005-007 (EyeLink x, y, pupil diameter on the MEG
   clock). UADC004 (a second audio channel) is not kept.
 - Known bad channels (paper): sub-003 ses-004 MRC23, MLO22, "MRP5", MLC23; "MRP5" is MRP55 (1-40 Hz SD 24x and 99.9th
@@ -105,3 +105,11 @@ Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026
 - TextGrid written by `iohelpers.textgrid` (was `broderick2019_natural.utils.multi_tier_dict_to_textgrid`): long
   text format, xmin 0 (was the first onset), gaps filled with empty intervals, quotes escaped. Overlapping
   annotations within a tier now raise (the old writer wrote them as they were); not yet checked on the events.
+
+## Head position (2026-11-26)
+- Each run has dev_head_t from the CTF header (coil positions at the start) and 24 HLC channels (`HLC00[1-3][1-8]`,
+  MNE type misc) with the three coils' positions throughout the run. `mne.chpi.extract_chpi_locs_ctf` +
+  `compute_head_pos` read them, also from a standardised trial (the adaptor keeps the HLC channels; they go
+  through the same crop and resampling as the MEG).
+- sub-001 ses-001 (`tmp/review/scripts/armeni_headpos.py`, 82 min): deviation from the median position 0.32 mm
+  (median), 0.68 mm (95th percentile), 1.73 mm (max): head casts hold the head to well under a millimetre.
