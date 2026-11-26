@@ -233,7 +233,16 @@ Run on a pilot of ~20 subjects (or all subjects, if fewer) before committing to 
    - MEG: no ABR expected; test the 30–250 Hz response at 28–45 ms instead. For MEG, this tier therefore shows
      high-frequency cortical alignment, not brainstem alignment.
 
-Latency windows are parameters of the validation scripts, not hard-coded.
+5. **Coherence (`coherence`, alongside the tiers, not part of the ladder):** Welch complex coherency between the
+   stimulus envelope and every channel at 128 Hz (5 s Hann windows, 80 % overlap), averaged over each subject's
+   trials weighted by duration; null: 100 global circular shifts of the neural windows (at least 30 s, or a
+   quarter of a short trial). Reported per subject (channel-mean |coherency| and its 0.5–8 Hz band mean against
+   the null) and over subjects (mean of the per-subject spectra, and the complex mean on common channels), with
+   per-frequency p-values. Coherence is insensitive to a constant delay, so it confirms tracking, not onsets.
+
+Latency windows are parameters of the validation scripts, not hard-coded. TRFs are solved from circular
+correlations, with held-out scores computed from the same statistics (no predictions); `--save-trfs` writes each
+subject's TRFs (channels × lags) and coherency to `validation_trfs.npz` next to `validation.json`.
 
 Per trial, the highest tier passed goes into `validation_tier`. The validator reports numbers, null
 distributions and figures for the human; it does not decide alignment quality from TRF shapes.
