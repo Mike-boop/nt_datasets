@@ -52,6 +52,11 @@ revised adaptors; the "Deferred" list is work agreed but not yet done.
   must pass before the pin is raised.
 
 ## Deferred (agreed, not done)
+- Preprocessing (user, 2026-11-26: later): move the validator (`validate/load.py` bandpass/resample) and
+  `align/` specs onto shared named `Pipeline`s, checked for identical results on synthetic records. Also from the
+  format brainstorm: stream-named stimulus slots, shared tables in `finalize()` plus an index file, DatasetType
+  "derivative" with complete sidecars (BIDS validation in tests), reader `flat=True`, per-trial commit in the
+  sidecar, `verify_stimuli`.
 - Per-trial tasks and factors (second pass): every dataset.json has a default `task`, but mixed paradigms need
   `TrialRecord.task` per trial (etard2019: quiet/noise/foreign/competing; accou2023, presacco2016,
   habersetzer2025, herrmann2025, karunathilake2023/2025, shan2024 speech/music, wang2025, gao2024 echo, li2025),
