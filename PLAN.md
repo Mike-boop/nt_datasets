@@ -32,7 +32,9 @@ One standardised format, BIDS-shaped, written by `standardise/default_sink.py` (
 `format_dataset`) and read by `cnsp_datasets/reader.py`. Layout and rules are in the module docstring; in short:
 - one file per trial, the trial being the BIDS `run`:
   `sub-<sub>/ses-<ses>/<datatype>/sub-<sub>_ses-<ses>_task-<task>[_acq-<montage>]_run-<trial>_<datatype>.<ext>`;
-  EEG/iEEG as BrainVision (float32, pybv), MEG as `.fif` (EEG recorded with MEG stays in the MEG file);
+  EEG/iEEG as BrainVision (float32, pybv; the electrode layout is also written into the `.vhdr` `[Coordinates]`
+  section, so plain `mne.io.read_raw_brainvision` gets the positions), MEG as `.fif` (EEG recorded with MEG stays
+  in the MEG file);
 - `task` is the paradigm (`speech_in_quiet`, `speech_in_noise`, `foreign_speech`, `vocoded_speech`,
   `competing_speakers`, `aad_neurofeedback`, `attention_switch`, `audiovisual_speech`, `audiotactile_speech`,
   `music_listening`; camelCase in file names): `TrialRecord.task`, else the dataset.json default;

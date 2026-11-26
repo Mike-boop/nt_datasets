@@ -30,6 +30,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import warnings
 from functools import partial
 from pathlib import Path
 from typing import Any, Dict, Iterable, Iterator, List
@@ -314,7 +315,9 @@ def load_neural(path: str | Path, preload: bool = False) -> mne.io.BaseRaw:
     path = Path(path)
     if path.suffix == ".fif":
         return mne.io.read_raw_fif(path, preload=preload, verbose="ERROR")
-    raw = mne.io.read_raw_brainvision(path, preload=preload, verbose="ERROR")
+    with warnings.catch_warnings():  # channels without coordinates are typed misc; their types are restored below
+        warnings.filterwarnings("ignore", message="No coordinate information found")
+        raw = mne.io.read_raw_brainvision(path, preload=preload, verbose="ERROR")
     base = _base(path)
     channels = _read_tsv(Path(f"{base}_channels.tsv")).set_index("name")
     types = {n: (row["cnsp_mne_type"] if isinstance(row.get("cnsp_mne_type"), str)

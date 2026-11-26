@@ -369,3 +369,15 @@ def test_stimuli_tsv_keeps_integers(tmp_path):
     _write(tmp_path)
     text = (tmp_path / "stimuli.tsv").read_text()
     assert "\t16000\t32000\t1\t" in text and "16000.0" not in text
+
+
+def test_brainvision_header_carries_the_layout(tmp_path):
+    _write(tmp_path)
+    vhdr = next((tmp_path / "sub-007/ses-001/eeg").glob("*_run-001_eeg.vhdr"))
+    assert "[Coordinates]" in vhdr.read_text()
+    plain = mne.io.read_raw_brainvision(vhdr, verbose="ERROR")  # no cnsp_datasets reader involved
+    orig = _eeg()
+    for name in ("Fz", "Cz", "Pz"):
+        i, j = plain.ch_names.index(name), orig.ch_names.index(name)
+        assert np.allclose(plain.info["chs"][i]["loc"][:3], orig.info["chs"][j]["loc"][:3], atol=1e-9)
+    assert plain.get_channel_types()[plain.ch_names.index("M1")] == "misc"  # no position: left out

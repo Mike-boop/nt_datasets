@@ -36,6 +36,7 @@ from typing import Any, Dict, List, Optional
 
 import mne
 import numpy as np
+from mne.transforms import _cart_to_sph
 import pandas as pd
 import soundfile
 
@@ -191,6 +192,30 @@ def _provenance(raw: mne.io.BaseRaw) -> Dict[str, Any]:
         return value if isinstance(value, dict) else {"notes": text}
     except ValueError:
         return {"notes": text}
+
+
+def _add_coordinates(vhdr: Path, raw: mne.io.BaseRaw) -> None:
+    """
+    Add a [Coordinates] section (radius in mm, polar and azimuth angles in degrees, as BrainVision and MNE's
+    reader use) so the layout travels with the .vhdr; pybv does not write one. Channels without a position get
+    0,0,0 (BrainVision's convention; MNE reads them as misc). Nothing is added if no channel has a position.
+    """
+    lines = []
+    for i, ch in enumerate(raw.info["chs"], 1):
+        pos = np.asarray(ch["loc"][:3], float)
+        if np.isfinite(pos).all() and np.any(pos):
+            r, az, pol = _cart_to_sph(pos[None, :] * 1e3)[0]
+            lines.append(f"Ch{i}={float(r)!r},{float(np.rad2deg(pol))!r},{float(np.rad2deg(az))!r}")
+        else:
+            lines.append(f"Ch{i}=0,0,0")
+    if any(not line.endswith("=0,0,0") for line in lines):
+        # before [Comment]: readers (MNE among them) treat everything after it as free text
+        section = ("[Coordinates]\n; Ch<n>=<radius mm>,<theta deg>,<phi deg> (MNE head coordinates)\n"
+                   + "\n".join(lines) + "\n\n")
+        text = vhdr.read_text(encoding="utf-8")
+        i = text.find("[Comment]")
+        text = text[:i] + section + text[i:] if i >= 0 else text + "\n" + section
+        vhdr.write_text(text, encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -351,6 +376,7 @@ class DefaultSink:
                 with warnings.catch_warnings():
                     warnings.filterwarnings("ignore", message=".*non-voltage units.*")
                     mne.export.export_raw(tmp_path, raw, fmt="brainvision", overwrite=True, verbose="ERROR")
+                _add_coordinates(tmp_path, raw)
             # data files first, the header (.vhdr / first fif part) last
             outputs = sorted(Path(tmp).iterdir(), key=lambda p: (p.suffix in (".vhdr",), p.name))
             for out in outputs:
