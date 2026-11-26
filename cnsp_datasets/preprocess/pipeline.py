@@ -6,7 +6,7 @@ Ordered, lazy preprocessing of TrialRecords: one list of steps for the neural da
     pipe = Pipeline(
         Reference("average"),                                    # neural only
         GammatoneEnvelope(128).where(keep_input=True),           # audio -> gammatone_envelope (audio kept)
-        HilbertEnvelope().where(on="audio", keep_input=True),    # audio -> envelope (audio kept)
+        HilbertEnvelope().where(on="audio"),                     # audio -> envelope (audio replaced)
         Compress(0.3, on="envelope"),
         Resample(128),                                           # shared: neural + every array feature
         Bandpass(1, 8, on="envelope"),                           # shared step, here restricted to one feature
@@ -18,7 +18,9 @@ Each step has `targets` ("neural", "stimulus" or "both") and `on`, which narrows
 datatype or montage ("eeg" matches every EEG montage, "ear-eeg" only that one), for stimuli feature names ("audio",
 "envelope", "*"). Shared steps (Resample, Bandpass) apply to every stream they can process (text features such as
 TextGrids pass unchanged) and use the same implementation on both sides, so EEG and features get identical
-filters. Stimulus steps see only the stimulus, never the trial: the sink stores each stimulus once by name, so a
+filters. This includes the raw "audio" feature (decided 2026-11-26): a plain Resample(128) turns a kept audio
+waveform into a 128 Hz signal, so either let the last feature step replace the audio, or narrow the shared step,
+e.g. Resample(128, on=["eeg", "envelope"]). Stimulus steps see only the stimulus, never the trial: the sink stores each stimulus once by name, so a
 trial-dependent stimulus step would be wrong for the other trials (cut to the shorter length at the point of
 use with `match_length`). Every step is recorded: in the trial's provenance (neural) and the feature dict's
 "preprocessing" (stimuli).

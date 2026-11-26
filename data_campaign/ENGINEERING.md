@@ -29,7 +29,9 @@ revised adaptors; the "Deferred" list is work agreed but not yet done.
   `cnsp_datasets.reader`. Adaptors set `TrialRecord.task` (or rely on dataset.json `task`) and `factors`.
 - **Preprocessing** (`preprocess/pipeline.py`): one ordered, lazy `Pipeline` of steps on TrialRecords (from an
   adaptor or `reader.DefaultSource`); each step has `targets` (neural / stimulus / both) and `on` (datatype or
-  montage, feature names). Shared steps (`Resample`, `Bandpass`) use one implementation for EEG/MEG and features.
+  montage, feature names). Shared steps (`Resample`, `Bandpass`) use one implementation for EEG/MEG and features,
+  and without `on=` they apply to every array feature, the raw `audio` included (user, 2026-11-26: explicit and
+  consistent; protect the audio with `on=`).
   Stimulus steps never depend on the trial (the sink stores each stimulus once); cut to the shorter length at
   the point of use (`match_length`). Steps are recorded in the trial provenance, the feature dicts and the output
   dataset_description.json (`preprocess_dataset` writes a new dataset in the default format).
