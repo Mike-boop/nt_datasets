@@ -20,7 +20,7 @@
   "modality": "MEG",
   "stimuli": "competing speakers",
   "alignment_quality": "good",
-  "validation_tier": "brainstem (MEG, Set1 only)",
+  "validation_tier": "brainstem (MEG)",
   "participants": 58,
   "listening_hours": 35.6,
   "system": "4D Neuroimaging Magnes 3600 WH (248 magnetometers)",

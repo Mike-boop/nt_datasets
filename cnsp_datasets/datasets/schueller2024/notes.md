@@ -114,3 +114,14 @@ Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026
   check), hence the earlier counts. `dataset.json` already lists all three records under the one download key
   (each unpacks to its own `Set<n>.zip`; the overview pdf is the same name in all three). Copies of all three are
   on woody (zenodo_slowpull). Validate Sets 2/3 in the second pass; the tier `brainstem` is Set1 only so far.
+
+## All three sets (2026-11-26)
+- Set2 (participants 20-38) and Set3 (39-58) copied from woody (zenodo_slowpull, md5 ok). Every run has the Set1
+  lengths (959415 / 1247855 samples, +-1 sample in 27 HP, 36 LP, 45 HP, 50 HP+LP, 58 HP) and matches a raw recording
+  by meas_date (drift 7.6-9.8 ppm; `tmp/review/schueller2024/sets_check_set{2,3}.log`). No adaptor change needed;
+  the last chapter of some runs ends 2-3 samples short of the drift-stretched trial (logged).
+- Standardised (default format, 580 trials, 58 participants, 0 failed) and validated (mag, all tiers;
+  `tmp/review/schueller2024/validation_all/`): low r 0.0209 (52/58 significant; Set1 0.0211 19/19, Set2 0.0198
+  17/19, Set3 0.0217 16/20), mlr SNR 1.06 (p 0.01, 26%), 30-250 Hz SNR 1.68 (p 0.01, 49/58; Set1 18/19, Set2 19/19,
+  Set3 12/20), sharp peak at ~38 ms. Same as Set1 alone in the first pass. **Tier brainstem for all three sets.**
+- Raw data pruned to Set2/20 and Set3/39 (user, 2026-11-26; Set1 is in the user's copy).
