@@ -232,12 +232,13 @@ class DefaultSink:
 
     def __init__(self, save_directory: str | os.PathLike, dataset_name: Optional[str] = None,
                  default_task: Optional[str] = None, adaptor_options: Optional[dict] = None,
-                 metadata: Optional[dict] = None, overwrite: bool = False):
+                 metadata: Optional[dict] = None, overwrite: bool = False, preprocessing: Optional[str] = None):
         self.root = Path(save_directory)
         self.root.mkdir(parents=True, exist_ok=True)
         self.dataset_name = dataset_name or self.root.name
         self.default_task = default_task
         self.overwrite = overwrite
+        self.preprocessing = preprocessing
         self.n_saved = 0
         self.n_skipped = 0
         self.failed: List[str] = []
@@ -294,6 +295,7 @@ class DefaultSink:
                              "Description": f"adaptor {self.dataset_name}, options {adaptor_options}"}],
             "CnspDataset": self.dataset_name,
             "CnspAdaptorOptions": adaptor_options,
+            "CnspPreprocessing": self.preprocessing,
             "CnspMetadata": metadata,
         })
         _write_json(self.root / "derivatives" / DERIVATIVES / "dataset_description.json", {

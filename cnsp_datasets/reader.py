@@ -129,11 +129,28 @@ def _stimuli(root: Path, events: pd.DataFrame) -> List[Dict[str, Any]]:
     return out
 
 
+def _factor_types(root: Path) -> Dict[str, str]:
+    path = root / "scans.json"
+    if not path.exists():
+        return {}
+    return {k: v.get("CnspType", "str") for k, v in json.loads(path.read_text(encoding="utf-8")).items()}
+
+
+def _typed(value: Any, t: str) -> Any:
+    """A scans.tsv string as the factor's recorded type (NaN stays NaN)."""
+    if not isinstance(value, str) or t == "str":
+        return value
+    if t == "bool":
+        return {"True": True, "False": False}.get(value, value)
+    number = float(value)
+    return int(number) if t == "int" else number
+
+
 def _trials(root: Path) -> tuple[List[Dict[str, Any]], dict]:
     """One dict per trial file: {"trial": {...}, "condition": {...}, "provenance": {...}, "stimuli": [...]}."""
     description = json.loads((root / "dataset_description.json").read_text(encoding="utf-8"))
     dataset = description.get("CnspDataset", root.name)
-    scans, subjects = _scans(root), _subjects(root)
+    scans, subjects, types = _scans(root), _subjects(root), _factor_types(root)
     out = []
     for path in _neural_files(root):
         m = ENTITY.match(path.name.rsplit(".", 1)[0])
@@ -156,6 +173,7 @@ def _trials(root: Path) -> tuple[List[Dict[str, Any]], dict]:
         }
         label = scan.pop("condition", sidecar.get("CnspCondition"))
         scan.pop("trial", None)
+        scan = {k: _typed(v, types.get(k, "str")) for k, v in scan.items()}
         provenance = {k: (json.dumps(v) if isinstance(v, (dict, list)) else v)
                       for k, v in (sidecar.get("Provenance") or {}).items()}
         out.append({"trial": trial, "condition": {"label": label, **scan}, "provenance": provenance,

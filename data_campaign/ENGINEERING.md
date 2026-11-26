@@ -27,6 +27,12 @@ revised adaptors; the "Deferred" list is work agreed but not yet done.
   replaces them (user, 2026-11-25, for simon_base.crop_meg and in general).
 - **Standardised format.** One default format (`standardise/default_sink.py`, PLAN.md section 2), read with
   `cnsp_datasets.reader`. Adaptors set `TrialRecord.task` (or rely on dataset.json `task`) and `factors`.
+- **Preprocessing** (`preprocess/pipeline.py`): one ordered, lazy `Pipeline` of steps on TrialRecords (from an
+  adaptor or `reader.DefaultSource`); each step has `targets` (neural / stimulus / both) and `on` (datatype or
+  montage, feature names). Shared steps (`Resample`, `Bandpass`) use one implementation for EEG/MEG and features.
+  Stimulus steps never depend on the trial (the sink stores each stimulus once); cut to the shorter length at
+  the point of use (`match_length`). Steps are recorded in the trial provenance, the feature dicts and the output
+  dataset_description.json (`preprocess_dataset` writes a new dataset in the default format).
 - **Conditions and roles** (`standardise/factors.py`). Adaptors split condition labels into factors themselves,
   with the shared names (attend_side, attend_talker, n_talkers, `tmr_db` for competing talkers vs `snr_db` for
   background noise with `noise_type`, presentation, vocoder_channels, reverb, language, spatialisation); n/a

@@ -13,6 +13,8 @@ class HilbertEnvelope(StimulusPreprocStep):
     "audio" stimulus will replace it with feature_name="envelope".
     """
 
+    on = "audio"
+
     def __init__(self, output_feature_name: str = "envelope"):
         self.output_feature_name = output_feature_name
 
@@ -92,6 +94,8 @@ class GammatoneEnvelope(StimulusPreprocStep):
     memory, which for multi-minute audio can reach tens of GB per call —
     batching trades a small amount of speed for a bounded memory footprint.
     """
+
+    on = "audio"
 
     def __init__(
         self,
