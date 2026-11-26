@@ -79,4 +79,8 @@ revised adaptors; the "Deferred" list is work agreed but not yet done.
     `annotation_files`): move to iohelpers. `jehn2025_base/alignment/xcorr.py` (used by five datasets) could move
     to a shared torch-free module.
   - wang2025 `alignment/onsets.csv` has no generator script in the repo (see its notes.md).
+- Montages (second pass, user 2026-11-26): assign electrode positions wherever possible (template montages for
+  scalp caps, rough coordinates for ear-EEG: cEEGrid, in-ear, around-ear); decide unclear cases dataset by dataset
+  with the user when the dataset comes up (geirnaert2025, nguyen2025, holtze2021 cEEGrid, thornton2025,
+  zhang2025, ...). Positions are stored in the BrainVision header and electrodes.tsv.
 - Keep for now: `datasets.tsv`, `urls.txt`, README to-do list.
