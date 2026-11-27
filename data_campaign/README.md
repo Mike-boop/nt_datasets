@@ -43,7 +43,8 @@ Data is downloaded here only to explore and validate it, and is deleted afterwar
 5. **Document and clean up.** Write a user-facing `README.md` for the dataset, record its data size and commit.
    With the user's agreement, delete the downloaded and converted data.
 
-The detailed steps are in `WORKFLOW.md`; the original requirements are in `BRIEF.md`.
+The detailed steps are in `WORKFLOW.md`; the original requirements are in `BRIEF.md`; the standard format,
+alignment rules and validation tiers are in `../docs/`.
 
 ## Where we are (2026-11-22)
 - **Incorporated:** 40 entries in the spreadsheet's `incorporated` tab, about 950 participants and 1600 listening
@@ -77,6 +78,8 @@ The detailed steps are in `WORKFLOW.md`; the original requirements are in `BRIEF
 | file | contents |
 |---|---|
 | `README.md` | this overview |
+| `CLAUDE.md` | campaign rules for Claude sessions and agents (on top of the root `CLAUDE.md`) |
+| `PLAN.md` | campaign plan: agents and workflow, explorer report template, storage, Zenodo limits, future work |
 | `BRIEF.md` | the user's original requirements |
 | `WORKFLOW.md` | per-dataset steps, scripts and settings |
 | `LESSONS.md` | checklist of mistakes already made once, with the dataset where each happened |

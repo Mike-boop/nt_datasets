@@ -2,6 +2,8 @@
 
 Quick start: check out the examples.
 
+Documentation of the standard format, alignment and validation: [docs/](docs/README.md).
+
 This resource is possible thanks to the efforts of my co-developers [Constantin Jehn](https://www.neurotech.tf.fau.eu/faudir/constantin-jehn/) (FAU Erlangen-Nürnberg), [Kaja Benz](https://ccns.plus.ac.at/labs/auditory/members/kaja_benz/) (PLU Salzburg) and [Nate Zuk](https://www.natezuk.me/) (University of Nottingham). The tools are currently under active development and the interface is subject to change.
 
 ## Downloading datasets:
