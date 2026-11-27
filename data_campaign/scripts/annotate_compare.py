@@ -9,6 +9,7 @@ alignments, against those.
   onsets, and the latency of the peak of its rectified derivative (the onset of acoustic energy; should be a few
   tens of ms after the annotated onset, never well before it). Done for MFA, the whisperx word timings and the
   reference.
+- transcript check (--text-dir): word error rate of the MFA words against reference texts.
 - reference check (--ref-dir): word error rate of the MFA words tier against the reference words (Levenshtein on
   normalised tokens) and onset/offset errors of matched words (MFA and whisperx), phone onset errors within
   matched words with the same number of phones (ARPAbet without stress / gentle position suffixes).
@@ -118,6 +119,8 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--ref-dir")
     ap.add_argument("--ref-pattern", default="{name}.TextGrid")
+    ap.add_argument("--text-dir", help="reference transcripts (WER of the MFA words against the text)")
+    ap.add_argument("--text-pattern", default="{name}.txt")
     a = ap.parse_args()
     ann, src, out = Path(a.annotations), Path(a.source_root), Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -128,6 +131,7 @@ def main():
     rows, err = [], {k: [] for k in ("mfa_onset", "mfa_offset", "whisperx_onset", "phone_onset")}
     signed = {"mfa_onset": [], "whisperx_onset": [], "phone_onset": []}
     totals = np.zeros(4)  # S, D, I, N
+    text_totals = np.zeros(4)
     for r in index.itertuples():
         hyp = read_textgrid((ann / r.textgrid).read_text(encoding="utf-8"))
         wx = whisperx_words(ann / r.asr)
@@ -161,6 +165,14 @@ def main():
                     signed["phone_onset"] += po
             row.update(ref_words=len(rw), wer=round((s + d + i) / max(len(rw), 1), 4), sub=s, dele=d, ins=i,
                        median_onset_ms=round(float(np.median(np.abs(on))) * 1000, 1) if on else None)
+        base, _, idx = r.name.rpartition("_")  # pattern fields: {name}, {base}_{idx}
+        text_path = Path(a.text_dir) / a.text_pattern.format(name=r.name, base=base, idx=idx) if a.text_dir else None
+        if text_path is not None and text_path.exists():
+            ref_text = [w for w in map(norm_word, re.split(r"[\s\-–—]+", text_path.read_text(encoding="utf-8"))) if w]
+            s, d, i, _ = levenshtein(ref_text, [w[2] for w in hw])
+            text_totals += (s, d, i, len(ref_text))
+            row.update(text_words=len(ref_text), text_wer=round((s + d + i) / max(len(ref_text), 1), 4),
+                       text_sub=s, text_del=d, text_ins=i)
         rows.append(row)
     lat = {k: rise_latency(np.nanmean(v, 0)) for k, v in curves.items() if v}
     summary = {"files": len(rows), "envelope_rise_latency_ms": lat}
@@ -170,6 +182,10 @@ def main():
                                         map(int, totals)))
         summary["abs_error"] = {k: stats(v) for k, v in err.items()}
         summary["median_signed_ms"] = {k: round(float(np.median(v)) * 1000, 1) for k, v in signed.items() if v}
+    if text_totals[3]:
+        summary["text_wer"] = round(float(text_totals[:3].sum() / text_totals[3]), 4)
+        summary["text_wer_parts"] = dict(zip(("substitutions", "deletions", "insertions", "ref_words"),
+                                             map(int, text_totals)))
     pd.DataFrame(rows).to_csv(out / "files.tsv", sep="\t", index=False)
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2))

@@ -50,6 +50,41 @@ revised adaptors; the "Deferred" list is work agreed but not yet done.
   adaptor only reads the tables; users can re-run or improve the scripts.
 - **MNE is pinned** (pyproject.toml): li2025 and libribrain100 use `raw._raw_extras`; `tests/test_mne_private_api.py`
   must pass before the pin is raised.
+- **Annotation** (`cnsp_datasets/annotate/`, branch `annotate`, 2026-11-27; README.md there): transcripts and
+  word/phone TextGrids for stimuli that ship none, from whisperx (ASR + wav2vec2 word timing) and MFA 3.x
+  (`mfa align` via subprocess, `CNSP_MFA_BIN` / `CNSP_MFA_ROOT` through `config.get_path`).
+  - Model-derived, so never part of an adaptor or `format_dataset`: run on request with
+    `python -m cnsp_datasets.annotate <standardised_dir> --language <code>`.
+  - Output is a separate BIDS derivative `<root>/derivatives/cnsp_annotations/` (TextGrid, transcript, whisperx
+    JSON per stimulus, `annotations.tsv` with models, versions, source sha1). It does not go into `cnsp_features`
+    (the sink owns that folder and its `stimuli.tsv`, and a shipped `textgrid` must not be confused with an
+    automatic one) or into `<dataset>/alignment/` in the repository (per-stimulus data, transcripts of
+    copyrighted books, tied to one standardisation's audio).
+  - The reader shows them as `textgrid_asr` / `transcript_asr` (`read_dataset(annotations=False)` hides them) and
+    ignores an annotation whose source sha1 is not the audio's. `DefaultSource` never passes them on, so the
+    validator and preprocessing are unchanged.
+  - Long audio: whisperx segments become MFA utterances (split above 20 s at the largest pause, padded 150 ms, no
+    overlaps) in an utterance TextGrid per file. Audio is not cut, so there are no offsets to add back. Each
+    stimulus is its own MFA speaker.
+  - Default models: whisper large-v3 (int8_float16 on the 4 GB T400, batch 2; batch 4 ran out of memory on
+    3-min files); MFA english_us_arpa (ARPAbet, like most shipped English alignments), german_mfa, dutch_cv (no
+    Dutch G2P is published: one was trained from dutch_cv.dict in 22 min, `mfa train_g2p`).
+  - Extras: `[annotate]` = whisperx (pins torch~=2.8, so it gets its own environment); `[align]` = torch +
+    matplotlib. MFA comes from conda-forge only.
+  - Checks: `data_campaign/scripts/annotate_compare.py` (onset-locked envelope; WER and onset errors against
+    shipped alignments). Pilot 2026-11-27 (`tmp/review/annotate_pilot/checks/`):
+    - Against expert alignments, MFA word onsets are within 12-15 ms (median) and 40-48 ms (95th percentile);
+      phone onsets within 10-12 ms (median) and 35-38 ms (95th percentile). The data: gwilliams2023 (TTS,
+      gentle; 8252 matched words) and ds004408/Broderick (audiobook, Prosodylab checked by eye; 3 files, 1676
+      words).
+    - whisperx word timings are 50-60 ms late in English and about 80 ms early in German, so they are kept only
+      in `asr/*.json`.
+    - WER: 3.0% on Broderick; 7.0% on gwilliams against the produced texts, mostly names and homophones
+      (allan/alan). The gentle words are no fair reference there: they miss whole stretches.
+    - Envelope: MFA word onsets sit at an envelope minimum, with the steepest rise 38-50 ms later (schueller2024,
+      accou2023, gwilliams2023).
+    - Speed on the T400 (large-v3 int8_float16): ASR at 0.5x real time. On the CPU with int8 and 4 threads,
+      large-v3 runs at 1.1x real time and large-v3-turbo at 0.53x. MFA at 0.02-0.09x real time with 4 jobs.
 
 ## Deferred (agreed, not done)
 - Preprocessing (user, 2026-11-26: later): move the validator (`validate/load.py` bandpass/resample) and
