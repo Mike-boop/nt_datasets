@@ -34,3 +34,16 @@ segments played backwards; the adaptor already used the reversed natural envelop
   envelope default is unchanged. To decide with the Dryad files: re-derive the reverse envelope from the reversed
   wav, or mirror the words about the wav duration.
 - Subject numbers: ds004408 sub-XXX are not Dryad SubjectN (see broderick2019_natural_openneuro/notes.md).
+
+### Verified on the Dryad files (2026-11-27)
+Dryad package downloaded to `tmp/review/broderick2019_natural/dryad/` (all parts, ~14 GB); check script
+`tmp/review/scripts/broderick_dryad_audio_check.py`, results `tmp/review/broderick2019_natural/dryad_audio_check/`.
+- **Natural: exact.** For all 20 trials the Hilbert envelope of `audio{k:02d}.wav` (mean of channels, resampled to
+  128 Hz) reproduces the shipped `audio{k}_128Hz.mat`: r >= 0.999999, peak at lag 0 (sub-sample lag < 1e-4
+  samples), identical lengths. Trial k <-> audioNN mapping confirmed on the envelope contents.
+- **Reverse:** the Dryad "Natural Speech - Reverse" part ships EEG only; its Readme: "Stimuli correspond directly to
+  the stimuli found in the Natural Speech Experiment played in reverse"; EEG "time locked to the onset of the speech
+  stimulus". So the played stimulus is the reversed wav and the adaptor's reversed natural envelope is its only
+  envelope. The 128 Hz envelope is 1.3-7.7 ms longer than the wav (ceil to whole samples), so mirroring the envelope
+  (and the word TextGrid) about the envelope's length places them 1.3-7.7 ms (< 1 sample at 128 Hz) later than the
+  reversed wav. Mirroring about the wav's duration removes this; proposed, not applied (user decision).
