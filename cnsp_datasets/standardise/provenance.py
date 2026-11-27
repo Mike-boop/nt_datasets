@@ -1,4 +1,4 @@
-"""Per-trial provenance sidecar (raw.info["description"]), fields and values as in PLAN.md section 2."""
+"""Per-trial provenance sidecar (raw.info["description"]), fields and values as in docs/FORMAT.md."""
 from __future__ import annotations
 
 import json

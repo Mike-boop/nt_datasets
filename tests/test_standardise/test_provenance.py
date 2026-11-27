@@ -27,6 +27,6 @@ def test_provenance_accepts_plan_vocabulary(method):
 
 
 def test_plan_lists_the_same_alignment_methods():
-    plan = (Path(__file__).parents[2] / "PLAN.md").read_text(encoding="utf-8")
+    plan = (Path(__file__).parents[2] / "docs" / "FORMAT.md").read_text(encoding="utf-8")
     row = next(line for line in plan.splitlines() if line.startswith("| `alignment_method` |"))
     assert set(row.split("|")[2].replace("`", "").replace(" ", "").split(",")) == ALIGNMENT_METHODS

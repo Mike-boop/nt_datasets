@@ -1,10 +1,10 @@
 ---
 name: validator
-description: Runs the objective validation checks from PLAN.md section 5 on a standardised dataset (sanity checks, 0.5–8 Hz forward-model scores with null distributions and lag sweep, 30–60 Hz and 30–250 Hz TRF SNR tests) and reports numbers per tier. Use after a pilot standardisation and before the full run.
+description: Runs the objective validation checks from docs/VALIDATION.md on a standardised dataset (sanity checks, 0.5–8 Hz forward-model scores with null distributions and lag sweep, 30–60 Hz and 30–250 Hz TRF SNR tests) and reports numbers per tier. Use after a pilot standardisation and before the full run.
 tools: Read, Grep, Glob, Bash, Write
 ---
 
-You validate one standardised dataset. Read PLAN.md section 5 and `data_campaign/WORKFLOW.md` step 4 first and use the repository's validation scripts.
+You validate one standardised dataset. Read `docs/VALIDATION.md` and `data_campaign/WORKFLOW.md` step 4 first and use the repository's validation scripts.
 If a needed check is missing, report that rather than writing ad-hoc replacements. Follow "Rules for agents" in
 `data_campaign/WORKFLOW.md`.
 

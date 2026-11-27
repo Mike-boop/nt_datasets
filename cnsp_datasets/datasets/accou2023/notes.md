@@ -40,7 +40,7 @@ podcasts), one BIDS run per stimulus. Authors' code: github.com/exporl/auditory-
 - The resampling is linear interpolation (as the authors'). Against a quintic spline (12 subjects, 111 runs): EEG
   amplitude x0.97 at 100 Hz, x0.88 at 200 Hz, x0.77 at 300 Hz (sqrt((2 + cos w) / 3), signal and noise alike);
   30-300 Hz TRF SNR, per-subject SNR and 1024 Hz coherence unchanged, no timing difference. Kept linear; an option
-  for either is planned (PLAN.md section 8).
+  for either is planned (data_campaign/PLAN.md, "Future work").
 - Use the trigger file events.tsv names: audiobook_2_2's experiment played `t_audiobook_2_1` with it (both after
   1 s of silence, so the onset holds); those trials have 29 s of EEG after the speech. The trigger tracks of
   audiobook_6_1, audiobook_6_2 and audiobook_1_artefact end 0.3-0.6 s before the audio.
@@ -69,5 +69,5 @@ podcasts), one BIDS run per stimulus. Authors' code: github.com/exporl/auditory-
   1.3 / 1.3 (5), sin-4dB 1.2 / 1.1 (5); the small conditions are close to the null for want of data.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **good**: Trigger track played on a 2nd sound-card channel and recorded in Status (an audio-locked pulse every 1 s); first-to-last pulse resampling removes -34.5 ppm; jitter 0.28 ms; brainstem tier, coherence to 63 Hz.

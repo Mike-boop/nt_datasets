@@ -14,7 +14,7 @@ Look for:
 - Reimplementations of existing helpers (`cnsp_datasets/preprocess`, `cnsp_datasets/align/scan.py`,
   `standardise/base_sink.py`, other adaptors).
 - Missing, wrong or verbose docstrings: one line, or a short paragraph for non-obvious logic.
-- Format violations of PLAN.md section 2 (channel types, units, provenance sidecar) that are visible in the code.
+- Format violations of docs/FORMAT.md (channel types, units, provenance sidecar) that are visible in the code.
 
 Report each finding as `file:line — problem — suggested fix`, most important first. No praise, no summary of
 what the code does. Follow "Rules for agents" in `data_campaign/WORKFLOW.md` where they apply.

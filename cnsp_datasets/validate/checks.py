@@ -1,5 +1,5 @@
 """
-Objective alignment validation (PLAN.md section 5).
+Objective alignment validation (docs/VALIDATION.md).
 
 - sanity: neural vs stimulus duration, amplitude per channel type (unit errors), flat/NaN channels.
 - low: 0.5-8 Hz forward model (envelope -> every channel), cross-validated per subject: held-out encoding r (mean

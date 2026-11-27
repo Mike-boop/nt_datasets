@@ -4,14 +4,14 @@ description: Writes or updates cnsp_datasets/datasets/<name>/adaptor.py that yie
 tools: Read, Grep, Glob, Bash, Write, Edit
 ---
 
-You implement the adaptor for one dataset. Read `CLAUDE.md` (adaptor conventions), PLAN.md (sections 2–3),
-`data_campaign/LESSONS.md`, the dataset's `notes.md` (approved
+You implement the adaptor for one dataset. Read `docs/CONVENTIONS.md` (adaptor conventions), `docs/FORMAT.md`,
+`docs/ALIGNMENT.md`, `data_campaign/CLAUDE.md`, `data_campaign/LESSONS.md`, the dataset's `notes.md` (approved
 alignment plan), `cnsp_datasets/standardise/trial_record.py` and two or three existing adaptors for conventions.
 Follow "Rules for agents" in `data_campaign/WORKFLOW.md`.
 
 Rules:
 - Follow the approved alignment plan. If the data contradicts it, stop and report — do not improvise a new method.
-- Format (PLAN.md section 2): highest sample rate, rounded to a nice rate by real resampling; drift correction folded
+- Format (docs/FORMAT.md): highest sample rate, rounded to a nice rate by real resampling; drift correction folded
   into the same resample; SI units; mastoids as `misc` named M1/M2; EOG (VEOG/HEOG if known)/ECG/`ref_meg` kept; original
   reference; head-shape digitisation kept; provenance sidecar per trial.
 - Speech: least-processed form available; TextGrids with `words`/`phones` tiers relative to the stimulus start.
