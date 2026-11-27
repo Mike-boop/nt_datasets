@@ -46,6 +46,8 @@ podcasts), one BIDS run per stimulus. Authors' code: github.com/exporl/auditory-
   the authors' code maps EEG samples [first, last) of the trigger span onto the whole output (one sample short);
   now the trigger span (last - first samples) maps onto the stimulus' first-to-last trigger duration exactly.
   Expect the amplitude differences above (spline vs linear); re-check in the second pass.
+- **2026-11-27:** adaptor option `interpolation` ("spline", default; "linear" = the authors' linear interpolation,
+  via `clock.resample_on_audio_clock`, keeping the new trigger-span mapping above).
 - **Re-validated 2026-11-26** (default format, spline, 620 trials incl. the 3 truncated runs; average reference, all
   81; `tmp/review/accou2023/validation_default/`): low r 0.0302 (77/80 significant, TRF peak 156 ms), mlr SNR 1.52
   (64%), brainstem SNR 1.22 (37%, peak ~25 ms), all p 0.01; first pass (linear, 617 trials): 0.0302, 1.52, 1.22
