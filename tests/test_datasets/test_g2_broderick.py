@@ -1,7 +1,9 @@
 """Broderick 2019 trio (natural, av, cocktail): the shared CND readers and parse/load on synthetic downloads."""
 import numpy as np
 import pytest
+import soundfile
 from scipy.io import savemat
+from scipy.signal import resample_poly
 
 from cnsp_datasets.datasets.broderick2019_av import adaptor as av
 from cnsp_datasets.datasets.broderick2019_cocktail import adaptor as cocktail
@@ -118,9 +120,6 @@ def test_words_textgrid_reverse_past_envelope(tmp_path):
 
 def test_natural_audio_dir(tmp_path):
     """audio_dir: the ds004408 wav as the audio of natural trials and, reversed, of reverse trials; checked on load."""
-    import soundfile
-    from scipy.signal import resample_poly
-
     fs, dur = 8000, 6.0
     rng = np.random.default_rng(1)
     slow = np.repeat(rng.random(int(dur * 4)), fs // 4)  # 4 Hz amplitude steps
@@ -141,4 +140,4 @@ def test_natural_audio_dir(tmp_path):
     np.testing.assert_array_equal(a_rev["data"], a_nat["data"][:, ::-1])
     soundfile.write(tmp_path / "ds" / "stimuli" / "audio01.wav", np.roll(audio, fs // 2), fs, subtype="FLOAT")
     with pytest.raises(ValueError, match="does not match"):  # 0.5 s late
-        nat.stimulus[2].stim_data
+        _ = nat.stimulus[2].stim_data

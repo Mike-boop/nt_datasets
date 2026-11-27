@@ -1,0 +1,29 @@
+{
+  "name": "broderick2019_natural_openneuro",
+  "title": "Di Liberto et al. (2015) / Broderick et al. (2018) natural speech, OpenNeuro re-release (512 Hz EEG + audio)",
+  "visibility": "public",
+  "downloads": {
+    "broderick2019_natural_openneuro": {
+      "source": "openneuro",
+      "identifiers": [
+        "10.18112/openneuro.ds004408.v1.0.8"
+      ],
+      "description": "OpenNeuro ds004408 v1.0.8, EEG responses to continuous naturalistic speech (19 subjects x 20 runs, BioSemi 128 ch, 512 Hz, unfiltered; audio and word/phone TextGrids)",
+      "url": "https://openneuro.org/datasets/ds004408/versions/1.0.8"
+    }
+  },
+  "paper": {
+    "citation": "Di Liberto, O'Sullivan & Lalor (2015), Curr Biol 25(19):2457-2465; Broderick, Anderson, Di Liberto, Crosse & Lalor (2018), Curr Biol 28(5):803-809",
+    "doi": "10.1016/j.cub.2015.08.030",
+    "url": "https://doi.org/10.1016/j.cub.2015.08.030"
+  },
+  "licence": "CC0",
+  "modality": "EEG",
+  "system": "BioSemi ActiveTwo (128 ch)",
+  "stimuli": "natural",
+  "task": "speech_in_quiet",
+  "participants": 19,
+  "listening_hours": 19.2,
+  "alignment_quality": "medium",
+  "validation_tier": "mlr (brainstem nominal only; sub-001/015 no response)"
+}

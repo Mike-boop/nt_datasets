@@ -18,7 +18,8 @@ from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 log = logging.getLogger(__name__)
 
 MODES = {"natural", "reverse", "both"}
-WAV = os.path.join("stimuli", "audio{:02d}.wav")  # in an OpenNeuro ds004408 download (registry broderick2019_natural_audio)
+# in an OpenNeuro ds004408 download (registry broderick2019_natural_audio)
+WAV = os.path.join("stimuli", "audio{:02d}.wav")
 MAX_LAG = 1  # envelope samples (128 Hz) the wav may sit off the shipped envelope
 MIN_R = 0.5  # correlation of the wav's envelope with the shipped one
 
@@ -41,13 +42,10 @@ class Broderick2019NaturalAdapter(BaseAdaptor):
       - "reverse": only reverse trials
       - "both":    iterate over both datasets
 
-    audio_dir: a download of OpenNeuro ds004408 (registry key broderick2019_natural_audio; absolute, or relative to
-    download_dir), whose stimuli/audioNN.wav are the 20 natural-speech segments. When set, every trial also gets the
-    audio (feature "audio", 44.1 kHz stereo as shipped) of its stimulus: audio{trial} for natural trials and the
-    same wav time-reversed for reverse trials (the reverse-speech stimuli were the natural segments played
-    backwards). Each wav is checked on load against the shipped 128 Hz envelope (reversed with it): the envelope
-    of the wav must correlate with it at r >= MIN_R with its peak within MAX_LAG samples of lag 0, else ValueError.
-    Off by default: the mapping has not been checked against the Dryad files yet (notes.md).
+    audio_dir: a download of OpenNeuro ds004408 (registry broderick2019_natural_audio; absolute or relative to
+    download_dir). When set, trials also get feature "audio": audio{trial}.wav, time-reversed for reverse trials,
+    checked on load against the shipped (natural) envelope (ValueError on a mismatch). Off by default: not yet
+    checked against the Dryad files (notes.md).
     """
 
     def __init__(self, download_dir: str, mode: str = "natural", audio_dir: str | None = None):
@@ -153,15 +151,17 @@ class Broderick2019NaturalAdapter(BaseAdaptor):
 
         def _loader() -> Dict[str, Any]:
             data, fs = read_wav(path)
+            # checked in natural orientation: the shipped envelopes are 0.2-2 samples longer than the wavs, so the
+            # reversed envelope sits up to 2 samples (16 ms) off the reversed wav, which defines the reversed timing
+            env = self._make_env_loader(trial=trial, reverse=False)()
+            r, lag = envelope_match(data, fs, env["data"][0], env["fs"])
+            log.info("broderick2019_natural: %s vs the shipped envelope: r = %.3f at lag %d samples, envelope "
+                     "%.2f samples longer", os.path.basename(path), r, lag,
+                     env["data"].shape[1] - data.shape[1] * env["fs"] / fs)
+            if r < MIN_R or abs(lag) > MAX_LAG:
+                raise ValueError(f"{path} does not match audio{trial}_128Hz.mat (r = {r:.3f} at lag {lag} samples)")
             if reverse:
                 data = np.ascontiguousarray(data[:, ::-1])
-            env = self._make_env_loader(trial=trial, reverse=reverse)()
-            r, lag = envelope_match(data, fs, env["data"][0], env["fs"])
-            log.info("broderick2019_natural: %s%s vs the shipped envelope: r = %.3f at lag %d samples",
-                     os.path.basename(path), " reversed" if reverse else "", r, lag)
-            if r < MIN_R or abs(lag) > MAX_LAG:
-                raise ValueError(f"{path}{' reversed' if reverse else ''} does not match audio{trial}_128Hz.mat "
-                                 f"(r = {r:.3f} at lag {lag} samples)")
             return {"fs": fs, "data": data}
         return _loader
 
@@ -177,14 +177,15 @@ class Broderick2019NaturalAdapter(BaseAdaptor):
         return _loader
 
 
-def envelope_match(audio: np.ndarray, fs: int, env: np.ndarray, env_fs: int, max_lag_s: float = 1.0) -> tuple:
+def envelope_match(audio: np.ndarray, fs: int, env: np.ndarray, env_fs: int,
+                   max_lag_s: float = 1.0) -> tuple[float, int]:
     """
     Peak normalised cross-correlation (r, lag in envelope samples; lag > 0: the audio is late) of the audio's
-    Hilbert envelope at env_fs with a shipped envelope, within +-max_lag_s.
+    Hilbert envelope at env_fs with a shipped envelope, searched over +-max_lag_s (wider than MAX_LAG, so that a
+    mismatch reports its real lag).
     """
     x = audio.astype(float).mean(axis=0)
-    n = next_fast_len(len(x))
-    a = np.abs(hilbert(x, n)[:len(x)])
+    a = np.abs(hilbert(x, N=next_fast_len(len(x))))[:len(x)]
     a = resample_poly(a, int(env_fs), int(fs))
     m = min(len(a), len(env))
     a, e = a[:m] - a[:m].mean(), np.asarray(env[:m], float) - np.mean(env[:m])
