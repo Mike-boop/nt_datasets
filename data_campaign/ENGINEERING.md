@@ -35,6 +35,15 @@ revised adaptors; the "Deferred" list is work agreed but not yet done.
   Stimulus steps never depend on the trial (the sink stores each stimulus once); cut to the shorter length at
   the point of use (`match_length`). Steps are recorded in the trial provenance, the feature dicts and the output
   dataset_description.json (`preprocess_dataset` writes a new dataset in the default format).
+  `GammatoneEnvelope` is causal (2026-11-27, user): output sample k depends only on input samples ≤ k, t = 0 is the
+  input's t = 0 (default `mode="causal"`, `method="iir"`: exact impulse-invariant IIR gammatones, equal to the
+  100 ms FIR to ~1e-5, ~3× faster than the FFT on one thread). The old default `mode="same"` centred each impulse
+  response and moved the envelope ~50 ms early (every TRF latency read off it was ~50 ms too short); it is kept
+  only as an explicit, non-causal opt-in. Nothing in the repository (adaptors, alignment tables, validator) used it.
+- **Validator coherence** (`validate/coherence.py`): outlier windows are rejected (neural power > 5×, stimulus
+  power > 20× the trial median, identical for true and null; user, 2026-11-27, after the accou2023 jingle /
+  EEG-transient artefact in `tmp/review/accou2023/anm/hf_edge_check`). Fractions in `validation.json`
+  (`frac_rejected*`); `--coh-reject-neural 0 --coh-reject-stim 0` disables it. PLAN.md section 5, WORKFLOW.md §5.
 - **Conditions and roles** (`standardise/factors.py`). Adaptors split condition labels into factors themselves,
   with the shared names (attend_side, attend_talker, n_talkers, `tmr_db` for competing talkers vs `snr_db` for
   background noise with `noise_type`, presentation, vocoder_channels, reverb, language, spatialisation); n/a
