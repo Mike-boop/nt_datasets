@@ -66,7 +66,8 @@ revised adaptors; the "Deferred" list is work agreed but not yet done.
   Single-montage ear-EEG datasets (thornton2025) could name the montage in ns_type (e.g. `in-ear-eeg`).
 - Validator: per-subject circular-shift p-values (50 shifts, 0.02 resolution) depend on which tiers run (shared
   random stream), so borderline subjects can flip (thornton2025 pilot 2026-11-26: same r, 7 vs 10/19 significant).
-  Seed the low-tier null independently of the other tiers, or use more shifts.
+  Seed the low-tier null independently of the other tiers, or use more shifts. Seeding fixed on branch
+  `validate-fast` (one stream per check, spawned per subject); 50 shifts kept (resolution 0.02).
 - Option names across adaptors (`drift_correction`, `onset`, `sfreq`, `subjects`): harmonise during the second
   pass, dataset by dataset, together with each README.
 - Validation files: a schema for `validation.json` (user-facing format not decided yet).

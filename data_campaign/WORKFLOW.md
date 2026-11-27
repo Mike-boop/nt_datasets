@@ -112,6 +112,10 @@ low,mlr,brainstem --json R/<d>/validation.json --fig-dir R/<d>`. For a filtered 
 - **Attention datasets.** Add one selective contrast plot (e.g. `r-attended-vs-r-ignored.png`, 0.5-8 Hz only).
 
 ## 5. Coherence
+The validator now reports 128 Hz envelope coherence itself (`coherence` check, on by default: per subject and
+pooled, 100 global-shift nulls, in `validation.json` and the figure). The batch script below is still the way to
+get the native-rate spectrum and tSSS variants.
+
 Run `scripts/coherence_batch.py <out> 128` and `... native`, after adding a `DATASETS` entry. Settings:
 - Welch, 5 s Hann windows, 4 s overlap.
 - Complex coherency averaged over participants.

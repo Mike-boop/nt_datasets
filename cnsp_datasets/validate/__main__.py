@@ -26,10 +26,13 @@ def main(argv=None):
     p.add_argument("--reference", default=None, help="'average' or comma-separated channel names")
     p.add_argument("--n-subjects", type=int, default=20, help="pilot size (0: all subjects)")
     p.add_argument("--n-jobs", type=int, default=4)
-    p.add_argument("--tiers", default="low,mlr,brainstem", help="comma-separated tiers to run")
+    p.add_argument("--tiers", default="low,mlr,brainstem,coherence",
+                   help="comma-separated checks to run (tiers low, mlr, brainstem; and coherence)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--json", required=True)
     p.add_argument("--fig-dir")
+    p.add_argument("--save-trfs", action="store_true",
+                   help="also write each subject's TRFs and coherency to <json stem>_trfs.npz next to the json")
     args = p.parse_args(argv)
 
     if args.download_dir:
@@ -40,10 +43,13 @@ def main(argv=None):
 
     subjects = group_by_subject(records, args.n_subjects or None, args.seed)
     picks = args.picks.split(",") if "," in args.picks else args.picks  # channel lists, e.g. EP1,EP2
-    result = validate(subjects, picks, reference, args.n_jobs, args.seed, args.tiers.split(","))
+    result = validate(subjects, picks, reference, args.n_jobs, args.seed, args.tiers.split(","), args.save_trfs)
     result["config"]["dataset"] = args.dataset
     report.save(result, args.json, args.fig_dir)
-    print(json.dumps(result["summary"], indent=1))
+    summary = dict(result["summary"])
+    if "coherence" in summary:  # the spectra are in the json file
+        summary["coherence"] = {k: v for k, v in summary["coherence"].items() if k != "spectrum"}
+    print(json.dumps(summary, indent=1))
 
 
 if __name__ == "__main__":

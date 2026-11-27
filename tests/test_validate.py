@@ -109,3 +109,92 @@ def test_peak_shift_interior_and_edge():
     assert abs(peak_shift(np.roll(pred, 7, axis=-1), pred, 20) - 7) < 0.5
     ramp = np.tile(np.linspace(0, 1, 2000), (2, 1))  # correlation keeps rising towards one edge: no interior peak
     assert np.isnan(peak_shift(ramp, ramp[:, ::-1], 20))
+
+
+def test_score_from_statistics_equals_prediction_correlation():
+    from cnsp_datasets.validate.models import autocorr, convolve, corr, score, xcorr
+    rng = np.random.default_rng(1)
+    n, lags = 5003, np.arange(-13, 40)  # odd length: the padded FFT path
+    s = np.convolve(rng.standard_normal(n), np.ones(5), "same") + 0.3  # non-zero mean
+    x = rng.standard_normal((4, n)) + convolve(s, rng.standard_normal((4, len(lags))), lags, n)
+    W = rng.standard_normal((3, 4, len(lags)))
+    expected = np.array([corr(convolve(s, w, lags, n).T, x.T) for w in W])
+    got = score(W, xcorr(x, s, lags, [0])[0], autocorr(s, len(lags)), s.sum(), x.sum(1), (x ** 2).sum(1), n)
+    np.testing.assert_allclose(got, expected, atol=1e-12)
+
+
+def test_circular_xcorr_matches_np_roll():
+    from cnsp_datasets.validate.models import xcorr
+    rng = np.random.default_rng(2)
+    for n in (997, 1024):  # prime (padded and folded) and fast lengths
+        x, s = rng.standard_normal((2, n)), rng.standard_normal(n)
+        lags, shifts = np.arange(-5, 6), np.array([0, 3, 400])
+        expected = np.array([[[x[c] @ np.roll(s, k + d) for d in lags] for c in range(2)] for k in shifts])
+        np.testing.assert_allclose(xcorr(x, s, lags, shifts), expected, atol=1e-9)
+
+
+def test_known_trf_is_recovered_by_both_solvers():
+    from cnsp_datasets.validate.models import autocorr, convolve, forward_trf, xcorr
+    rng = np.random.default_rng(3)
+    n, fs = 64 * 600, 64
+    lags = np.arange(round(-0.2 * fs), round(0.6 * fs) + 1)
+    t = lags / fs
+    true = np.stack([np.exp(-((t - 0.1) / 0.03) ** 2), -0.5 * np.exp(-((t - 0.25) / 0.05) ** 2)])  # 2 channels
+    s = rng.standard_normal(n)
+    x = convolve(s, true, lags, n) + 0.5 * rng.standard_normal((2, n))
+    ac, xc = autocorr(s, len(lags)), xcorr(x, s, lags, [0])[0]
+    direct, pcg = forward_trf(ac, xc, 1e-3, "direct"), forward_trf(ac, xc, 1e-3, "pcg")
+    np.testing.assert_allclose(pcg, direct, atol=1e-6 * np.abs(direct).max())
+    assert np.abs(direct - true).max() < 0.05, np.abs(direct - true).max()
+
+
+def test_coherence_matches_scipy_and_a_known_linear_system():
+    """|coherency|^2 equals scipy's Welch coherence; for y = h * x + noise it follows |H|^2 Sxx / Syy."""
+    from scipy.signal import coherence as msc, lfilter
+    from cnsp_datasets.validate.coherence import COH, trial_coherency
+    rng = np.random.default_rng(4)
+    fs, n = 128, 128 * 600
+    x = rng.standard_normal(n)
+    y = np.stack([lfilter([1.0, 0.5], [1.0], x) + rng.standard_normal(n), rng.standard_normal(n)])
+    c = trial_coherency(x, y, fs, rng)
+    nperseg = int(COH["window"] * fs)
+    f, expected = msc(x, y, fs, nperseg=nperseg, noverlap=int(COH["overlap"] * nperseg))
+    np.testing.assert_allclose(c["freqs"], f[1:])
+    np.testing.assert_allclose(np.abs(c["coh"]) ** 2, expected[:, 1:].T, atol=1e-5)
+    h2 = np.abs(1 + 0.5 * np.exp(-2j * np.pi * f[1:] / fs)) ** 2  # white x: Sxx = 1, noise variance 1
+    err = np.abs(np.abs(c["coh"][:, 0]) ** 2 - h2 / (h2 + 1))  # estimation error: ~600 overlapping windows
+    assert err.mean() < 0.03 and err.max() < 0.15, (err.mean(), err.max())
+    assert np.abs(c["null"]).mean() < 0.08 and np.abs(c["coh"][:, 1]).mean() < 0.08  # bias only (nulls, unrelated)
+
+
+def test_coherence_is_reported_and_trfs_saved(tmp_path):
+    from cnsp_datasets.validate import report
+    result = validate(group_by_subject(_records(n_subjects=2)), picks="eeg", n_jobs=2,
+                      tiers=["low", "mlr", "coherence"], save_trfs=True)
+    s = result["summary"]
+    assert s["coherence"]["pass"] and s["coherence"]["frac_subjects_sig"] == 1.0, s["coherence"]
+    assert s["validation_tier"] == "mlr"
+    report.save(result, tmp_path / "validation.json", tmp_path)
+    arrays = np.load(tmp_path / "validation_trfs.npz")
+    assert arrays["0/low"].shape == (8, len(arrays["0/low_lags_s"]))
+    assert arrays["1/mlr"].shape == (8, len(arrays["1/mlr_lags_s"]))
+    assert arrays["0/coherence"].shape == (len(arrays["0/coherence_freqs"]), 8)
+    assert list(arrays["0/channels"]) == [f"E{i}" for i in range(8)]
+    assert (tmp_path / "validation.png").exists()
+
+
+def test_low_tier_nulls_do_not_depend_on_other_tiers():
+    records = group_by_subject(_records(n_subjects=1))
+    a = validate(records, picks="eeg", n_jobs=1, tiers=["low"])["subjects"][0]["low"]
+    b = validate(records, picks="eeg", n_jobs=1, tiers=["low", "mlr", "coherence"])["subjects"][0]["low"]
+    assert a["null_circ"] == b["null_circ"] and a["p_circ"] == b["p_circ"]
+
+
+def test_all_shifts_equals_shifted_cross():
+    from cnsp_datasets.validate.coherence import all_shifts, shifted_cross
+    rng = np.random.default_rng(5)
+    S = rng.standard_normal((7, 23)) + 1j * rng.standard_normal((7, 23))
+    X = rng.standard_normal((7, 23, 3)) + 1j * rng.standard_normal((7, 23, 3))
+    G = all_shifts(S, X)
+    for k in (0, 1, 5, 22):
+        np.testing.assert_allclose(G[:, k], shifted_cross(S, X, k), atol=1e-10)
