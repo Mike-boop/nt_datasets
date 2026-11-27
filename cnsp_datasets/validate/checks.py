@@ -9,6 +9,11 @@ Objective alignment validation (docs/VALIDATION.md).
 - coherence (alongside the tiers): stimulus envelope - channel coherency at 128 Hz pooled over each subject's trials,
   against global circular-shift nulls, per subject and pooled over subjects, after rejecting outlier windows (neural
   power > 5x, stimulus power > 20x the trial median; identical for true and null; validate.coherence).
+- coherence_hf (alongside the tiers, data at >= 500 Hz): the same with the half-wave-rectified waveform at 500 Hz,
+  1 s windows, summarised over 30-200 Hz (COH_HF).
+- offset and drift (summary only, validate.offset): lag of each subject's collapsed TRF (0.5-8 Hz GFP; 30-250 Hz
+  Hilbert-envelope GFP) against reference templates (accou2023 EEG, schueller2024 MEG), and drift from the per-trial
+  offsets (within trials: first vs second half; across trials: trend over elapsed time).
 
 Each subject draws its nulls from independent random streams per check (low, hf, coherence), seeded from the seed
 and the subject, so a subject's p-values do not depend on which other checks ran.
@@ -23,9 +28,11 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+from scipy.signal import hilbert
 from scipy.stats import zscore
 
-from cnsp_datasets.validate.coherence import COH, pool_trials, rejection_summary, spectrum_stats, trial_coherency
+from cnsp_datasets.validate import offset as offset_mod
+from cnsp_datasets.validate.coherence import COH, COH_HF, pool_trials, rejection_summary, spectrum_stats, trial_coherency
 from cnsp_datasets.validate.load import bandpass, load_neural, pick_stimulus, resampled, stimulus_feature
 from cnsp_datasets.validate.models import autocorr, convolve, forward_trf, p_value, peak_shift, score, xcorr
 
@@ -41,7 +48,7 @@ TIERS = {
 # plausible median channel std after a 1 Hz high-pass, in SI units (V, T, T/m)
 UNIT_RANGES = {"eeg": (1e-6, 2e-4), "mag": (1e-14, 1e-11), "grad": (1e-12, 1e-9)}
 ALL_TIERS = ("low", "mlr", "brainstem")
-CHECKS = ALL_TIERS + ("coherence",)  # coherence is reported alongside the tiers, not part of the tier ladder
+CHECKS = ALL_TIERS + ("coherence", "coherence_hf")  # alongside the tiers, not part of the tier ladder
 DURATION_TOL = 1.0
 ALPHA = 0.05
 
@@ -151,15 +158,17 @@ def _subject_seed(seed, subject):
     return seed + zlib.crc32(str(subject).encode())
 
 
-def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_trfs=False, coh_cfg=COH):
+def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_trfs=False, coh_cfg=COH,
+                     coh_hf_cfg=COH_HF):
     """
     Run sanity checks and the requested tiers (and coherence) on one subject's trials.
 
     Nulls come from independent streams per check, spawned from seed. With save_trfs, the true TRFs (channels x
     lags) and the pooled coherency (frequencies x channels) are returned under 'arrays' (see report.save).
     """
-    rng_low, rng_hf, rng_coh = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(3))
-    neural, stims, names, trials, coh = [], [], [], [], []
+    # spawn(4)[:3] equals spawn(3): adding the hf-coherence stream left the other checks' nulls unchanged
+    rng_low, rng_hf, rng_coh, rng_coh_hf = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(4))
+    neural, stims, names, trials, coh, coh_hf = [], [], [], [], [], []
     hf = {tier: dict(acorr=0, xcorr=0) for tier in TIERS}
     fs_hf, fs_low, modality, channels = None, None, "eeg", None
     for record in records:
@@ -197,6 +206,15 @@ def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_
                         raise ValueError("coherence frequencies differ from this subject's earlier trials")
                     coh.append(c)
 
+            if "coherence_hf" in tiers and raw.info["sfreq"] >= coh_hf_cfg["fs"]:
+                x, fs = resampled(raw, coh_hf_cfg["fs"])
+                s = stimulus_feature(stim, "hf", fs, cache)
+                c = None if s is None else trial_coherency(s, x, fs, rng_coh_hf, coh_hf_cfg)
+                if c is not None:
+                    if coh_hf and len(c["freqs"]) != len(coh_hf[0]["freqs"]):
+                        raise ValueError("hf coherence frequencies differ from this subject's earlier trials")
+                    coh_hf.append(c)
+
             if not set(TIERS) & set(tiers):
                 continue
             x, fs_hf = resampled(raw, HF["fs"])
@@ -223,6 +241,7 @@ def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_
     if "low" in tiers and len(neural) >= 2:
         arrays["low"], out["low"] = low_tier(neural, stims, names, fs_low, rng_low)
         arrays["low_lags_s"] = np.array(out["low"]["lags_s"])
+        out["_low_trf"] = dict(channels=channels, trf=arrays["low"])  # for the grand-average butterfly
         for i, t in enumerate(trials):
             if "low_index" in t:
                 t["r"] = out["low"]["r_trials"][t["low_index"]]
@@ -239,19 +258,23 @@ def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_
             trf = forward_trf(hf[tier]["acorr"], hf[tier]["xcorr"], HF["alpha"])[..., keep]
             ratio = snr(trf, lags_s, cfg["window"][modality], HF["noise"])
             gfp = np.sqrt((trf ** 2).mean(1))
+            env = np.sqrt((np.abs(hilbert(trf, axis=-1)) ** 2).mean(1))  # Hilbert-envelope GFP (offset estimate)
             out[tier] = dict(
                 snr=float(ratio[0]), null_snr=ratio[1:].tolist(), p=p_value(ratio[0], ratio[1:]),
                 lags_s=lags_s.tolist(), gfp=gfp[0].tolist(), null_gfp_50=np.median(gfp[1:], 0).tolist(),
                 null_gfp_95=np.percentile(gfp[1:], 95, 0).tolist(),
+                env=env[0].tolist(), null_env_50=np.median(env[1:], 0).tolist(),
             )
             arrays[tier], arrays[f"{tier}_lags_s"] = trf[0], lags_s
-    if coh:
-        c, null = pool_trials(coh)
-        freqs = coh[0]["freqs"]
-        out["coherence"] = dict(n_trials=len(coh), **rejection_summary(coh), freqs=freqs.tolist(),
-                                **spectrum_stats(c, null, freqs, coh_cfg["band"]))
-        arrays["coherence"], arrays["coherence_freqs"] = c, freqs
-        out["_coherence"] = dict(channels=channels, freqs=freqs, coh=c, null=null)  # for pooling over subjects
+    for key, trials_c, cfg in (("coherence", coh, coh_cfg), ("coherence_hf", coh_hf, coh_hf_cfg)):
+        if not trials_c:
+            continue
+        c, null = pool_trials(trials_c)
+        freqs = trials_c[0]["freqs"]
+        out[key] = dict(n_trials=len(trials_c), **rejection_summary(trials_c), freqs=freqs.tolist(),
+                        **spectrum_stats(c, null, freqs, cfg["band"]))
+        arrays[key], arrays[f"{key}_freqs"] = c, freqs
+        out[f"_{key}"] = dict(channels=channels, freqs=freqs, coh=c, null=null)  # for pooling over subjects
     if save_trfs:
         out["arrays"] = arrays
     n_err = sum("error" in t for t in trials)
@@ -261,7 +284,7 @@ def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_
     return out
 
 
-def group_summary(subjects, tiers=ALL_TIERS, coh_cfg=COH):
+def group_summary(subjects, tiers=ALL_TIERS, coh_cfg=COH, coh_hf_cfg=COH_HF):
     """Population statistics and pass/fail per tier."""
     summary = {}
     low = [s["low"] for s in subjects if "low" in s]
@@ -302,19 +325,23 @@ def group_summary(subjects, tiers=ALL_TIERS, coh_cfg=COH):
             frac_subjects_sig=float(np.mean([s["p"] < ALPHA for s in res])),
         )
         summary[tier]["pass"] = bool(summary[tier]["p"] < ALPHA)
-    coh = [s["coherence"] for s in subjects if "coherence" in s]
-    if coh and len({len(s["freqs"]) for s in coh}) == 1:
+    for key, cfg in (("coherence", coh_cfg), ("coherence_hf", coh_hf_cfg)):
+        coh = [s[key] for s in subjects if key in s]
+        if not coh or len({len(s["freqs"]) for s in coh}) != 1:
+            continue
         true = np.mean([s["band_coh"] for s in coh])
         null = np.array([s["null_band"] for s in coh]).mean(0)
-        summary["coherence"] = dict(
-            n_subjects=len(coh), band=list(coh_cfg["band"]), mean_band_coh=float(true),
+        summary[key] = dict(
+            n_subjects=len(coh), band=list(cfg["band"]), mean_band_coh=float(true),
             null_band_50=float(np.median(null)), p_band=p_value(true, null),
             frac_subjects_sig=float(np.mean([s["p_band"] < ALPHA for s in coh])),
-            reject_neural=coh_cfg["reject_neural"], reject_stim=coh_cfg["reject_stim"],
+            reject_neural=cfg["reject_neural"], reject_stim=cfg["reject_stim"],
             mean_frac_rejected=float(np.mean([s["frac_rejected"] for s in coh])),
             max_frac_rejected=float(np.max([s["frac_rejected"] for s in coh])),
         )
-        summary["coherence"]["pass"] = bool(summary["coherence"]["p_band"] < ALPHA)
+        summary[key]["pass"] = bool(summary[key]["p_band"] < ALPHA)
+    summary["offset"] = offset_mod.offsets(subjects)
+    summary["drift"] = offset_mod.drift(subjects)
     # tiers are cumulative: a higher tier only counts if every lower one that was run passed
     tier = "none"
     for t in (t for t in ALL_TIERS if t in tiers):
@@ -334,14 +361,14 @@ class PooledCoherence:
     p-values. Mixed frequency grids (native rates below COH fs that differ) are not pooled.
     """
 
-    def __init__(self, band=COH["band"]):
-        self.band = band
+    def __init__(self, band=COH["band"], key="coherence"):
+        self.band, self.key = band, key
         self.n, self.freqs, self.mixed = 0, None, False
         self.mean, self.null = 0, 0
         self.channels = defaultdict(lambda: [0, 0, 0])  # name: [sum of coherency, sum of null coherency, count]
 
     def add(self, result):
-        c = result.pop("_coherence", None)
+        c = result.pop(f"_{self.key}", None)
         if c is None or self.mixed:
             return
         if self.freqs is not None and len(c["freqs"]) != len(self.freqs):
@@ -373,6 +400,34 @@ class PooledCoherence:
         return out
 
 
+class PooledTRF:
+    """Grand-average 0.5-8 Hz TRF (channels x lags) over subjects, on the channels every subject has."""
+
+    def __init__(self):
+        self.n, self.lags, self.mixed = 0, None, False
+        self.channels = defaultdict(lambda: [0, 0])  # name: [sum of TRFs, count]
+
+    def add(self, result):
+        t = result.pop("_low_trf", None)
+        if t is None or self.mixed:
+            return
+        lags = result["low"]["lags_s"]
+        if self.lags is not None and len(lags) != len(self.lags):
+            self.mixed = True
+            return
+        self.n, self.lags = self.n + 1, lags
+        for ch, w in zip(t["channels"], t["trf"]):
+            acc = self.channels[ch]
+            acc[0], acc[1] = acc[0] + w, acc[1] + 1
+
+    def result(self):
+        common = {ch: v[0] / self.n for ch, v in self.channels.items() if v[1] == self.n}
+        if not self.n or self.mixed or not common:
+            return None
+        return dict(n_subjects=self.n, lags_s=list(self.lags), channels=list(common),
+                    trf=np.round(np.array(list(common.values())), 6).tolist())
+
+
 def validate(subjects, picks="data", reference=None, n_jobs=4, seed=0, tiers=CHECKS, save_trfs=False, coh=None):
     """
     Validate a dataset. subjects maps subject id to its TrialRecords (see load.group_by_subject).
@@ -384,16 +439,24 @@ def validate(subjects, picks="data", reference=None, n_jobs=4, seed=0, tiers=CHE
     Returns per-subject results and the population summary.
     """
     coh_cfg = {**COH, **(coh or {})}
-    cache, pooled, results = {}, PooledCoherence(coh_cfg["band"]), []
+    coh_hf_cfg = {**COH_HF, **{k: v for k, v in (coh or {}).items() if k.startswith("reject_") and k != "reject_band"}}
+    pooled = {"coherence": PooledCoherence(coh_cfg["band"]), "coherence_hf": PooledCoherence(coh_hf_cfg["band"],
+                                                                                              "coherence_hf")}
+    cache, grand, results = {}, PooledTRF(), []
     with ThreadPoolExecutor(n_jobs) as pool:
         for res in pool.map(
                 lambda kv: validate_subject(kv[1], picks, reference, cache, _subject_seed(seed, kv[0]), tiers,
-                                            save_trfs, coh_cfg), subjects.items()):
-            pooled.add(res)  # drops the subject's null coherency once accumulated
+                                            save_trfs, coh_cfg, coh_hf_cfg), subjects.items()):
+            for p in pooled.values():
+                p.add(res)  # drops the subject's null coherency once accumulated
+            grand.add(res)
             results.append(res)
-    config = dict(LOW=LOW, HF=HF, TIERS=TIERS, COH=coh_cfg, UNIT_RANGES=UNIT_RANGES, picks=picks, reference=reference,
-                  seed=seed, tiers=list(tiers))
-    summary = group_summary(results, tiers, coh_cfg)
-    if "coherence" in summary and pooled.result() is not None:
-        summary["coherence"]["spectrum"] = pooled.result()
+    config = dict(LOW=LOW, HF=HF, TIERS=TIERS, COH=coh_cfg, COH_HF=coh_hf_cfg, UNIT_RANGES=UNIT_RANGES, picks=picks,
+                  reference=reference, seed=seed, tiers=list(tiers), OFFSET=offset_mod.OFFSET)
+    summary = group_summary(results, tiers, coh_cfg, coh_hf_cfg)
+    for key, p in pooled.items():
+        if key in summary and p.result() is not None:
+            summary[key]["spectrum"] = p.result()
+    if "low" in summary and grand.result() is not None:
+        summary["low"]["grand_trf"] = grand.result()
     return dict(config=config, summary=summary, subjects=results)

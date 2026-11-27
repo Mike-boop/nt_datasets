@@ -282,3 +282,54 @@ def test_coherence_rejection_leaves_a_genuine_linear_system_unchanged():
     np.testing.assert_array_equal(on["coh"], off["coh"])
     np.testing.assert_array_equal(on["null"], off["null"])
     assert np.abs(on["coh"]).mean() > 0.5
+
+
+def test_offset_against_a_template_recovers_a_known_shift(tmp_path):
+    import json
+    from cnsp_datasets.validate import report
+    from cnsp_datasets.validate.make_templates import build
+    from cnsp_datasets.validate.offset import offsets
+    tiers = ["low", "brainstem"]
+    ref = validate(group_by_subject(_records(n_subjects=3)), picks="eeg", n_jobs=3, tiers=tiers)
+    report.save(ref, tmp_path / "ref.json")
+    templates = {"ref": build(tmp_path / "ref.json", "ref")}
+    assert templates["ref"]["modality"] == "eeg" and templates["ref"]["brainstem"]["n_subjects"] == 3
+    self_off = offsets(ref["subjects"], templates)["eeg"]["ref"]
+    assert abs(self_off["low"]["pooled_ms"]) < 0.05 and abs(self_off["brainstem"]["pooled_ms"]) < 0.05
+    shifted = validate(group_by_subject(_records(offset=0.012, n_subjects=3, seed=1)), picks="eeg", n_jobs=3,
+                       tiers=tiers)
+    off = offsets(shifted["subjects"], templates)["eeg"]["ref"]
+    assert abs(off["low"]["pooled_ms"] - 12) < 5, off["low"]
+    assert abs(off["brainstem"]["pooled_ms"] - 12) < 1, off["brainstem"]
+    lo, hi = off["brainstem"]["ci95_ms"]
+    assert lo <= off["brainstem"]["pooled_ms"] <= hi
+    assert all(abs(v - 12) < 1.5 for v in off["brainstem"]["subjects_ms"].values()), off["brainstem"]
+    json.dumps(off)  # JSON-ready
+
+
+def test_drift_within_and_across_trials():
+    from cnsp_datasets.validate.offset import drift, subject_drift
+    trials = [dict(session=1, trial=i, neural_s=600.0, offset_s=0.001 + 20e-6 * (300 + 600 * i)) for i in range(6)]
+    sub = dict(subject=1, low=dict(drift_ppm=[18.0, 22.0, 20.0, 19.0, None]), trials=trials)
+    d = subject_drift(sub)
+    assert d["within_estimable"] and abs(d["within_ppm"] - 19.5) < 1e-9
+    assert d["trend_estimable"] and abs(d["trend_ppm"] - 20) < 1e-6 and d["trend_se_ppm"] < 1e-3
+    short = dict(subject=2, low=dict(drift_ppm=[1.0]), trials=trials[:2])
+    s = drift([sub, short])
+    assert s["trend"]["n_estimable"] == 1 and not s["subjects"]["2"]["trend_estimable"]
+    assert s["subjects"]["2"]["within_ppm"] is None and s["within"]["median_ppm"] == 19.5
+
+
+def test_hf_coherence_grand_trf_and_four_panel_figure(tmp_path):
+    from cnsp_datasets.validate import report
+    result = validate(group_by_subject(_records(n_subjects=2)), picks="eeg", n_jobs=2,
+                      tiers=["low", "mlr", "brainstem", "coherence", "coherence_hf"])
+    s = result["summary"]
+    assert s["coherence_hf"]["pass"] and s["coherence_hf"]["band"] == [30.0, 200.0], s["coherence_hf"]
+    assert "spectrum" in s["coherence_hf"] and s["coherence"]["pass"]
+    g = s["low"]["grand_trf"]
+    assert g["n_subjects"] == 2 and len(g["trf"]) == 8 and len(g["trf"][0]) == len(g["lags_s"])
+    assert "env" in result["subjects"][0]["brainstem"] and "drift" in s and "offset" in s
+    report.save(result, tmp_path / "validation.json", tmp_path)
+    assert (tmp_path / "validation.png").exists()
+    assert not any(k.startswith("_") for sub in result["subjects"] for k in sub)

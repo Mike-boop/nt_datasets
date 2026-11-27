@@ -26,12 +26,12 @@ def main(argv=None):
     p.add_argument("--reference", default=None, help="'average' or comma-separated channel names")
     p.add_argument("--n-subjects", type=int, default=20, help="pilot size (0: all subjects)")
     p.add_argument("--n-jobs", type=int, default=4)
-    p.add_argument("--tiers", default="low,mlr,brainstem,coherence",
-                   help="comma-separated checks to run (tiers low, mlr, brainstem; and coherence)")
+    p.add_argument("--tiers", default="low,mlr,brainstem,coherence,coherence_hf",
+                   help="comma-separated checks to run (tiers low, mlr, brainstem; and coherence, coherence_hf)")
     p.add_argument("--coh-reject-neural", type=float, default=5.0,
-                   help="coherence: reject windows with neural power above this x the trial median (0: off)")
+                   help="coherence (both): reject windows with neural power above this x the trial median (0: off)")
     p.add_argument("--coh-reject-stim", type=float, default=20.0,
-                   help="coherence: reject windows with stimulus power above this x the trial median (0: off)")
+                   help="coherence (both): reject windows with stimulus power above this x the trial median (0: off)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--json", required=True)
     p.add_argument("--fig-dir")
@@ -52,8 +52,17 @@ def main(argv=None):
     result["config"]["dataset"] = args.dataset
     report.save(result, args.json, args.fig_dir)
     summary = dict(result["summary"])
-    if "coherence" in summary:  # the spectra are in the json file
-        summary["coherence"] = {k: v for k, v in summary["coherence"].items() if k != "spectrum"}
+    for key in ("coherence", "coherence_hf"):  # the spectra are in the json file
+        if key in summary:
+            summary[key] = {k: v for k, v in summary[key].items() if k != "spectrum"}
+    if "low" in summary:
+        summary["low"] = {k: v for k, v in summary["low"].items() if k != "grand_trf"}
+    if "offset" in summary:  # per-subject lags are in the json file
+        summary["offset"] = {m: {t: {k: {x: y for x, y in v.items() if not x.startswith("subjects_")}
+                                     if isinstance(v, dict) else v for k, v in r.items()} for t, r in d.items()}
+                             for m, d in summary["offset"].items()}
+    if "drift" in summary:
+        summary["drift"] = {k: v for k, v in summary["drift"].items() if k != "subjects"}
     print(json.dumps(summary, indent=1))
 
 
