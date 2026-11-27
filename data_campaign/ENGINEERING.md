@@ -20,7 +20,8 @@ revised adaptors; the "Deferred" list is work agreed but not yet done.
   `collapse_identical=`), `array_loader`, `status_edges`, `mark_bads`, `bads_for`, `flat_channels`,
   `rename_channels`, `textgrid`.
 - **Resampling** only through `standardise/clock.py` (`crop_on_audio_clock`, `resample_on_audio_clock`,
-  `to_audio_clock`): quintic spline after an anti-alias FIR; a recording that ends before its trial is logged.
+  `to_audio_clock`): quintic spline after an anti-alias FIR (`interpolation="linear"` only to reproduce authors'
+  code); a recording that ends before its trial is logged.
 - **Bad channels** stay in the data and are listed in `info["bads"]`: never `pick(..., exclude="bads")` or
   `pick_types` without `exclude=[]` in an adaptor.
   Bads a release already marks are kept: a dataset's own list is merged with them (`iohelpers.mark_bads`), never

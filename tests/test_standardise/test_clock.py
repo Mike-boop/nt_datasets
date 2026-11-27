@@ -50,3 +50,68 @@ def test_to_audio_clock_matches_positions():
     y = to_audio_clock(x, drift)[0]
     k = np.arange(len(y))
     assert np.abs(y - np.sin(2 * np.pi * 2 * k * (1 + drift) / 1000)).max() < 1e-9
+
+
+def _read(x):
+    return lambda a, b: x[:, a:b]
+
+
+def test_spline_is_the_default_interpolation():
+    from cnsp_datasets.standardise.clock import resample_on_audio_clock, to_audio_clock
+    x = np.random.default_rng(1).standard_normal((3, 20_000))
+    for args in [(x.shape[1], 1024.0, 100.3, 15_000, -4e-5), (x.shape[1], 1200.0, 50.5, 10_000, 7e-6, 1000.0)]:
+        assert np.array_equal(resample_on_audio_clock(_read(x), *args),
+                              resample_on_audio_clock(_read(x), *args, interpolation="spline"))
+    assert np.array_equal(to_audio_clock(x, 3e-5), to_audio_clock(x, 3e-5, interpolation="spline"))
+
+
+@pytest.mark.parametrize("onset, drift, sfreq_out", [(100.3, -4e-5, None), (6, 8e-6, None), (50.5, 7e-6, 1000.0)])
+def test_linear_interpolation_shape_and_accuracy(onset, drift, sfreq_out):
+    """Linear: same shape as spline, exact on a line, less accurate than the spline on a smooth signal."""
+    from cnsp_datasets.standardise.clock import positions_on_audio_clock, resample_on_audio_clock
+    sfreq, n, n_out = 1200.0, 40_000, 20_000
+    t = np.arange(n)
+    smooth = np.sin(2 * np.pi * 40 * t / sfreq)
+    x = np.vstack([smooth, 1e-3 * t])
+    spline = resample_on_audio_clock(_read(x), n, sfreq, onset, n_out, drift, sfreq_out)
+    linear = resample_on_audio_clock(_read(x), n, sfreq, onset, n_out, drift, sfreq_out, interpolation="linear")
+    assert linear.shape == spline.shape == (2, n_out)
+    pos = positions_on_audio_clock(onset, n_out, sfreq, sfreq_out or sfreq, drift)
+    if sfreq_out is None:  # no anti-alias filter: compare with the true signal
+        assert np.abs(linear[1] - 1e-3 * pos).max() < 1e-9
+        truth = np.sin(2 * np.pi * 40 * pos / sfreq)
+        err_lin, err_spl = np.abs(linear[0] - truth).max(), np.abs(spline[0] - truth).max()
+        assert err_spl < err_lin < 0.02
+    else:
+        assert np.abs(linear - spline).max() < 0.02
+
+
+def test_linear_reaches_the_last_sample_without_extrapolating():
+    from cnsp_datasets.standardise.clock import resample_on_audio_clock
+    x = np.arange(10.0)[None, :]
+    y = resample_on_audio_clock(_read(x), 10, 1.0, 0.5, 20, interpolation="linear")[0]
+    assert np.allclose(y, 0.5 + np.arange(9))  # positions 0.5 .. 8.5; 9.5 onwards lie outside and are dropped
+    z = resample_on_audio_clock(_read(x), 10, 1.0, 0.0, 10, -1e-12, interpolation="linear")[0]
+    assert np.allclose(z, np.arange(10.0))
+
+
+def test_unknown_interpolation_raises():
+    from cnsp_datasets.standardise.clock import resample_on_audio_clock, to_audio_clock
+    x = np.zeros((1, 100))
+    with pytest.raises(ValueError, match="interpolation"):
+        resample_on_audio_clock(_read(x), 100, 1.0, 0.0, 50, interpolation="cubic")
+    with pytest.raises(ValueError, match="interpolation"):
+        to_audio_clock(x, 1e-5, interpolation="nearest")
+    raw = mne.io.RawArray(x, mne.create_info(1, 100.0, "eeg"), verbose="ERROR")
+    with pytest.raises(ValueError, match="interpolation"):
+        crop_on_audio_clock(raw, 0, 50, interpolation="Linear")
+
+
+def test_crop_and_to_audio_clock_pass_interpolation_through():
+    from cnsp_datasets.standardise.clock import resample_on_audio_clock, to_audio_clock
+    x = np.random.default_rng(2).standard_normal((2, 5000))
+    raw = mne.io.RawArray(x, mne.create_info(2, 1000.0, "eeg"), verbose="ERROR")
+    direct = resample_on_audio_clock(_read(x), 5000, 1000.0, 10.25, 4000, 2e-5, interpolation="linear")
+    assert np.allclose(crop_on_audio_clock(raw, 10.25, 4000, 2e-5, interpolation="linear").get_data(), direct)
+    lin = to_audio_clock(x, 2e-5, interpolation="linear")
+    assert lin.shape == to_audio_clock(x, 2e-5).shape and not np.allclose(lin, to_audio_clock(x, 2e-5))
