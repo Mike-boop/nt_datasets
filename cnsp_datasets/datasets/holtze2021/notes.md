@@ -360,7 +360,7 @@ Evidence in `/data_storage/gu08wuvu/datasets/tmp/review/holtze2021/{validation,d
   reference, not bad channels; kept.
 
 ## 15. v2 structure, ids and size
-- **One file per montage and trial** (PLAN.md montage rule): `ns_type` **`eeg`** (scalp, ds003516; unchanged) and
+- **One file per montage and trial** (docs/FORMAT.md montage rule): `ns_type` **`eeg`** (scalp, ds003516; unchanged) and
   **`around-ear-eeg`** (cEEGrid, ds004015; name chosen so that in-ear files can get their own type). Same trial
   numbers, conditions and stimuli for both files of a Holtze trial; both aligned to the same stimulus timeline
   (section 13).
@@ -419,7 +419,7 @@ channels. Scripts `scripts/holtze2021_v2/{validate.py, backward.py, validation_s
   the spreadsheet's candidate row (removed 2026-11-24). If the data surface, the audio is already held here.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides); scalp accepted by the user 2026-11-24, cEEGrid (v2) accepted
+Grade under the docs/ALIGNMENT.md rule (weakest part decides); scalp accepted by the user 2026-11-24, cEEGrid (v2) accepted
 2026-11-24. **medium** for both montages.
 - Scalp: software LSL markers with the authors' 102 ms delay (paper; confirmed by splices); ~7 ms jitter; DNN
   -7.9 ms, no correction; drift brain-based -5.6 ppm, not applied; low tier.

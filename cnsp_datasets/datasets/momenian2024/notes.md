@@ -363,7 +363,7 @@ Average reference (62 scalp channels), regressor = the placed-sentence track. **
   `bad_channels`/`quality` until the full run.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **poor**: Software sentence triggers (~7 ms jitter), no stimtrack; DNN -21 ms and TRF +23/+26 ms later documented, not applied; trigger latency vs older listeners 'not separable'; low tier.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

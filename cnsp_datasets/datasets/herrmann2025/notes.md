@@ -227,7 +227,7 @@ folder) unless marked otherwise.
   unlogged blocks (18 participants).
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **medium**: Status marker (software inferred), no stimtrack; P1/N1 match weissbart2019 to ~1 ms; DNN +5 ms, no correction; drift not measurable; mlr tier.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

@@ -266,7 +266,7 @@ Results: `validation.json` (this folder). Scripts (tmp, will be deleted):
   mlr") in `adaptor.py`; checked that the adaptor parses (94 records).
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **good**: Hardware trigger box on the sound card's S/PDIF + MISC001 audio copy per run (+2.61 ms); drift +485 ppm from the audio copy corrected; +0.4 ms acoustic delay assumed; brainstem (tSSS).
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

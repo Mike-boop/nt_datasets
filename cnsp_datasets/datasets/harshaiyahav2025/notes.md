@@ -188,7 +188,7 @@ later than in accou2023.
 
 Both halves agree, and the pooled lag scan has a single sharp peak with accou2023's side-lobe shape. The size is
 what a response-latency difference alone gives: competing speech and speech in noise score about -15 ms in other
-datasets even with measured onsets (PLAN.md 4b), and here the regressor is the authors' 100 Hz envelope of 1-20 Hz
+datasets even with measured onsets (data_campaign/LESSONS.md), and here the regressor is the authors' 100 Hz envelope of 1-20 Hz
 filtered EEG, not a Hilbert envelope of audio. So this is not evidence of a trial-cut error; the cut is not
 changed. A constant cut error of a few tens of ms cannot be excluded either (no triggers or audio; section 6).
 
@@ -221,7 +221,7 @@ upsampling). Ratio to the surrogate per band, 23 subjects:
 Coherence is above the surrogate up to ~15 Hz (the authors' 1-20 Hz filter), attended > ignored above 4 Hz.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **medium**: Authors' CND trials, no triggers/audio; DNN -15.6 ms attributed to competing-speech response latency, not a cut error; lag sweep peaks at 0; low tier.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

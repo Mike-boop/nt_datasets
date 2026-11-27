@@ -125,7 +125,7 @@ as played and of each voice, MIDI note onsets, model surprisal/entropy). No audi
 - DNN timing check (accou2023 match-mismatch) not run: the model is trained on speech; this is piano music.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **medium**: Authors' epochs at a software trigger (Presentation to Smarting); no audio; per-trial best lag +1 ms, nothing at negative lags; low tier.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

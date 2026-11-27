@@ -32,7 +32,7 @@ ATT_TALKER = [0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 
 SIDES = ("left", "right")
 BADS = {"S4": ["P4", "PO4"]}  # low neighbour correlation and 3-4x the median SD (notes.md 5)
 # The sound starts 0.216 s after the S marker (brain-based, notes.md section 6; applied by default, rule in
-# CLAUDE.md): accou2023 match-mismatch DNN offset of the attended talker pooled over 17 subjects (95% CI
+# docs/ALIGNMENT.md): accou2023 match-mismatch DNN offset of the attended talker pooled over 17 subjects (95% CI
 # 0.210-0.219 s; the ignored talker gives 0.213 s); per-block outliers are side lobes (TRFs agree within 23 ms).
 ONSET_CORRECTION_S = 0.216
 DNN_METHOD = ("brain-based, constant: accou2023 match-mismatch DNN offset of the attended talker, pooled over 17 "

@@ -40,7 +40,7 @@ podcasts), one BIDS run per stimulus. Authors' code: github.com/exporl/auditory-
 - The resampling is linear interpolation (as the authors'). Against a quintic spline (12 subjects, 111 runs): EEG
   amplitude x0.97 at 100 Hz, x0.88 at 200 Hz, x0.77 at 300 Hz (sqrt((2 + cos w) / 3), signal and noise alike);
   30-300 Hz TRF SNR, per-subject SNR and 1024 Hz coherence unchanged, no timing difference. Kept linear; an option
-  for either is planned (PLAN.md section 8).
+  for either is planned (data_campaign/PLAN.md, "Future work").
 - **2026-11-25 (restructure, not yet re-validated on data):** the resampling now uses the package resampler
   (`standardise/clock.py`, quintic spline), as every other dataset (user: one resampler). The mapping also changed:
   the authors' code maps EEG samples [first, last) of the trigger span onto the whole output (one sample short);
@@ -79,7 +79,7 @@ podcasts), one BIDS run per stimulus. Authors' code: github.com/exporl/auditory-
   sin2.5dB 1.3 / 1.3 (5), sin-4dB 1.2 / 1.1 (5); the small conditions are close to the null for want of data.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **good**: Trigger track played on a 2nd sound-card channel and recorded in Status (an audio-locked pulse every 1 s);
 first-to-last pulse resampling removes -34.5 ppm; jitter 0.28 ms; brainstem tier, coherence to 63 Hz.
 

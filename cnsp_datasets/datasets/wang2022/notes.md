@@ -361,7 +361,7 @@ Beg + 39.5 ms, so the adaptor now uses Beg + 18.5 ms (`SOUND_DELAY_MS`; the pape
 re-run (user: close the dataset). `validation_tier` stays mlr (validated); brainstem may pass after a re-run.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **poor**: Software trigger + 39.5 ms (paper, sound sensor) - 21 ms read from the 30-250 Hz TRF; drift 500 ppm = MEG-derived (trigger estimate 486, CI 420-535); no audio copy; mlr tier (validated with the old onset).
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

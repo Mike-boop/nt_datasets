@@ -93,7 +93,7 @@ changed in the data; decisions for the human checkpoint are in "Open questions".
   traces (`noisy_psd.py`, figure `figures/noisy_channels.png`, pilot trials 1-4): **R2682 MEG 086 is broken** (it
   jumps between the +-15,000 fT rails, rms 88x the median, flat broadband PSD 2-3 decades above the other
   channels); **MEG 062 is a working channel** with large physiological transients (eye/heart-like, 2-3x the median
-  in R2693 and R2383; the PSD follows the other channels). Rule in the adaptor (CLAUDE.md: flat or noise-only
+  in R2693 and R2383; the PSD follows the other channels). Rule in the adaptor (docs/CONVENTIONS.md: flat or noise-only
   channels go in `info['bads']`): median rms over 10 x 10 s windows < median / 20 (flat) or > 30 x median
   (saturated). Pilot result: MEG 056 + MEG 086 in R2383, R2682, R2693; MEG 062 not marked.
 - Reference: not applicable (MEG). Empty-room recordings are shipped but not standardised (not continuous speech).
@@ -184,7 +184,7 @@ smallest attainable p is 0.020 (circular shift) / 0.048 (mismatch).
   relative (training trials share the trigger alignment) and only shows that no trial is off on its own.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **medium**: Software trigger, no audio copy, no shift; drift not measurable; brainstem (pilot 3), nothing at negative lags (noise condition bump at -20 ms to recheck).
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

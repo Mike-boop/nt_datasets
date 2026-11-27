@@ -192,7 +192,7 @@ with `scripts/piazza2025_run.sh`. Results in `R/piazza2025/validation_<group>[_<
   `chanlocs` structures and the old in-loader label check failed; fixed. L1L results were identical.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 - piazza2025_l1l: **medium**: Authors' 100 Hz epochs at the PsychoPy (software) start trigger; per-subject TRFs peak 0-270 ms, flat at negative lags; drift not estimable; low tier.
 - piazza2025_l2l: **medium**: As piazza2025_l1l; low tier (21/25).
 

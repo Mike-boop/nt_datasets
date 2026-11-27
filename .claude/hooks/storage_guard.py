@@ -1,4 +1,4 @@
-"""PreToolUse guard for the dataset storage area (see PLAN.md section 7).
+"""PreToolUse guard for the dataset storage area (see data_campaign/PLAN.md, "Storage").
 
 - Downloaded datasets under ROOT are read-only; only ROOT/tmp may be written.
 - Download/standardise commands are blocked while ROOT/tmp exceeds the limit: 1000 GB by default; a user-approved

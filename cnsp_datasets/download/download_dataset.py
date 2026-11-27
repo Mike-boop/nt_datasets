@@ -9,7 +9,7 @@ from cnsp_datasets.download.data_downloader import DEFAULT_READ_TIMEOUT, DataDow
 
 DEFAULT_MAX_WORKERS = 4  # parallel downloads per dataset; be polite to the repositories
 SOURCE_MAX_WORKERS = {
-    "zenodo": 3,  # promised to the Zenodo moderators (2026-11-21); see PLAN.md section 7
+    "zenodo": 3,  # promised to the Zenodo moderators (2026-11-21); see data_campaign/PLAN.md, "Zenodo usage limits"
     "drum": 2,
     "eprints": 1,
     "gitlab_lfs": 3,  # self-hosted lab servers

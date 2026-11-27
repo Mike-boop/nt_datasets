@@ -100,7 +100,7 @@ Onset = S 1 + tube delay; drift correction (default on); 1000 Hz by default. Sti
   Validation tier stays `mlr` for the audio feature; the response itself is confirmed above.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **medium**: Sound-card triggers (expyfun) + 0.81 ms tube delay; no ER-2 artefact visible, so only the brain check (ANM wave V 7.3 ms) confirms it; drift 25-31 ppm from triggers corrected; mlr tier.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

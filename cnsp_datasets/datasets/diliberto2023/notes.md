@@ -91,7 +91,7 @@ derivative, 19 phonetic features, visual motion). The user approved incorporatin
   - `envelope_derivative` = the shipped D, unrectified.
   - `phonetic_features` = the 19 x n step matrix, with `labels`. **On by default**: they are annotation-derived
     phoneme timings (hand-corrected), the only phoneme-level annotation in the release and the study's main
-    feature. The rule "model-derived regressors are off by default" does not apply, and PLAN.md section 8 asks to
+    feature. The rule "model-derived regressors are off by default" does not apply, and data_campaign/PLAN.md ("Future work") asks to
     carry phoneme alignments whenever they exist. An adaptor option `phonetic_features=False` drops them.
   - Visual motion is left out.
 

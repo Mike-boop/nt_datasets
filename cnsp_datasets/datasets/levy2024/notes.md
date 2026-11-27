@@ -360,7 +360,7 @@ Per-subject offsets are noisy (2-3 trials per subject). **User decision (2026-11
 offsets are documented, not applied**; the adaptor is unchanged and the README states the offset.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **medium**: Authors' trials at the Unity speech-onset marker, no stimtrack; DNN -9.2/-7.1 ms (vs weissbart +3.4) documented, possibly Unity output latency, unverified; low tier.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

@@ -103,7 +103,7 @@ recommended default, listed at the end). Review scripts: `tmp/review/scripts/gao
   length with 1 ms residual SD and the same in all 3 experiments and 48 subjects, and it matches the audio-copy-
   verified +485 ppm of another TRIUX (habersetzer2025): most likely the MEG sampling clock vs the sound card.
   It is measured by the triggers (in MEG samples) against the wav length, i.e. **trigger-derived, not brain-based**,
-  so it is corrected by default (CLAUDE.md: hardware/trigger-derived corrections on by default; option
+  so it is corrected by default (docs/ALIGNMENT.md: hardware/trigger-derived corrections on by default; option
   `drift_correction=False`). Caveat: the trigger source is unknown; if the end trigger was timed by the stimulus
   PC's system clock instead of the end of playback, the 490 ppm would be PC clock vs MEG clock. Either way the
   correction is at most 17 ms at the end of a chunk (< 2 samples at 100 Hz), below what the 100 Hz validation can

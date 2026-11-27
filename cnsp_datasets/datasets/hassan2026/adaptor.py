@@ -20,7 +20,7 @@ EEG_FS, AUDIO_FS = 500.0, 16000
 MASTOIDS = ("M1", "M2")
 DRIFT_PPM = 9.0  # amplifier vs host clock, median of 16 subjects (notes 6a); not corrected
 # The sound reaches the EEG 0.718 s after the earliest playback timestamp (brain-based, notes.md section 6e; applied
-# by default, rule in CLAUDE.md): pooled accou2023 DNN offset -718 ms (negative = EEG late; 95% CI -719..-717, 16
+# by default, rule in docs/ALIGNMENT.md): pooled accou2023 DNN offset -718 ms (negative = EEG late; 95% CI -719..-717, 16
 # subjects, 1,600 trials), the same for trials attended on device 1 and 2; per-subject values -703..-723 ms, not
 # reliably different, so one constant.
 ONSET_CORRECTION_S = 0.718

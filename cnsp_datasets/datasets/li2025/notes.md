@@ -102,7 +102,7 @@ scripts in `/data_storage/gu08wuvu/datasets/tmp/review/scripts/li2025_*.py`.
   `drift_ppm=0`). `onset_correction_s` is the actual start of the crop and `onset_estimate_s` the table/group delay
   (see the drift bullet below). `alignment_method = onset_only` only with `onset="none"` and the drift off.
 - This is an exception to the campaign rule that constant brain/DNN-based offsets are documented, not applied
-  (PLAN.md section 8): the delays are large (0.4-0.8 s) and the shipped onset is a software trigger, not the sound.
+  (data_campaign/PLAN.md, "Future work"): the delays are large (0.4-0.8 s) and the shipped onset is a software trigger, not the sound.
 - Estimation: section 7; code in `alignment/` (reads the download through the adaptor with `onset="none"`,
   `drift_ppm=0`, so it reproduces the delays from code alone; see `alignment/README.md`).
 - **Drift correction on by default (user decision 2026-11-23: "apply Theil-Sen")**: no clock reference exists, so the
@@ -447,7 +447,7 @@ latencies in both groups; the HF tiers again "pass" nominally (p 0.01) but are t
   (1518.20 s group A, 1518.58 s group B, sub-54 697.58 s); listening time per participant = the 1519.2 s video.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **poor**: no usable hardware timing (one trigger at sample 0, no audio copy, no end trigger); per-subject brain-based
 onset delays (template match to group A's TRF, wide search 0-1.9 s; 0.39-1.26 s; fallbacks sub-37/40; ambiguous
 sub-33/39/47/53/55) and a pooled brain-based Theil-Sen drift of -16.7 ppm, both applied by default (`brain_trf`, user

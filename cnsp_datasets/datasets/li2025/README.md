@@ -110,7 +110,7 @@ the per-condition figures are the same. The stimulus is 1519.2 s long. Before th
   read any latency change over the session (e.g. adaptation) as drift. A leave-one-subject-out template gives
   similar delays (within 25 ms for 12 of 15 group A subjects).
 - **Jitter:** unknown. The validation's segment-offset MAD is 13 ms, but that figure comes from 250-s segments and
-  low frequencies. **Alignment grade: `poor`** (brain-based onset and drift, CLAUDE.md).
+  low frequencies. **Alignment grade: `poor`** (brain-based onset and drift, docs/ALIGNMENT.md).
 
 ## Validation
 **Low tier** (all 30 subjects; final run with the adaptor defaults, `validation.json`). Each recording is cut into

@@ -66,7 +66,7 @@ female talker, so the fuglsang2018 wavs (Zenodo 1199011 `AUDIO.zip`, 128 trial w
 - Conclusion: the 2020 audiobooks are not in the 2018 release; no other DTU release in the repository has them.
   The shipped envelopes are the stimulus (user, 2026-11-24).
 
-**Representation** (PLAN.md section 2: "envelopes only when audio is unavailable (`feature_name` says which)";
+**Representation** (docs/FORMAT.md: "envelopes only when audio is unavailable (`feature_name` says which)";
 precedent brodbeck2022): `StimulusRecord("audio", name, ..., feature_name="envelope")`, `{"fs": 512, "data": (1,
 n)}`, as presented (CamEQ for hi). Hi listeners also get `feature_name="envelope-no-cameq"` (the paper's analysis
 used these; results were similar). Names `subXXX-target-tNNN` / `subXXX-masker-mNNN` (envelopes are per listener).
@@ -179,7 +179,7 @@ Population p (circular shift) 0.02 (the floor with 50 shifts) in every run; all 
   (`validation_full/scalp_attended/validation.png`). Ear-EEG fails (SNR 1.00, p = 0.57).
 - **brainstem (30-250 Hz, 4-9 ms):** nominal pass (SNR 1.16, p = 0.0099, 8/44), but the 30-250 Hz TRF has no
   wave V; it rises at ~15 ms into the MLR peak at ~30 ms, which leaks into the window. The feature is a 512 Hz
-  envelope low-passed at 256 Hz, not the rectified waveform PLAN.md requires. **Tier recorded: `mlr`** (scalp),
+  envelope low-passed at 256 Hz, not the rectified waveform docs/VALIDATION.md requires. **Tier recorded: `mlr`** (scalp),
   **`low`** (ear-EEG), `VALIDATION_TIER` in the adaptor.
 - **Attention (two-talker trials):** attended r 0.052 vs ignored 0.023; attended > ignored in **39/44** (Wilcoxon
   p = 1.4e-10); hi 19/22 (0.055 vs 0.021), nh 20/22 (0.048 vs 0.025). The paper reports stronger tracking of the

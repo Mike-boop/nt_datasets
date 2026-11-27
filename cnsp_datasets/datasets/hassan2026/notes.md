@@ -20,7 +20,7 @@ That folder is temporary; every number that explains a choice is copied here.
    EEG both show devices 1 and 2 sounding together (section 6b, 6d).
 6. **The sound reaches the EEG 0.718 s after the earliest playback timestamp** (accou2023 DNN, 16 subjects, 95% CI
    +-1 ms, the same for devices 1 and 2; backward-model lag sweep ~0.8 s; section 6e). Without it the dataset is
-   barely usable, so it is **applied by default** (`onset="dnn"`; `onset="none"` turns it off; CLAUDE.md rule).
+   barely usable, so it is **applied by default** (`onset="dnn"`; `onset="none"` turns it off; docs/ALIGNMENT.md rule).
 7. **Alignment grade: `poor`** (onset estimated from the EEG). Validation tier: **low** (section 9).
 
 ## 1. Source
@@ -158,7 +158,7 @@ The absolute latency of the sound cannot be read from the video (its start in un
   (`playback_offsets_ms_by_raw_device`); `units_as_shipped` says raw ADC per the card, volts per section 5.
 - Not applied: the authors' per-device shift by the playback timestamps (contradicted by 6b, 6d and 6e).
 - User decisions 2026-11-23: CHiME-Home licence OK; shared onset to be confirmed by the DNN (it is, 6e); brain-based
-  correction applied by default when the dataset is unusable without it (new CLAUDE.md rule).
+  correction applied by default when the dataset is unusable without it (new rule, docs/ALIGNMENT.md).
 
 ### 6d. Lag sweep (exploration, `tmp/review/scripts/hassan2026_lag_sweep.py`, `explore/lag_sweep_wide.csv`)
 Backward model per subject: EEG 0.5-8 Hz at 64 Hz, average reference without bads and mastoids, decoder lags
@@ -212,7 +212,7 @@ one flagged.
 Resolved 2026-11-23: onset convention (shared onset, confirmed by the DNN, 6e); the latency is applied by default
 (6e); pyarrow/soundfile installed by the user; CHiME-Home licence OK.
 
-## 9. Validation (PLAN.md 5; all 16 subjects, average reference, attended talker; `validation.json`)
+## 9. Validation (docs/VALIDATION.md; all 16 subjects, average reference, attended talker; `validation.json`)
 `data_campaign/scripts/standardise_validate.sh hassan2026 --first-attended`, 2026-11-23.
 
 | onset | low: mean r | low: subjects sig. | p circ / mismatch | TRF peak | mlr SNR (p) | brainstem SNR (p) | tier |
@@ -240,7 +240,7 @@ Data size: 16 participants x 100 evaluation trials x 30 s = 13.3 h (0.83 h each)
 - Demographics in `subjects.csv` are empty.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **poor**: DNN-derived onset +0.718 s applied by default (unusable without it; option off); software unix-clock anchors; devices 1/2 agree within 0.5 ms; low tier.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

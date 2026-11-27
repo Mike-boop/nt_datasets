@@ -230,7 +230,7 @@ re-referencing (MEG), attended stream as the stimulus (`--first-attended`). Only
    voice in the sidecar. [yes]
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **medium**: Authors' 200 Hz epochs cut 18 s before the end pulse; t=0 supported by evoked onset responses; TRF rise from -40 ms attributed to stimulus periodicity; low tier.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

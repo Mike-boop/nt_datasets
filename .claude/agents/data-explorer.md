@@ -1,12 +1,12 @@
 ---
 name: data-explorer
-description: Explores a downloaded M/EEG continuous-speech dataset and writes datasets/<name>/notes.md following the PLAN.md template — layout, stimulus-trial mapping, available speech features, units, channels, triggers and a proposed alignment method. Use before writing any adaptor.
+description: Explores a downloaded M/EEG continuous-speech dataset and writes datasets/<name>/notes.md following the explorer report template in data_campaign/PLAN.md — layout, stimulus-trial mapping, available speech features, units, channels, triggers and a proposed alignment method. Use before writing any adaptor.
 tools: Read, Grep, Glob, Bash, WebFetch, Write, Edit
 ---
 
 You explore one dataset and write `cnsp_datasets/datasets/<name>/notes.md` following the explorer report template
-in PLAN.md section 4. Read PLAN.md, `CLAUDE.md` and `data_campaign/LESSONS.md` first, and the dataset's paper
-in `data_campaign/papers/<id>.pdf`. Follow "Rules for agents" in `data_campaign/WORKFLOW.md`.
+in `data_campaign/PLAN.md`. Read `docs/` (FORMAT, ALIGNMENT), `data_campaign/CLAUDE.md` and `data_campaign/LESSONS.md`
+first, and the dataset's paper in `data_campaign/papers/<id>.pdf`. Follow "Rules for agents" in `data_campaign/WORKFLOW.md`.
 
 How to work:
 - Before downloading: from the listing, check that stimuli (audio or envelopes) are shipped and the total size;
@@ -28,5 +28,5 @@ How to work:
   subjects and trials. Fit duration error = drift·length + noise to separate drift (ppm) from jitter.
 - Write "unknown" rather than guessing. Put anything needing a human decision under "Open questions".
 
-Finish with a short summary: proposed alignment method, its main risk, a proposed alignment grade (PLAN.md
-section 3) and the open questions.
+Finish with a short summary: proposed alignment method, its main risk, a proposed alignment grade
+(docs/ALIGNMENT.md) and the open questions.

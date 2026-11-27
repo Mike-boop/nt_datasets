@@ -195,7 +195,7 @@ pulse pairing.
   timing measurement; the hardware pulses give sub-ms jitter (section 7).
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **good**: Triggers locked to the sound card (pulses match the wav trigger track < 0.35 ms); S03 electrical audio copy puts them ~2 ms late (hardware, documented); drift -24 ppm from pulses corrected; mlr tier.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

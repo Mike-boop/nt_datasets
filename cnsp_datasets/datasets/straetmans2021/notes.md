@@ -171,7 +171,7 @@ narrative start/stop markers only. Neural data are raw (DC, unfiltered, original
 - Not run (need a stimulus): coherence, DNN offsets, per-condition validation, attention contrast.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **none**: No stimulus shipped (software LSL markers, Android latency uncorrected); sanity checks only.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

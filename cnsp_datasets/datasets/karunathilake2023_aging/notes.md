@@ -256,7 +256,7 @@ trials) being as high as the attended ones is not evidence against attention eff
 (attended > unattended, section 10) is.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **medium**: Authors' DSS epochs; 1.5 s causal-FIR delay removed (from the authors' code and envelope match, not a TRF fit); trigger type unknown; low tier, no subject peaks at a negative lag.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

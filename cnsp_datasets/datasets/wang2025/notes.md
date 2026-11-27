@@ -444,7 +444,7 @@ subject's live channels (64, or 33 for the 10 dead-channel subjects).
   Native and 128 Hz agree within 0.01 below 60 Hz; the two highest bands are native only.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **poor**: Software triggers for section 1, the rest from a timeline; drift +164 ppm brain-derived applied; DNN ~-200 ms documented, 'mostly timing'; low tier.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

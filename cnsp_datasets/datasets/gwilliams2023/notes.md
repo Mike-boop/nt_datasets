@@ -82,7 +82,7 @@ onsets, -46 ppm drift). Results and figure: `tmp/review/gwilliams2023/validation
 recording's sounds; `tmp/review/scripts/meg/meg_data_size.py`).
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **good**: Onset measured per sound on the audio copy MISC 009 (shipped triggers 44 ms early); drift -46 ppm from the audio copy corrected; brainstem tier, 30-250 Hz peak 35 ms, flat at negative lags.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

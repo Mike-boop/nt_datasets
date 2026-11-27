@@ -202,7 +202,7 @@ Validation tier: **brainstem** with the default `drift_ppm=510` (`low` without d
    4 subjects) remains. A full run would be ~85 GB (19.4 h x 1.24 MB/s).
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **poor**: STI101 trigger + 16 ms (authors' Black Box Toolkit); drift +510 ppm is brain-derived (30-60 Hz TRF-SNR scan), user-approved; no audio copy; brainstem with drift.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)

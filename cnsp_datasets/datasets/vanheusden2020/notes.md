@@ -314,7 +314,7 @@ results `tmp/review/vanheusden2020/dnn_offsets/offsets.json`):
 - Documented, not applied (project rule for constant DNN offsets). No aided-unaided difference beyond the CIs.
 
 ## Alignment grade
-Grade under the CLAUDE.md rule (weakest part decides), accepted by the user 2026-11-24.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **medium**: Status-bit trigger (type unknown), no stimtrack; shift peaks within ~10-20 ms; DNN +4.4/+5.1 ms documented
 (within band); drift not measurable; segment order partly EEG-inferred; mlr tier.
 

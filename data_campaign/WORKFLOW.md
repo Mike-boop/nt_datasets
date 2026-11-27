@@ -1,6 +1,7 @@
 # Per-dataset workflow
 
-The user's requirements are in `BRIEF.md` (overview: `README.md`); the spec (format, alignment, validation tiers) is `../PLAN.md`; the checklist of
+The user's requirements are in `BRIEF.md` (overview: `README.md`); the spec (format, alignment, validation tiers) is `../docs/`; the campaign plan (agents, explorer template,
+storage, Zenodo limits, future work) is `PLAN.md`; the campaign rules are `CLAUDE.md`; the checklist of
 mistakes already made is `LESSONS.md`. Scratch for a dataset `<d>` lives in `R/<d>/`, where
 `R=/data_storage/gu08wuvu/datasets/tmp/review`. Paths in `scripts/` are this folder's scripts.
 
@@ -8,15 +9,15 @@ Work through the `candidates` tab of the spreadsheet in batches of about 3, in `
 says otherwise. Do the heavy processing one dataset at a time within a batch.
 
 ## Rules for agents
-Every agent in `.claude/agents/` follows these, on top of `../CLAUDE.md`:
+Every agent in `.claude/agents/` follows these, on top of `../CLAUDE.md` and `CLAUDE.md` (this folder):
 - **Commits.** Commit through a temporary index with explicit paths ("Parallel agents" below); never stage others'
   edits.
 - **Records.** Never edit `STATUS.md`, `HANDOVER.md` or the spreadsheet: report what changed, and the main session
   writes it.
 - **Size.** Estimate the output size from one written trial before any run, keep `tmp` lean, and run nothing in
   full without approval.
-- **Alignment.** Hardware-derived corrections are on by default; brain-based ones only under the CLAUDE.md rule.
-  Propose an alignment grade (PLAN.md section 3).
+- **Alignment.** Hardware-derived corrections are on by default; brain-based ones only under the rule in `CLAUDE.md`
+  (this folder) and `../docs/ALIGNMENT.md`. Propose an alignment grade (`../docs/ALIGNMENT.md`).
 - **Access blocks.** On any block (HTTP 403, "unusual traffic", a proof-of-work gate) stop and report. Never retry
   from another machine or work around it.
 - **Backups.** DRUM/Zenodo downloads get a vault backup (step 1).
@@ -37,7 +38,7 @@ Several agents (and the main session) can share one worktree and its git index.
 - **Merge main → dev only when no agent is committing**, and afterwards check that the branch-only datasets survived.
 
 Code conventions (adaptor base class, shared I/O, resampler, bads, logging, precomputed `alignment/`
-tables): `ENGINEERING.md`.
+tables): `../docs/CONVENTIONS.md`.
 
 ## 1. Download
 - **Registry entry.** Create `cnsp_datasets/datasets/<d>/dataset.json` on `dev` (schema: `cnsp_datasets/registry.py`;
@@ -64,7 +65,7 @@ tables): `ENGINEERING.md`.
 
 ## 2. Explore (agent `data-explorer`)
 Read the paper (`papers/<id>.pdf`), the authors' code and the README first. The explorer then writes
-`cnsp_datasets/datasets/<d>/notes.md` from the template in PLAN.md section 4. It covers:
+`cnsp_datasets/datasets/<d>/notes.md` from the template in `PLAN.md` ("Explorer report template"). It covers:
 - subjects;
 - conditions;
 - raw audio or only derived features;
@@ -81,7 +82,7 @@ It ends with **open questions, each with a recommended default**, and a proposed
 
 ## 3. Standardise (agent `data-standardiser`)
 - **Adaptor.** Write `cnsp_datasets/datasets/<d>/adaptor.py` following the approved plan and the conventions in
-  `../CLAUDE.md`.
+  `../docs/CONVENTIONS.md`.
 - **Pilot.** First write one trial and estimate the total output size from it. Then run a pilot sized from that
   estimate (about 20 subjects if it fits) into `R/<d>/standardised/` (`scripts/standardise_validate.sh <d>` runs
   standardisation and validation in one go; leading `--adaptor-opt key=value` pairs are passed to the adaptor).
@@ -118,7 +119,7 @@ get the native-rate spectrum and tSSS variants.
 
 The validator's coherence rejects outlier windows (since 2026-11-27, user-approved): per trial, windows with
 channel-mean neural power > 5× the median window or stimulus power > 20× the median are dropped from the true and
-the null coherency alike (PLAN.md section 5). Why: on accou2023 a few windows with loud music jingles (3–5× the
+the null coherency alike (`../docs/VALIDATION.md`). Why: on accou2023 a few windows with loud music jingles (3–5× the
 speech RMS) and large EEG transients dominated the whole-run coherence with the rectified audio and beat the
 frame-shift null at 150–250 Hz (`tmp/review/accou2023/anm/hf_edge_check/results.json`, `robust_heatmaps.png`).
 Check `frac_rejected` per subject in `validation.json`: a few percent is normal (diliberto2020: mean 2.5 %, max
@@ -152,7 +153,7 @@ For residual drift, run `scripts/dnn_drift_check.py`, which compares early and l
   - The values are circular: they come from the same EEG they would correct, so say so.
 
 ## 7. Document (agent `data-documenter`) and record
-- **Alignment grade.** Settle the grade (`good`/`medium`/`poor`/`none`, PLAN.md section 3; the weakest part
+- **Alignment grade.** Settle the grade (`good`/`medium`/`poor`/`none`, `../docs/ALIGNMENT.md`; the weakest part
   decides) with one line of evidence, and record it in `notes.md`, the README, `STATUS.md` (`alignment`) and the
   spreadsheet (`alignment_quality`).
 - **Documentation.**

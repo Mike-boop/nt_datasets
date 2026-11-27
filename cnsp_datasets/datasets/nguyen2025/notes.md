@@ -133,7 +133,7 @@ Per participant 60 trials: attended speech 28.2 min (P3 6.9, P4 21.2), recorded 
 2. Inter-amplifier steps documented in the sidecar (`amplifier_steps`), not corrected (which amplifier lost the
    samples is unknown). Default: not corrected.
 3. Alignment grade: proposed `medium` (section "Alignment grade").
-4. Convention (user, 2026-11-24, CLAUDE.md): one file per montage; scalp and in-ear are separate ns_types (also
+4. Convention (user, 2026-11-24, docs/CONVENTIONS.md): one file per montage; scalp and in-ear are separate ns_types (also
    separate amplifiers here), EOG stays with the ear amplifier that recorded it.
 
 ## 11. Adaptor
