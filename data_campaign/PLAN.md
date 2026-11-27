@@ -56,8 +56,8 @@ workflow per dataset, including coherence, DNN checks, data size and clean-up, i
 ## Order of work
 
 Steps 1-4 of the original order (plan, agents, validation scripts, calibration on hand-aligned datasets,
-new datasets) are done; new datasets continue through the campaign (`data_campaign/`). Still to do: remove
-`cnd_sink.py`; a DNN aligner trained on the validator's lag sweeps and the stimtrack datasets.
+new datasets) are done; new datasets continue through the campaign (`data_campaign/`). Still to do: a DNN aligner
+trained on the validator's lag sweeps and the stimtrack datasets.
 
 ## Storage
 
@@ -111,7 +111,8 @@ other hosts). On a block, stop and report, and never retry from another machine.
   offsets estimated without a stimtrack (match-mismatch DNN vs accou2023): das2019 ~-80 ms, bentum2023 ~-68 ms,
   broderick2019 cocktail ~-45 ms are documented in their notes but not applied.
 - **Interpolation method for drift correction.** Let the shared resampling helper take `interpolation="spline" |
-  "linear"`. accou2023 uses the authors' linear interpolation, the others a quintic spline (`to_audio_clock`).
+  "linear"` (implemented on the unmerged branch `feature/drift-spline-interp`, 0fd017c; the default stays spline,
+  user 2026-11-25: one resampler). accou2023 uses the authors' linear interpolation, the others a quintic spline (`to_audio_clock`).
   Compared on accou2023 (12 subjects, 111 runs, 2026-11-20, `tmp/review/accou2023/resample_compare/`): linear
   interpolation scales the EEG by sqrt((2 + cos w) / 3) on average (0.97 at 100 Hz, 0.88 at 200 Hz, 0.77 at 300 Hz),
   signal and noise alike, so 30-300 Hz TRF SNR (2.39 vs 2.34), per-subject SNR and 1024 Hz coherence did not
