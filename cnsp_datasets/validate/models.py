@@ -38,16 +38,18 @@ def _fft_len(n):
     return n if next_fast_len(n, real=True) == n else next_fast_len(2 * n, real=True)
 
 
-def circular_xcorr(x, s):
+def circular_xcorr(x, s, S=None):
     """
     Full circular cross-correlation g[..., k] = sum_t x[..., t] s[t - k], k = 0 .. n - 1.
 
     Trial lengths are arbitrary and FFTs of lengths with large prime factors are several times slower, so these are
     zero-padded to a fast length >= 2 n (the linear correlation) and folded back: circ[k] = lin[k] + lin[k - n].
+    S: conj(rfft(s, _fft_len(n))) if already computed.
     """
     n = x.shape[-1]
     N = _fft_len(n)
-    g = irfft(rfft(x, N, axis=-1) * np.conj(rfft(s, N)), n=N, axis=-1)
+    S = np.conj(rfft(s, N)) if S is None else S
+    g = irfft(rfft(x, N, axis=-1) * S, n=N, axis=-1)
     return g if N == n else g[..., :n] + g[..., N - n:]
 
 
@@ -56,15 +58,21 @@ def autocorr(s, n_lags):
     return circular_xcorr(s, s)[:n_lags]
 
 
-def xcorr(x, s, lags, shifts):
+def xcorr(x, s, lags, shifts, block=8):
     """
     Circular cross-correlation g[c, k] = sum_t x[c, t] s[t - k] at k = lags + shift, for each shift.
 
     Shift 0 is the given alignment; shift k equals using np.roll(s, k), so circular-shift nulls cost nothing extra.
+    Computed for block channels at a time (the padded FFTs of all channels at 1 kHz take GBs).
     Returns (len(shifts), channels, len(lags)).
     """
-    g = circular_xcorr(x, s)
-    return g[:, (np.asarray(shifts)[:, None] + lags[None, :]) % x.shape[-1]].transpose(1, 0, 2)
+    n = x.shape[-1]
+    S = np.conj(rfft(s, _fft_len(n)))
+    idx = (np.asarray(shifts)[:, None] + lags[None, :]) % n
+    out = np.empty((len(idx), x.shape[0], len(lags)))
+    for c in range(0, x.shape[0], block):
+        out[:, c:c + block] = circular_xcorr(x[c:c + block], s, S)[:, idx].transpose(1, 0, 2)
+    return out
 
 
 def convolve(s, trf, lags, n):
