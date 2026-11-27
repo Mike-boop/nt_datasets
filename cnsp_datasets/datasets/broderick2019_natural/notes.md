@@ -46,4 +46,8 @@ Dryad package downloaded to `tmp/review/broderick2019_natural/dryad/` (all parts
   stimulus". So the played stimulus is the reversed wav and the adaptor's reversed natural envelope is its only
   envelope. The 128 Hz envelope is 1.3-7.7 ms longer than the wav (ceil to whole samples), so mirroring the envelope
   (and the word TextGrid) about the envelope's length places them 1.3-7.7 ms (< 1 sample at 128 Hz) later than the
-  reversed wav. Mirroring about the wav's duration removes this; proposed, not applied (user decision).
+  reversed wav. Mirroring about the wav's duration removes this.
+- **Applied (user, 2026-11-27):** the audio is on by default (`audio_dir="ds004408"`; `None` leaves it out), and
+  reverse trials mirror the envelope (resampled onto the mirrored time base) and the words about the wav's
+  duration. Check on all 20 trials: natural envelope vs wav r 0.999999 at 0 ms; reversed envelope vs reversed wav
+  r >= 0.997 at -0.11..+0.17 ms (was 1.3-7.7 ms late). Without audio the old mirroring (about the envelope) is kept.

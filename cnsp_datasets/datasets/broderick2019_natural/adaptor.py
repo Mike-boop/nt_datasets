@@ -43,12 +43,18 @@ class Broderick2019NaturalAdapter(BaseAdaptor):
       - "both":    iterate over both datasets
 
     audio_dir: a download of OpenNeuro ds004408 (registry broderick2019_natural_audio; absolute or relative to
-    download_dir). When set, trials also get feature "audio": audio{trial}.wav, time-reversed for reverse trials,
-    checked on load against the shipped (natural) envelope (ValueError on a mismatch). Off by default: not yet
-    checked against the Dryad files (notes.md).
+    download_dir; default "ds004408"). Trials also get feature "audio": audio{trial}.wav, time-reversed for reverse
+    trials, checked on load against the shipped (natural) envelope (ValueError on a mismatch). Verified on the Dryad
+    files: the wavs reproduce the shipped envelopes exactly (notes.md); on by default (user, 2026-11-27).
+    audio_dir=None leaves the audio out (shipped envelope and words only).
+
+    Reverse trials (the natural stimuli played backwards): with the audio, the envelope and the words are mirrored
+    about the wav's duration, so they line up with the reversed wav (the 128 Hz envelope is 1.3-7.7 ms longer than
+    the wav; the reversed envelope is resampled onto the mirrored time base). Without it, about the envelope's own
+    length, as before.
     """
 
-    def __init__(self, download_dir: str, mode: str = "natural", audio_dir: str | None = None):
+    def __init__(self, download_dir: str, mode: str = "natural", audio_dir: str | None = "ds004408"):
         super().__init__(download_dir)
         self.mode = self.choice("mode", mode, MODES)
         self.audio_dir = None if audio_dir is None else os.path.join(download_dir, audio_dir)
@@ -142,7 +148,12 @@ class Broderick2019NaturalAdapter(BaseAdaptor):
                 raise KeyError(f"'env' not found in {env_path}")
             env = np.asarray(mat["env"], dtype=float).squeeze()
             if reverse:
-                env = env[::-1]
+                duration = self._wav_duration(trial)
+                if duration is None:  # no audio: mirror about the envelope's own length
+                    env = env[::-1]
+                else:  # mirror about the wav's duration: sample j of the reversed envelope is at time duration - j/fs
+                    t = np.arange(int(np.ceil(duration * 128))) / 128
+                    env = np.interp(duration - t, np.arange(len(env)) / 128, env)
             return {"fs": 128, "data": env[None, :].astype(np.float32)}
         return _loader
 
@@ -151,8 +162,7 @@ class Broderick2019NaturalAdapter(BaseAdaptor):
 
         def _loader() -> Dict[str, Any]:
             data, fs = read_wav(path)
-            # checked in natural orientation: the shipped envelopes are 0.2-2 samples longer than the wavs, so the
-            # reversed envelope sits up to 2 samples (16 ms) off the reversed wav, which defines the reversed timing
+            # checked in natural orientation (the shipped envelopes are of the wav, exactly: notes.md)
             env = self._make_env_loader(trial=trial, reverse=False)()
             r, lag = envelope_match(data, fs, env["data"][0], env["fs"])
             log.info("broderick2019_natural: %s vs the shipped envelope: r = %.3f at lag %d samples, envelope "
@@ -165,14 +175,24 @@ class Broderick2019NaturalAdapter(BaseAdaptor):
             return {"fs": fs, "data": data}
         return _loader
 
+    def _wav_duration(self, trial: int) -> float | None:
+        """Duration (s) of audio{trial}.wav, or None without audio."""
+        if self.audio_dir is None:
+            return None
+        import soundfile
+        info = soundfile.info(os.path.join(self.audio_dir, WAV.format(trial)))
+        return info.frames / info.samplerate
+
     def _make_textgrid_loader(self, run: int, reverse: bool = False) -> Callable[[], str]:
         mat_path = os.path.join(self.download_dir, "Natural Speech", "Stimuli", "Text", f"Run{run}.mat")
 
         def _loader() -> str:
             duration = None
-            if reverse:  # words of the reversed audio: mirrored about the envelope's duration
-                env = self._make_env_loader(trial=run, reverse=False)()
-                duration = env["data"].shape[1] / env["fs"]
+            if reverse:  # words of the reversed audio: mirrored about the wav's duration (else the envelope's)
+                duration = self._wav_duration(run)
+                if duration is None:
+                    env = self._make_env_loader(trial=run, reverse=False)()
+                    duration = env["data"].shape[1] / env["fs"]
             return cnd.words_textgrid(mat_path, reverse_duration=duration)
         return _loader
 

@@ -16,7 +16,7 @@
       "identifiers": [
         "10.18112/openneuro.ds004408.v1.0.8"
       ],
-      "description": "Stimulus audio of the natural (and, reversed, the reverse-speech) trials: stimuli/audio01..20.wav (44.1 kHz stereo) of OpenNeuro ds004408, the re-release of this experiment. Download into <broderick2019_natural download>/ds004408 and pass audio_dir='ds004408'",
+      "description": "Stimulus audio of the natural (and, reversed, the reverse-speech) trials: stimuli/audio01..20.wav (44.1 kHz stereo) of OpenNeuro ds004408, the re-release of this experiment. Download into <broderick2019_natural download>/ds004408 (the adaptor's default audio_dir; audio_dir=None leaves the audio out)",
       "url": "https://openneuro.org/datasets/ds004408/versions/1.0.8",
       "include": [
         "stimuli/audio*.wav"

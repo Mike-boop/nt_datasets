@@ -76,8 +76,8 @@ def test_natural_parse(tmp_path):
     _words(root / "Stimuli" / "Text" / "Run1.mat")
     _run(tmp_path / "Natural Speech - Reverse" / "EEG" / "Subject2" / "Subject2_Run1.mat")
     with pytest.raises(ValueError):
-        natural.ADAPTOR(str(tmp_path), mode="forward")
-    trials = list(natural.ADAPTOR(str(tmp_path), mode="both").parse())
+        natural.ADAPTOR(str(tmp_path), mode="forward", audio_dir=None)
+    trials = list(natural.ADAPTOR(str(tmp_path), mode="both", audio_dir=None).parse())  # no audio: shipped env
     assert [(t.subject, t.condition) for t in trials] == [(1, "natural"), (2, "reverse")]
     env, tg = (s.stim_data for s in trials[1].stimulus)
     assert env["data"].dtype == np.float32 and env["data"][0, 0] == 383
