@@ -16,7 +16,10 @@ One standardised format, BIDS-shaped, written by `standardise/default_sink.py` (
   `_events.tsv` (one row per stimulus at onset 0 with `role` attended/ignored, `stim_file` relative to
   `/stimuli`, `stim_feature_<feature>_file` relative to the root; plus the recording's annotations);
 - per session: `scans.tsv` (condition, task and the condition factors `TrialRecord.factors` as columns); in the
-  datatype folder `electrodes.tsv` + `coordsystem.json` for EEG positions;
+  datatype folder `electrodes.tsv` + `coordsystem.json` for EEG positions (`CnspPositionSource`
+  digitised/template when `preprocess` classified them), and for MEG `sensors.tsv` (sensor positions and coil
+  normals, device frame) + `coordsystem.json` (fiducials, HPI coils, head-shape count, `dev_head_t`); each MEG
+  run's `dev_head_t` is `CnspDevHeadT` in its `_meg.json`;
 - stimuli: audio as 32-bit float wav in `/stimuli/<modality>/`, other features (envelopes as npz with `data`/`fs`,
   TextGrids, text) in `/derivatives/cnsp_features/<modality>/<feature>/`; `stimuli.tsv` lists every file with fs,
   length, sha1; names are percent-encoded where needed, and two stimuli can never share a file;

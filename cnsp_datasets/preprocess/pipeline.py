@@ -23,19 +23,23 @@ waveform into a 128 Hz signal, so either let the last feature step replace the a
 e.g. Resample(128, on=["eeg", "envelope"]). Stimulus steps see only the stimulus, never the trial: the sink stores each stimulus once by name, so a
 trial-dependent stimulus step would be wrong for the other trials (cut to the shorter length at the point of
 use with `match_length`). Every step is recorded: in the trial's provenance (neural) and the feature dict's
-"preprocessing" (stimuli).
+"preprocessing" (stimuli). Resample's anti-alias filter is a zero-phase Kaiser FIR, flat to 0.4 x the new rate and
+>= 80 dB down from its Nyquist (resample_plan); rates below the target are kept (never upsampled) unless
+below="upsample".
 """
 from __future__ import annotations
 
 import copy
 import json
 import logging
+import os
 from fractions import Fraction
+from functools import lru_cache
 from typing import Any, Callable, Dict, Iterable, List, Sequence
 
 import mne
 import numpy as np
-from scipy.signal import butter, resample_poly, sosfiltfilt
+from scipy.signal import butter, firwin, kaiserord, resample_poly, sosfiltfilt
 
 from cnsp_datasets.preprocess.base.classes import NeuralPreprocStep, PreprocStep, StimulusPreprocStep, get_stim_array
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
@@ -114,14 +118,7 @@ def _run_stimulus(step, data):
 
 def _record_step(raw: mne.io.BaseRaw, step: PreprocStep) -> None:
     """Append the step to the provenance JSON in raw.info["description"]."""
-    text = raw.info.get("description") or ""
-    try:
-        prov = json.loads(text) if text else {}
-        prov = prov if isinstance(prov, dict) else {"notes": text}
-    except ValueError:
-        prov = {"notes": text}
-    prov["preprocessing"] = [*prov.get("preprocessing", []), repr(step)]
-    raw.info["description"] = json.dumps(prov)
+    update_provenance(raw, preprocessing=[repr(step)])
 
 
 class Pipeline:
@@ -180,56 +177,200 @@ def as_pipeline(pipeline) -> Pipeline:
 # shared steps (neural and stimulus, one implementation)
 # ---------------------------------------------------------------------------------------------------------------
 
-def resample_array(x: np.ndarray, fs: float, fs_out: float) -> np.ndarray:
-    """Polyphase resampling along the last axis with exact rational factors (also for fractional rates)."""
-    if float(fs) == float(fs_out):
-        return x
-    ratio = Fraction(str(float(fs_out))) / Fraction(str(float(fs)))
+# Anti-alias design (2026-11-28): linear-phase Kaiser FIR, delay compensated by resample_poly (zero phase), flat
+# to PASS_RATIO * fs_out (204.8 Hz at 512 Hz) and >= ATTEN_DB down from the new Nyquist on, so nothing above the
+# new Nyquist aliases into the output by more than -80 dB. scipy's default (Kaiser beta 5, cutoff AT the new
+# Nyquist) is -6 dB at Nyquist and lets the band just above it alias: anti_alias="scipy" keeps it for old results.
+PASS_RATIO = 0.4
+ATTEN_DB = 80.0
+MULTISTAGE_RATIO = 4  # fs / fs_out at or above this: an integer decimation stage first (shorter filters)
+
+
+def _fraction(fs: float) -> Fraction:
+    return Fraction(str(float(fs)))
+
+
+def _rate_ratio(fs: float, fs_out: float) -> Fraction:
+    ratio = _fraction(fs_out) / _fraction(fs)
     if ratio.denominator > 10 ** 6:
         approx = ratio.limit_denominator(10 ** 6)
         log.warning("resampling %s -> %s Hz approximated by %s/%s (rate error %.2e)", fs, fs_out,
                     approx.numerator, approx.denominator, float(approx / ratio - 1))
         ratio = approx
-    return resample_poly(x, ratio.numerator, ratio.denominator, axis=-1)
+    return ratio
 
 
-def _new_raw(raw: mne.io.BaseRaw, data: np.ndarray, sfreq: float) -> mne.io.RawArray:
-    """A RawArray with raw's info and annotations at a new rate."""
+def _kaiser_lowpass(fs_filter: float, f_pass: float, f_stop: float, atten_db: float) -> np.ndarray:
+    """Odd-length linear-phase Kaiser low-pass at rate fs_filter: unity to f_pass, -atten_db from f_stop."""
+    numtaps, beta = kaiserord(atten_db, (f_stop - f_pass) / (fs_filter / 2))
+    numtaps += 1 - numtaps % 2
+    return firwin(numtaps, (f_pass + f_stop) / 2, window=("kaiser", beta), fs=fs_filter)
+
+
+@lru_cache(maxsize=32)
+def resample_plan(fs: float, fs_out: float, pass_ratio: float = PASS_RATIO,
+                  atten_db: float = ATTEN_DB) -> tuple:
+    """
+    The polyphase stages that resample fs -> fs_out exactly (rational factors, also for fractional rates such as
+    1017.25 or 24414.0625 Hz): a tuple of dicts {up, down, fs_in, fs_out, f_pass, f_stop, n_taps, h}. Downsampling
+    by >= MULTISTAGE_RATIO starts with an integer decimation whose stop band begins at fs1 - fs_out / 2 (only what
+    would fold into the final band must go), chosen to make the second stage's up factor smallest.
+    Upsampling: one stage that removes the images above the input's Nyquist (pass_ratio * fs).
+    """
+    ratio = _rate_ratio(fs, fs_out)
+    down = fs_out < fs
+    f_pass = pass_ratio * (fs_out if down else fs)
+    f_stop = 0.5 * (fs_out if down else fs)
+    stages, rate = [], float(fs)
+    if down and fs / fs_out >= MULTISTAGE_RATIO:
+        q_max = int(fs // (2 * fs_out))
+        q = min(range(2, q_max + 1), key=lambda q: ((ratio * q).numerator, -q))
+        fs1 = fs / q
+        stages.append(dict(up=1, down=q, fs_in=rate, fs_out=fs1, f_pass=f_pass, f_stop=fs1 - fs_out / 2))
+        ratio, rate = ratio * q, fs1
+    stages.append(dict(up=ratio.numerator, down=ratio.denominator, fs_in=rate, fs_out=float(fs_out),
+                       f_pass=f_pass, f_stop=f_stop))
+    for st in stages:
+        st["h"] = _kaiser_lowpass(st["fs_in"] * st["up"], st["f_pass"], st["f_stop"], atten_db)
+        st["n_taps"] = len(st["h"])
+        st["h"].setflags(write=False)
+    return tuple(stages)
+
+
+def describe_plan(fs: float, fs_out: float, pass_ratio: float = PASS_RATIO, atten_db: float = ATTEN_DB) -> dict:
+    """The resampling as recorded in the provenance (no filter coefficients)."""
+    stages = [{k: v for k, v in st.items() if k != "h"} for st in resample_plan(fs, fs_out, pass_ratio, atten_db)]
+    return {"from_hz": float(fs), "to_hz": float(fs_out), "filter": "Kaiser-window linear-phase FIR, zero phase "
+            "(delay compensated), polyphase (scipy resample_poly, padtype='line')", "pass_hz": stages[-1]["f_pass"],
+            "stop_hz": stages[-1]["f_stop"], "atten_db": atten_db, "stages": stages}
+
+
+def resample_array(x: np.ndarray, fs: float, fs_out: float, anti_alias: str = "kaiser",
+                   pass_ratio: float = PASS_RATIO, atten_db: float = ATTEN_DB) -> np.ndarray:
+    """
+    Resample along the last axis with exact rational factors (also fractional rates) and a zero-phase
+    anti-alias filter (resample_plan). Output sample k is at time k / fs_out (sample 0 stays at t = 0) and the
+    output has ceil(n * fs_out / fs) samples (the ones before the input's end). Edges are padded along the line
+    through the first and last samples (padtype="line"), so DC offsets do not ring at the ends.
+    anti_alias="scipy": scipy's default filter (cutoff at the new Nyquist), only to reproduce old results.
+    """
+    if float(fs) == float(fs_out):
+        return x
+    if anti_alias == "scipy":
+        ratio = _rate_ratio(fs, fs_out)
+        return resample_poly(x, ratio.numerator, ratio.denominator, axis=-1)
+    if anti_alias != "kaiser":
+        raise ValueError("anti_alias must be 'kaiser' or 'scipy'")
+    n_out = -(-x.shape[-1] * _rate_ratio(fs, fs_out).numerator // _rate_ratio(fs, fs_out).denominator)
+    for st in resample_plan(float(fs), float(fs_out), pass_ratio, atten_db):
+        x = resample_poly(x, st["up"], st["down"], axis=-1, window=st["h"], padtype="line")
+    return x[..., :n_out]
+
+
+def _new_raw(raw: mne.io.BaseRaw, data: np.ndarray, sfreq: float, lowpass: float | None = None) -> mne.io.RawArray:
+    """A RawArray with raw's info and annotations at a new rate (lowpass: the new info["lowpass"] cap)."""
     info = raw.info.copy()
     with info._unlock():
         info["sfreq"] = float(sfreq)
-        info["lowpass"] = min(info["lowpass"], sfreq / 2)
+        info["lowpass"] = min(info["lowpass"], sfreq / 2, lowpass or np.inf)
     out = mne.io.RawArray(data, info, first_samp=int(round(raw.first_samp * sfreq / raw.info["sfreq"])),
                           verbose="ERROR")
     out.set_annotations(raw.annotations)
     return out
 
 
+def update_provenance(raw: mne.io.BaseRaw, **fields) -> None:
+    """Merge fields into the provenance JSON in raw.info["description"]; list fields are appended to."""
+    text = raw.info.get("description") or ""
+    try:
+        prov = json.loads(text) if text else {}
+        prov = prov if isinstance(prov, dict) else {"notes": text}
+    except ValueError:
+        prov = {"notes": text}
+    for k, v in fields.items():
+        prov[k] = [*prov.get(k, []), *v] if isinstance(v, list) else v
+    raw.info["description"] = json.dumps(prov, default=_json_default)
+
+
+def _json_default(x):
+    return x.item() if isinstance(x, np.generic) else x.tolist() if isinstance(x, np.ndarray) else str(x)
+
+
+BELOW_TARGET = ("keep", "error", "upsample")
+
+
 class Resample(PreprocStep):
-    """Resample to fs: the EEG/MEG and every array feature with the same polyphase filter."""
+    """
+    Resample to fs: the EEG/MEG and every array feature with the same zero-phase polyphase filter
+    (resample_array: flat to pass_ratio * fs, >= atten_db down from fs / 2). below: what to do with an input whose
+    rate is below fs: "keep" its native rate (default; never upsample, logged and recorded), "error", or
+    "upsample". Neural data are resampled in blocks of `block` channels (a lazily loaded file is read block by
+    block), bads, annotations, positions and the provenance are kept, and the resampling is recorded in the
+    provenance ("resampling") and info["lowpass"].
+    """
 
     targets = "both"
 
-    def __init__(self, fs: float, on=None):
-        self.fs = fs
-        self.on = on
+    def __init__(self, fs: float, on=None, below: str = "keep", pass_ratio: float = PASS_RATIO,
+                 atten_db: float = ATTEN_DB, anti_alias: str = "kaiser", block: int = 32):
+        if below not in BELOW_TARGET:
+            raise ValueError(f"below must be one of {BELOW_TARGET}")
+        self.fs, self.on, self.below = fs, on, below
+        self.pass_ratio, self.atten_db, self.anti_alias, self.block = pass_ratio, atten_db, anti_alias, block
+
+    def _target(self, fs: float, what: str) -> float:
+        if fs >= self.fs or self.below == "upsample":
+            return self.fs
+        if self.below == "error":
+            raise ValueError(f"{what} is at {fs} Hz, below the target {self.fs} Hz (never upsampled)")
+        log.info("%s at %s Hz kept at its native rate (below the target %s Hz; never upsampled)", what, fs, self.fs)
+        return fs
+
+    def _resample(self, x, fs, fs_out):
+        return resample_array(x, fs, fs_out, self.anti_alias, self.pass_ratio, self.atten_db)
 
     def run_neural(self, raw: mne.io.BaseRaw) -> mne.io.BaseRaw:
-        if raw.info["sfreq"] == self.fs:
+        fs = raw.info["sfreq"]
+        fs_out = self._target(fs, "recording")
+        if fs_out == fs:
+            if fs < self.fs:
+                update_provenance(raw, resampling=[{"from_hz": fs, "to_hz": fs, "target_hz": float(self.fs),
+                                                   "note": "native rate below the target: kept (never upsampled)"}])
             return raw
-        return _new_raw(raw, resample_array(raw.get_data(), raw.info["sfreq"], self.fs), self.fs)
+        n_ch = len(raw.ch_names)
+        n_out = -(-raw.n_times * _rate_ratio(fs, fs_out).numerator // _rate_ratio(fs, fs_out).denominator)
+        data = np.empty((n_ch, n_out))
+        for start in range(0, n_ch, self.block):
+            picks = np.arange(start, min(start + self.block, n_ch))
+            data[picks] = self._resample(raw.get_data(picks=picks), fs, fs_out)
+        if self.anti_alias == "kaiser":
+            plan = describe_plan(fs, fs_out, self.pass_ratio, self.atten_db)
+            lowpass = plan["pass_hz"] if fs_out < fs else None
+        else:
+            plan, lowpass = {"from_hz": fs, "to_hz": float(fs_out), "filter": "scipy resample_poly default"}, None
+        out = _new_raw(raw, data, fs_out, lowpass)
+        update_provenance(out, resampling=[plan])
+        return out
 
     def run_stimulus(self, data: dict) -> dict:
         x = np.asarray(get_stim_array(data))
+        fs_out = self._target(data["fs"], "stimulus feature")
         out = {k: v for k, v in data.items() if k not in ("data", "waveform")}
-        out.update(fs=self.fs, data=resample_array(x, data["fs"], self.fs).astype(x.dtype, copy=False))
+        out.update(fs=fs_out, data=self._resample(x, data["fs"], fs_out).astype(x.dtype, copy=False))
         return out
 
     def run(self, data):
         return self.run_neural(data) if isinstance(data, mne.io.BaseRaw) else self.run_stimulus(data)
 
     def __repr__(self) -> str:
-        return f"Resample({self.fs}{', on=' + repr(self.on) if self.on else ''})"
+        extra = ""
+        if self.on:
+            extra += f", on={self.on!r}"
+        for name, default in (("below", "keep"), ("pass_ratio", PASS_RATIO), ("atten_db", ATTEN_DB),
+                              ("anti_alias", "kaiser")):
+            if getattr(self, name) != default:
+                extra += f", {name}={getattr(self, name)!r}"
+        return f"Resample({self.fs}{extra})"
 
 
 def bandpass_array(x: np.ndarray, fs: float, l_freq: float | None, h_freq: float | None, order: int) -> np.ndarray:
@@ -389,13 +530,17 @@ class _Constant:
 
 
 def preprocess_dataset(source, pipeline, out_dir, n_jobs: int = 1, dataset_name: str | None = None,
-                       default_task: str | None = None) -> None:
+                       default_task: str | None = None, metadata: dict | None = None,
+                       description: dict | None = None, pipeline_for: Callable | None = None) -> None:
     """
     Preprocess every TrialRecord of `source` (an adaptor or a DefaultSource: anything with parse() or
     iter_trials()) with `pipeline` and write a new dataset in the default format to out_dir (its
-    dataset_description.json records the pipeline). n_jobs > 1 computes the neural data in worker processes
-    (the records' loaders must be picklable, as DefaultSource's are); stimulus features are computed once each,
-    in the main process, by the sink. Failures are logged (out_dir/standardise.log) and raise at the end.
+    dataset_description.json records the pipeline, `metadata` as CnspMetadata and the `description` fields).
+    Resumable: trials already in out_dir are skipped before anything is computed. n_jobs > 1 computes the neural
+    data in worker processes (the records' loaders must be picklable, as DefaultSource's are), at most 2 * n_jobs
+    trials in flight; stimulus features are computed once each, in the main process, by the sink.
+    pipeline_for(record) -> Pipeline, if given, picks the pipeline per record (e.g. by montage); `pipeline` is the
+    one recorded. Failures are logged (out_dir/standardise.log) and raise at the end.
     """
     from concurrent.futures import ProcessPoolExecutor
 
@@ -406,15 +551,51 @@ def preprocess_dataset(source, pipeline, out_dir, n_jobs: int = 1, dataset_name:
     records: Iterable[TrialRecord] = source.iter_trials() if hasattr(source, "iter_trials") else source.parse()
     with standardise_log(out_dir) as log_path:
         log.info("preprocess into %s with %r", out_dir, pipe)
-        sink = DefaultSink(out_dir, dataset_name=dataset_name, default_task=default_task, preprocessing=repr(pipe))
-        processed = (pipe(r) for r in records)
+        sink = DefaultSink(out_dir, dataset_name=dataset_name, default_task=default_task, preprocessing=repr(pipe),
+                           metadata=metadata, description=description)
+        todo = (r for r in records if not _done(sink, r))
+        processed = ((pipeline_for(r) if pipeline_for else pipe)(r) for r in todo)
         if n_jobs == 1:
             for record in processed:
                 sink.save_record(record)
         else:
-            with ProcessPoolExecutor(max_workers=None if n_jobs == -1 else n_jobs) as pool:
-                for record in pool.map(_materialise_neural, processed):
-                    sink.save_record(record)
+            workers = os.cpu_count() if n_jobs == -1 else n_jobs
+            with ProcessPoolExecutor(max_workers=workers) as pool:
+                for record, result in _bounded_map(pool, _materialise_neural, processed, 2 * workers):
+                    if isinstance(result, BaseException):
+                        log.error("could not compute %r", record, exc_info=result)
+                        sink.failed.append(repr(record))
+                    else:
+                        sink.save_record(result)
         sink.finalize()
     if sink.failed:
         raise RuntimeError(f"{len(sink.failed)} trials could not be saved; tracebacks in {log_path}")
+
+
+def _done(sink, record: TrialRecord) -> bool:
+    try:
+        done = sink.exists(record)
+    except Exception:  # e.g. no task: let save_record log the failure
+        return False
+    if done:
+        sink.n_skipped += 1
+    return done
+
+
+def _bounded_map(pool, fn, items, max_in_flight: int):
+    """(item, fn(item)) in order, at most max_in_flight pending (an exception is returned as the result)."""
+    from collections import deque
+    pending = deque()
+    for item in items:
+        pending.append((item, pool.submit(fn, item)))
+        if len(pending) >= max_in_flight:
+            yield _result(*pending.popleft())
+    while pending:
+        yield _result(*pending.popleft())
+
+
+def _result(item, future):
+    try:
+        return item, future.result()
+    except Exception as exc:  # noqa: BLE001 (logged by the caller)
+        return item, exc

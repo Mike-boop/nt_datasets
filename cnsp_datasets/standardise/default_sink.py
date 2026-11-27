@@ -10,6 +10,7 @@ The default standardised format: BIDS-shaped, one file per trial (the trial is t
       sub-<sub>/ses-<ses>/
         sub-<sub>_ses-<ses>_scans.tsv                              filename, trial, condition, task, factor columns
         <datatype>/sub-<sub>_ses-<ses>[_acq-<acq>]_electrodes.tsv, ..._coordsystem.json   EEG positions (if any)
+        meg/sub-<sub>_ses-<ses>[_acq-<acq>]_sensors.tsv, ..._coordsystem.json   MEG layout summary (fif has it all)
         <datatype>/sub-<sub>_ses-<ses>_task-<task>[_acq-<acq>]_run-<trial>_<datatype>.vhdr|.fif
                    ..._<datatype>.json     SamplingFrequency, TaskName, ..., Provenance (the trial's provenance)
                    ..._channels.tsv        name, type, units, status (good/bad)
@@ -36,6 +37,7 @@ from typing import Any, Dict, List, Optional
 
 import mne
 import numpy as np
+from mne.io.constants import FIFF
 from mne.transforms import _cart_to_sph
 import pandas as pd
 import soundfile
@@ -232,13 +234,17 @@ class DefaultSink:
 
     def __init__(self, save_directory: str | os.PathLike, dataset_name: Optional[str] = None,
                  default_task: Optional[str] = None, adaptor_options: Optional[dict] = None,
-                 metadata: Optional[dict] = None, overwrite: bool = False, preprocessing: Optional[str] = None):
+                 metadata: Optional[dict] = None, overwrite: bool = False, preprocessing: Optional[str] = None,
+                 description: Optional[dict] = None):
+        """description: extra top-level fields of dataset_description.json (e.g. CnspTraining, the configuration
+        of preprocess.training)."""
         self.root = Path(save_directory)
         self.root.mkdir(parents=True, exist_ok=True)
         self.dataset_name = dataset_name or self.root.name
         self.default_task = default_task
         self.overwrite = overwrite
         self.preprocessing = preprocessing
+        self.description = dict(description or {})
         self.n_saved = 0
         self.n_skipped = 0
         self.failed: List[str] = []
@@ -297,6 +303,7 @@ class DefaultSink:
             "CnspAdaptorOptions": adaptor_options,
             "CnspPreprocessing": self.preprocessing,
             "CnspMetadata": metadata,
+            **self.description,
         })
         _write_json(self.root / "derivatives" / DERIVATIVES / "dataset_description.json", {
             "Name": f"{self.dataset_name} stimulus features", "BIDSVersion": BIDS_VERSION,
@@ -306,6 +313,23 @@ class DefaultSink:
         })
 
     # -- one trial -------------------------------------------------------------------------------------------------
+
+    def neural_path(self, record: TrialRecord) -> Path:
+        """The trial's neural file (MEG files over 2 GB are written as _split-01, ... instead)."""
+        sub = subject_label(record.subject)
+        ses = f"{int(record.session):03d}"
+        task = check_task(record.task or self.default_task)
+        datatype, acq = datatype_and_acq(record.ns_type)
+        stem = f"sub-{sub}_ses-{ses}_task-{to_camel(task)}" + (f"_acq-{acq}" if acq else "") + \
+            f"_run-{int(record.trial):03d}"
+        return self.root / f"sub-{sub}" / f"ses-{ses}" / datatype / f"{stem}_{datatype}.{DATATYPES[datatype]}"
+
+    def exists(self, record: TrialRecord) -> bool:
+        """True if the trial was written already (and overwrite is off): a resumed run skips it."""
+        path = self.neural_path(record)
+        split = path.with_name(path.name.replace(f"_{path.parent.name}.", f"_split-01_{path.parent.name}."))
+        split = split.with_suffix(".fif")
+        return not self.overwrite and (path.exists() or split.exists())
 
     def _save(self, record: TrialRecord) -> bool:
         sub = subject_label(record.subject)
@@ -337,6 +361,8 @@ class DefaultSink:
         _write_tsv(out_dir / f"{stem}_events.tsv", self._events(raw, stimuli))
         if datatype in ("eeg", "ieeg"):
             self._electrodes(raw, out_dir, sub, ses, acq, datatype)
+        else:
+            self._meg_sensors(raw, out_dir, sub, ses, acq)
         self._scans_json(factor_types)
         _upsert_tsv(ses_dir / f"sub-{sub}_ses-{ses}_scans.tsv",
                     {"filename": f"{datatype}/{neural.name}", "trial": int(record.trial),
@@ -408,6 +434,8 @@ class DefaultSink:
         if datatype == "meg":
             sidecar.update(DewarPosition=NA, DigitizedLandmarks=bool(raw.info.get("dig")),
                            DigitizedHeadPoints=bool(raw.info.get("dig")))
+            if raw.info["dev_head_t"] is not None:  # this run's head position (device -> head, m)
+                sidecar["CnspDevHeadT"] = np.round(raw.info["dev_head_t"]["trans"], 9).tolist()
         return sidecar
 
     @staticmethod
@@ -457,10 +485,59 @@ class DefaultSink:
         _write_tsv(path, pd.DataFrame({"name": [raw.ch_names[i] for i in picks],
                                        "x": pos[:, 0], "y": pos[:, 1], "z": pos[:, 2]}))
         key = "EEG" if datatype == "eeg" else "iEEG"
+        coord = {f"{key}CoordinateSystem": "Other", f"{key}CoordinateUnits": "m",
+                 f"{key}CoordinateSystemDescription": "MNE head coordinates (template positions unless the release "
+                                                      "shipped digitised ones; see the dataset's notes)"}
+        source = (_provenance(raw).get("sensor_positions") or {}).get("eeg")  # preprocess SensorPositions
+        if source:
+            coord["CnspPositionSource"] = source["source"]
+            coord["CnspTemplateMontage"] = source.get("montage")
+            what = (f"template positions (MNE montage {source.get('montage')}), not digitised"
+                    if source["source"] == "template" else
+                    "positions shipped with the release that match no built-in template (digitised, or a "
+                    "non-standard template; see the dataset's notes)")
+            coord[f"{key}CoordinateSystemDescription"] = f"MNE head coordinates; {what}"
+        _write_json(out_dir / f"{stem}_coordsystem.json", coord)
+
+    @staticmethod
+    def _meg_sensors(raw, out_dir: Path, sub: str, ses: str, acq: Optional[str]) -> None:
+        """
+        A summary of the MEG layout per session (the fif keeps everything): _sensors.tsv with every MEG and
+        reference sensor (position and coil orientation in the device frame, m) and _coordsystem.json (BIDS MEG
+        fields, fiducials and HPI coils in head coordinates, the number of head-shape points, and the first run's
+        dev_head_t; every run's own is CnspDevHeadT in its sidecar). Written once.
+        """
+        stem = f"sub-{sub}_ses-{ses}" + (f"_acq-{acq}" if acq else "")
+        path = out_dir / f"{stem}_sensors.tsv"
+        picks = mne.pick_types(raw.info, meg=True, ref_meg=True, exclude=[])
+        if path.exists() or not len(picks):
+            return
+        chs = [raw.info["chs"][i] for i in picks]
+        loc = np.array([c["loc"] for c in chs])
+        types = raw.get_channel_types(picks=picks)
+        _write_tsv(path, pd.DataFrame({
+            "name": [c["ch_name"] for c in chs], "type": [BIDS_TYPES.get(t, t.upper()) for t in types],
+            "coil_type": [int(c["coil_type"]) for c in chs],
+            "x": loc[:, 0], "y": loc[:, 1], "z": loc[:, 2], "ex": loc[:, 9], "ey": loc[:, 10], "ez": loc[:, 11],
+            "status": ["bad" if c["ch_name"] in raw.info["bads"] else "good" for c in chs]}))
+        dig = raw.info["dig"] or []
+        names = {FIFF.FIFFV_POINT_NASION: "NAS", FIFF.FIFFV_POINT_LPA: "LPA", FIFF.FIFFV_POINT_RPA: "RPA"}
+        landmarks = {names[d["ident"]]: np.round(d["r"], 9).tolist() for d in dig
+                     if d["kind"] == FIFF.FIFFV_POINT_CARDINAL and d["ident"] in names}
+        hpi = {f"coil{d['ident']}": np.round(d["r"], 9).tolist() for d in dig if d["kind"] == FIFF.FIFFV_POINT_HPI}
+        trans = raw.info["dev_head_t"]
         _write_json(out_dir / f"{stem}_coordsystem.json", {
-            f"{key}CoordinateSystem": "Other", f"{key}CoordinateUnits": "m",
-            f"{key}CoordinateSystemDescription": "MNE head coordinates (template positions unless the release "
-                                                 "shipped digitised ones; see the dataset's notes)"})
+            "MEGCoordinateSystem": "Other", "MEGCoordinateUnits": "m",
+            "MEGCoordinateSystemDescription": "MNE device coordinates (sensors.tsv); fiducials, coils and head "
+                                              "shape in MNE head coordinates (nasion, LPA, RPA)",
+            "AnatomicalLandmarkCoordinates": landmarks, "AnatomicalLandmarkCoordinateSystem": "Other",
+            "AnatomicalLandmarkCoordinateUnits": "m", "HeadCoilCoordinates": hpi,
+            "HeadCoilCoordinateSystem": "Other", "HeadCoilCoordinateUnits": "m",
+            "DigitizedHeadPoints": sum(d["kind"] == FIFF.FIFFV_POINT_EXTRA for d in dig),
+            "CnspDigitizedEEGPoints": sum(d["kind"] == FIFF.FIFFV_POINT_EEG for d in dig),
+            "CnspDevHeadT": None if trans is None else np.round(trans["trans"], 9).tolist(),
+            "CnspDevHeadTNote": "first run of the session; each run's own is CnspDevHeadT in its _meg.json",
+            "CnspSensorPositions": (_provenance(raw).get("sensor_positions") or {}).get("meg")})
 
     # -- stimuli ---------------------------------------------------------------------------------------------------
 
