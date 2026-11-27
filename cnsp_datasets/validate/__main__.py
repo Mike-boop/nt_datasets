@@ -28,6 +28,10 @@ def main(argv=None):
     p.add_argument("--n-jobs", type=int, default=4)
     p.add_argument("--tiers", default="low,mlr,brainstem,coherence",
                    help="comma-separated checks to run (tiers low, mlr, brainstem; and coherence)")
+    p.add_argument("--coh-reject-neural", type=float, default=5.0,
+                   help="coherence: reject windows with neural power above this x the trial median (0: off)")
+    p.add_argument("--coh-reject-stim", type=float, default=20.0,
+                   help="coherence: reject windows with stimulus power above this x the trial median (0: off)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--json", required=True)
     p.add_argument("--fig-dir")
@@ -43,7 +47,8 @@ def main(argv=None):
 
     subjects = group_by_subject(records, args.n_subjects or None, args.seed)
     picks = args.picks.split(",") if "," in args.picks else args.picks  # channel lists, e.g. EP1,EP2
-    result = validate(subjects, picks, reference, args.n_jobs, args.seed, args.tiers.split(","), args.save_trfs)
+    coh = dict(reject_neural=args.coh_reject_neural or None, reject_stim=args.coh_reject_stim or None)
+    result = validate(subjects, picks, reference, args.n_jobs, args.seed, args.tiers.split(","), args.save_trfs, coh)
     result["config"]["dataset"] = args.dataset
     report.save(result, args.json, args.fig_dir)
     summary = dict(result["summary"])

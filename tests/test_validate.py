@@ -179,6 +179,10 @@ def test_coherence_is_reported_and_trfs_saved(tmp_path):
     assert arrays["0/low"].shape == (8, len(arrays["0/low_lags_s"]))
     assert arrays["1/mlr"].shape == (8, len(arrays["1/mlr_lags_s"]))
     assert arrays["0/coherence"].shape == (len(arrays["0/coherence_freqs"]), 8)
+    for sub in result["subjects"]:
+        c = sub["coherence"]
+        assert c["n_windows"] > 0 and 0 <= c["frac_rejected"] <= max(c["frac_rejected_neural"], 0.5)
+    assert s["coherence"]["reject_neural"] == 5.0 and "mean_frac_rejected" in s["coherence"]
     assert list(arrays["0/channels"]) == [f"E{i}" for i in range(8)]
     assert (tmp_path / "validation.png").exists()
 
@@ -198,3 +202,83 @@ def test_all_shifts_equals_shifted_cross():
     G = all_shifts(S, X)
     for k in (0, 1, 5, 22):
         np.testing.assert_allclose(G[:, k], shifted_cross(S, X, k), atol=1e-10)
+
+
+def _shifts(fs, n, seed, cfg):
+    """The window count and the null shifts trial_coherency draws with this seed."""
+    from cnsp_datasets.validate.coherence import COH
+    nperseg = round(COH["window"] * fs)
+    hop = nperseg - round(COH["overlap"] * nperseg)
+    n_frames = 1 + (n - nperseg) // hop
+    m = min(int(np.ceil(cfg["min_shift"] * fs / hop)), n_frames // 4)
+    rng = np.random.default_rng(seed)
+    return nperseg, hop, np.concatenate([[0], rng.integers(m, n_frames - m + 1, cfg["n_null"])])
+
+
+def _bursts(rng, fs=128, n=128 * 300, starts=(40, 150, 260)):
+    """Unrelated stimulus and EEG noise, plus a common broadband 2 s burst (loud in both) at three times."""
+    x = rng.standard_normal(n)
+    y = rng.standard_normal((4, n))
+    for s0 in starts:
+        burst = rng.standard_normal(2 * fs) * np.hanning(2 * fs)
+        x[s0 * fs:s0 * fs + len(burst)] += 15 * burst
+        y[:, s0 * fs:s0 * fs + len(burst)] += 40 * burst
+    return x, y
+
+
+def test_coherence_rejection_matches_reference_and_never_reuses_rejected_windows():
+    """Fast masked nulls equal the direct pair-wise computation: rejected windows never enter any shift."""
+    from cnsp_datasets.validate.coherence import (COH, keep_windows, masked_shifted_coherency, trial_coherency,
+                                                  windowed_fft)
+    fs = 128
+    x, y = _bursts(np.random.default_rng(6), fs)
+    cfg = {**COH, "n_null": 10}
+    c = trial_coherency(x, y, fs, np.random.default_rng(1), cfg)
+    nperseg, hop, shifts = _shifts(fs, len(x), 1, cfg)
+    S = windowed_fft(x[None], nperseg, hop)[..., 0]
+    X = windowed_fft(y, nperseg, hop)
+    band = np.fft.rfftfreq(nperseg, 1 / fs) >= 0.5
+    keep_s = keep_windows((np.abs(S[band]) ** 2).mean(0), cfg["reject_stim"])
+    keep_x = keep_windows((np.abs(X[band]) ** 2).sum((0, 2)), cfg["reject_neural"])
+    assert (~keep_x).sum() == c["n_rejected_neural"] >= 3 and c["n_rejected"] == (~(keep_s & keep_x)).sum()
+    assert c["weight"] == (keep_s & keep_x).sum()
+    for i, k in enumerate(shifts):
+        ref = masked_shifted_coherency(S, X, keep_s, keep_x, k)[1:]
+        got = c["coh"] if i == 0 else c["null"][i - 1]
+        np.testing.assert_allclose(got, ref, atol=2e-5)
+    assert np.abs(c["null"]).max() <= 1 + 1e-5 and np.abs(c["coh"]).max() <= 1 + 1e-5
+
+
+def test_coherence_rejection_removes_spurious_outlier_coherence():
+    """
+    A few loud windows in both signals create coherence far above the shift null; rejection removes most of it (the
+    windows that only touch a burst's edge stay below the threshold and leave a small residue).
+    """
+    from cnsp_datasets.validate.coherence import COH, trial_coherency
+    from cnsp_datasets.validate.models import p_value
+    x, y = _bursts(np.random.default_rng(7))
+    res = {}
+    for key, cfg in (("off", {**COH, "reject_neural": None, "reject_stim": None}), ("on", COH)):
+        c = trial_coherency(x, y, 128, np.random.default_rng(2), cfg)
+        true, null = np.abs(c["coh"]).mean(), np.abs(c["null"]).mean((1, 2))
+        res[key] = (true / np.median(null), p_value(true, null), c["n_rejected"])
+    assert res["off"][0] > 5 and res["off"][1] < 0.05 and res["off"][2] == 0, res
+    assert res["on"][0] < 1.2 and res["on"][2] >= 3, res
+
+
+def test_coherence_rejection_leaves_a_genuine_linear_system_unchanged():
+    """Speech-like power fluctuations (up to ~4x) are not rejected: the coherency equals the unrejected one."""
+    from scipy.signal import lfilter
+
+    from cnsp_datasets.validate.coherence import COH, trial_coherency
+    rng = np.random.default_rng(8)
+    fs, n = 128, 128 * 400
+    slow = np.repeat(0.5 + 1.5 * rng.random(n // (2 * fs) + 1), 2 * fs)[:n]  # amplitude 0.5-2 in 2 s steps
+    x = slow * rng.standard_normal(n)
+    y = np.stack([lfilter([1.0, 0.5], [1.0], x) + rng.standard_normal(n) for _ in range(3)])
+    on = trial_coherency(x, y, fs, np.random.default_rng(3), COH)
+    off = trial_coherency(x, y, fs, np.random.default_rng(3), {**COH, "reject_neural": None, "reject_stim": None})
+    assert on["n_rejected"] == 0
+    np.testing.assert_array_equal(on["coh"], off["coh"])
+    np.testing.assert_array_equal(on["null"], off["null"])
+    assert np.abs(on["coh"]).mean() > 0.5
