@@ -14,7 +14,7 @@ objective validation before anything counts as done.
 - Datasets without speech are still standardised (`stimulus=[]`, with the reason in the metadata).
 - Best-effort alignment and drift correction from start/end triggers or stimtrack channels.
 - Preprocessing as already implemented: band-pass filtering, decimation, fast Hilbert envelope
-  (`HilbertEnvelope`), gammatone + half-wave rectification cochlear model (`GammatoneEnvelope`, non-linearity
+  (`HilbertEnvelope`), causal gammatone + half-wave rectification cochlear model (`GammatoneEnvelope`, non-linearity
   `'hwr'`).
 
 **Out (for now)**
@@ -239,6 +239,15 @@ Run on a pilot of ~20 subjects (or all subjects, if fewer) before committing to 
    quarter of a short trial). Reported per subject (channel-mean |coherency| and its 0.5–8 Hz band mean against
    the null) and over subjects (mean of the per-subject spectra, and the complex mean on common channels), with
    per-frequency p-values. Coherence is insensitive to a constant delay, so it confirms tracking, not onsets.
+   Outlier windows are rejected first (2026-11-27, user-approved): per trial, windows whose channel-mean neural
+   power (0.5 Hz to Nyquist) exceeds 5× the median window, or whose stimulus power exceeds 20× the median, are left
+   out of the true and the null coherency alike (a null pairs two windows only if both are kept, with auto-spectra
+   over the same pairs, so no shift brings a rejected window back). Reason: on accou2023 a handful of windows with
+   loud non-speech (music jingles, 3–5× the speech RMS) and large EEG transients dominated whole-run coherence with
+   the rectified audio, far above the frame-shift null in a narrow band (150–250 Hz); rejecting them removed the
+   artefact and kept the genuine responses (`tmp/review/accou2023/anm/hf_edge_check`). The rejected fractions are
+   reported per subject (`frac_rejected`, `_neural`, `_stim`) and in the summary; `--coh-reject-neural 0` /
+   `--coh-reject-stim 0` switch the criteria off.
 
 Latency windows are parameters of the validation scripts, not hard-coded. TRFs are solved from circular
 correlations, with held-out scores computed from the same statistics (no predictions); `--save-trfs` writes each

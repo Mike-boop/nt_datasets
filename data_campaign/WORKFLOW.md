@@ -116,6 +116,20 @@ The validator now reports 128 Hz envelope coherence itself (`coherence` check, o
 pooled, 100 global-shift nulls, in `validation.json` and the figure). The batch script below is still the way to
 get the native-rate spectrum and tSSS variants.
 
+The validator's coherence rejects outlier windows (since 2026-11-27, user-approved): per trial, windows with
+channel-mean neural power > 5× the median window or stimulus power > 20× the median are dropped from the true and
+the null coherency alike (PLAN.md section 5). Why: on accou2023 a few windows with loud music jingles (3–5× the
+speech RMS) and large EEG transients dominated the whole-run coherence with the rectified audio and beat the
+frame-shift null at 150–250 Hz (`tmp/review/accou2023/anm/hf_edge_check/results.json`, `robust_heatmaps.png`).
+Check `frac_rejected` per subject in `validation.json`: a few percent is normal (diliberto2020: mean 2.5 %, max
+10 %, all neural; 0.5-8 Hz band coherence 0.0478 -> 0.0485, 19/20 subjects significant either way;
+`tmp/review/diliberto2020/validation_fast/coherence_robust`; accou2023, 20 subjects: mean 1.5 %, max 5 %, 0.0293 ->
+0.0296, the jingle artefact does not show at the 128 Hz envelope rate,
+`tmp/review/accou2023/validation_fast_coherence`); much more means noisy data, and the coherence describes the
+cleaner part only. `--coh-reject-neural 0 --coh-reject-stim 0` gives the unrejected numbers. The
+batch script below does not reject windows: compare a striking narrow-band peak there with the validator's numbers
+before trusting it.
+
 Run `scripts/coherence_batch.py <out> 128` and `... native`, after adding a `DATASETS` entry. Settings:
 - Welch, 5 s Hann windows, 4 s overlap.
 - Complex coherency averaged over participants.
