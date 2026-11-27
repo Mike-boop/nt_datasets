@@ -78,8 +78,8 @@ and a TextGrid rewritten by `iohelpers.textgrid`: tiers `words` then `phones`, l
   figure `tmp/review/broderick2019_natural_openneuro/runlags_per_subject.png`): forward TRF (0.5-8 Hz envelope,
   64 Hz, average reference over the subject's good channels), leave-one-run-out, held-out prediction r vs a global
   stimulus shift of +-3 s, first/last 4 s left out (the recordings start with a DC/filter transient that otherwise
-  dominates). In subjects with a clear response the mean curve peaks at 0 (one 64 Hz sample) and most runs peak
-  within +-16 ms; weak runs scatter. No subject shows a consistent non-zero offset.
+  dominates). All 17 responding subjects' mean curves peak at 0 (sub-011, sub-014 at +16 ms = one 64 Hz sample);
+  per subject, 5-20 runs peak within +-16 ms and weak runs scatter. No subject shows a consistent non-zero offset.
 - **sub-001 and sub-015 show no speech response** (validator r 0.001 and -0.002, not significant; runlags flat).
   A wide scan with sub-004's TRF (`broderick_on_widescan.py`, +-20 s, pooled over runs) finds no peak for either
   (z 2.9 and 2.8; sub-003 for comparison: peak at 0, z 11.8). A run x audio permutation scan
