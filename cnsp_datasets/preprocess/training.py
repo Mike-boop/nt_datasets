@@ -117,7 +117,7 @@ def prepare_training_dataset(std_dir, out_dir, config: TrainingConfig | None = N
     """
     Write the training version of the standardised dataset at std_dir to out_dir (module docstring).
     subjects: original labels or BIDS labels to keep (None: all); max_trials: per subject (pilots).
-    n_jobs: neural worker processes; cochleogram_workers: threads per cochleogram (in the main process).
+    n_jobs: worker processes (neural data and stimulus features); cochleogram_workers: threads per cochleogram.
     Returns the report also written to out_dir/training_report.json.
     """
     config = config or TrainingConfig()
@@ -258,7 +258,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     p.add_argument("--no-templates", action="store_true", help="never assign template EEG positions")
     p.add_argument("--subjects", nargs="*", default=None)
     p.add_argument("--max-trials", type=int, default=None, help="per subject (pilots)")
-    p.add_argument("--n-jobs", type=int, default=1, help="neural worker processes")
+    p.add_argument("--n-jobs", type=int, default=1, help="worker processes")
     p.add_argument("--cochleogram-workers", type=int, default=4, help="threads per cochleogram")
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")

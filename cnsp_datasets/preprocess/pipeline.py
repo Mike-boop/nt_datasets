@@ -513,11 +513,19 @@ def match_length(neural: np.ndarray, *features: np.ndarray, fs: float | None = N
 # whole datasets
 # ---------------------------------------------------------------------------------------------------------------
 
-def _materialise_neural(record: TrialRecord) -> TrialRecord:
-    """Worker: compute the (preprocessed) neural data; stimuli stay lazy (the sink computes each one once)."""
+def _materialise_neural(item) -> TrialRecord:
+    """
+    Worker: compute the (preprocessed) neural data, and the stimulus streams at the indices given (the ones this
+    trial is the first to use, so each feature is computed once); the other stimuli stay lazy.
+    """
+    record, claimed = item if isinstance(item, tuple) else (item, ())
     raw = record.neural_data_fn()
     raw.load_data(verbose="ERROR")
     record.neural_data_fn = _Constant(raw)
+    for i in claimed:
+        stream = copy.copy(record.stimulus[i])
+        stream.data_fn = _Constant(stream.data_fn())
+        record.stimulus[i] = stream
     return record
 
 
@@ -538,7 +546,8 @@ def preprocess_dataset(source, pipeline, out_dir, n_jobs: int = 1, dataset_name:
     dataset_description.json records the pipeline, `metadata` as CnspMetadata and the `description` fields).
     Resumable: trials already in out_dir are skipped before anything is computed. n_jobs > 1 computes the neural
     data in worker processes (the records' loaders must be picklable, as DefaultSource's are), at most 2 * n_jobs
-    trials in flight; stimulus features are computed once each, in the main process, by the sink.
+    trials in flight; each stimulus feature is computed once, by the worker of the first trial that uses it (by
+    the sink in the main process if n_jobs == 1, or if that worker failed).
     pipeline_for(record) -> Pipeline, if given, picks the pipeline per record (e.g. by montage); `pipeline` is the
     one recorded. Failures are logged (out_dir/standardise.log) and raise at the end.
     """
@@ -561,7 +570,9 @@ def preprocess_dataset(source, pipeline, out_dir, n_jobs: int = 1, dataset_name:
         else:
             workers = os.cpu_count() if n_jobs == -1 else n_jobs
             with ProcessPoolExecutor(max_workers=workers) as pool:
-                for record, result in _bounded_map(pool, _materialise_neural, processed, 2 * workers):
+                claimed: set = set()
+                items = (_claim(r, sink, claimed) for r in processed)
+                for (record, _), result in _bounded_map(pool, _materialise_neural, items, 2 * workers):
                     if isinstance(result, BaseException):
                         log.error("could not compute %r", record, exc_info=result)
                         sink.failed.append(repr(record))
@@ -570,6 +581,17 @@ def preprocess_dataset(source, pipeline, out_dir, n_jobs: int = 1, dataset_name:
         sink.finalize()
     if sink.failed:
         raise RuntimeError(f"{len(sink.failed)} trials could not be saved; tracebacks in {log_path}")
+
+
+def _claim(record: TrialRecord, sink, claimed: set) -> tuple:
+    """(record, indices of the stimulus streams no earlier trial computes and the sink has not written)."""
+    idx = []
+    for i, s in enumerate(record.stimulus):
+        key = (s.modality, s.name, s.feature_name)
+        if key not in claimed and key not in sink._stimuli:
+            claimed.add(key)
+            idx.append(i)
+    return record, tuple(idx)
 
 
 def _done(sink, record: TrialRecord) -> bool:

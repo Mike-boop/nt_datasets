@@ -34,8 +34,9 @@ coch = load_feature(df.loc[0, ("attended", "cochleogram")])     # {"fs": 100, "d
   hours, sizes and position sources; `sensor_positions.tsv` one row per trial.
 - **Resumable and parallel.** Trials already written are skipped before anything is computed; a resume with
   another configuration is refused. `--n-jobs` worker processes compute the neural data (at most 2 x n_jobs trials
-  in flight, so memory stays bounded); each cochleogram is computed once, in the main process, with
-  `--cochleogram-workers` threads. Neural files are read lazily, 32 channels at a time.
+  in flight, so memory stays bounded) and each stimulus feature once, in the worker of the first trial that uses
+  it (`--cochleogram-workers` threads each); the main process only writes. Neural files are read lazily, 32
+  channels at a time.
 
 ### Neural resampling (`pipeline.Resample`, `resample_array`)
 - Polyphase resampling (`scipy.signal.resample_poly`) with exact rational factors from the decimal rates, so
