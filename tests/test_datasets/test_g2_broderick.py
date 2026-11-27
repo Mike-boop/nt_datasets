@@ -114,3 +114,31 @@ def test_words_textgrid_reverse_past_envelope(tmp_path):
     _words(tmp_path / "Run1.mat")
     tg = cnd.words_textgrid(str(tmp_path / "Run1.mat"), reverse_duration=2.4)
     assert tg.splitlines()[3] == f"xmin = {2.4 - 2.5}"
+
+
+def test_natural_audio_dir(tmp_path):
+    """audio_dir: the ds004408 wav as the audio of natural trials and, reversed, of reverse trials; checked on load."""
+    import soundfile
+    from scipy.signal import resample_poly
+
+    fs, dur = 8000, 6.0
+    rng = np.random.default_rng(1)
+    slow = np.repeat(rng.random(int(dur * 4)), fs // 4)  # 4 Hz amplitude steps
+    audio = (slow * rng.standard_normal(len(slow))).astype(np.float32)
+    root = tmp_path / "Natural Speech"
+    _run(root / "EEG" / "Subject1" / "Subject1_Run1.mat")
+    _run(tmp_path / "Natural Speech - Reverse" / "EEG" / "Subject2" / "Subject2_Run1.mat")
+    _save(root / "Stimuli" / "Envelopes" / "audio1_128Hz.mat", {"env": resample_poly(slow, 128, fs)[:, None]})
+    _words(root / "Stimuli" / "Text" / "Run1.mat")
+    (tmp_path / "ds" / "stimuli").mkdir(parents=True)
+    soundfile.write(tmp_path / "ds" / "stimuli" / "audio01.wav", np.stack([audio, audio], 1), fs, subtype="FLOAT")
+    with pytest.raises(ValueError):
+        natural.ADAPTOR(str(tmp_path), audio_dir="missing")
+    nat, rev = natural.ADAPTOR(str(tmp_path), mode="both", audio_dir="ds").parse()
+    assert [s.feature_name for s in rev.stimulus] == ["envelope", "textgrid", "audio"]
+    a_nat, a_rev = nat.stimulus[2].stim_data, rev.stimulus[2].stim_data
+    assert a_nat["fs"] == fs and a_nat["data"].shape == (2, len(audio))
+    np.testing.assert_array_equal(a_rev["data"], a_nat["data"][:, ::-1])
+    soundfile.write(tmp_path / "ds" / "stimuli" / "audio01.wav", np.roll(audio, fs // 2), fs, subtype="FLOAT")
+    with pytest.raises(ValueError, match="does not match"):  # 0.5 s late
+        nat.stimulus[2].stim_data
