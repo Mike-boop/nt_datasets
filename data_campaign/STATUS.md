@@ -1,7 +1,7 @@
 # Campaign status
 
-One row per dataset. Update it when a dataset's state changes, together with the spreadsheet (see `../CLAUDE.md`).
-Alignment = alignment-quality grade (`good`/`medium`/`poor`/`none`, CLAUDE.md; accepted by the user 2026-11-24;
+One row per dataset. Update it when a dataset's state changes, together with the spreadsheet (see `CLAUDE.md` in this folder).
+Alignment = alignment-quality grade (`good`/`medium`/`poor`/`none`, docs/ALIGNMENT.md; accepted by the user 2026-11-24;
 evidence per dataset in its `notes.md` and in `tmp/review/alignment_quality.md`).
 Tier = highest validation tier passed overall (`low` 0.5-8 Hz, `mlr` 30-60 Hz, `brainstem` 30-250 Hz; for MEG,
 brainstem means a high-frequency cortical response). Details live in each dataset's `notes.md` / `README.md`.
@@ -98,7 +98,7 @@ schuller2022full (internal).
   - the pkueeg2025 drift value;
   - Jehn drift correction on/off.
 
-  This is the "second pass" in PLAN.md section 8.
+  This is the "second pass" in data_campaign/PLAN.md (Future work).
 - **Validator gaps** (shared code, ask the user): the `hf` feature is missing for envelope-only stimuli, and
   `--picks mag` keeps bads.
 - **Upstream reports**: drafts in `tmp/review/upstream_issues.md`; the user sends them.

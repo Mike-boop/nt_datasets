@@ -84,6 +84,7 @@ alignment rules and validation tiers are in `../docs/`.
 | `WORKFLOW.md` | per-dataset steps, scripts and settings |
 | `LESSONS.md` | checklist of mistakes already made once, with the dataset where each happened |
 | `STATUS.md` | per-dataset state, validation tier, open items |
+| `LOCAL_PATHS.md` | machine-specific paths, hosts and arrangements to remove before publishing |
 | `scripts/` | reusable analysis scripts (coherence, DNN offsets, data size, ...) |
 | `HANDOVER.md` | running jobs and the current task (local only, not in git) |
 | `cnsp-datasets-revised.xlsx`, `papers/` | the dataset spreadsheet and the papers (local only, not in git) |
