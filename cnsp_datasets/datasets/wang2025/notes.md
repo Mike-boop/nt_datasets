@@ -449,10 +449,24 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
 
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - `onsets.csv` moved to `alignment/`. The script that made it (the explorer's `proposed_onsets.csv`) was in
-  `tmp/review/` and is not in the repository.
+  `tmp/review/` and is not in the repository (reconstructed 2026-11-28, below).
 - sub-26's patched BrainVision header is kept in a temporary directory for the life of the process (before, the
   directory was deleted right after the lazy raw was opened; MNE 1.9 only re-reads the `.eeg`, which the patched
   header names by absolute path, so this worked but relied on MNE internals).
 - Dead channels marked with `iohelpers.mark_bads` (strict); skipped sections are logged (were printed).
 - TextGrid written by `iohelpers.textgrid` (was the `textgrid` library): same intervals, long text format.
 - Audio through `iohelpers.read_wav` (float32 / 32768: unchanged values).
+
+## Generator for alignment/onsets.csv (2026-11-28)
+- No script wrote `proposed_onsets.csv` (made inline on 2026-11-22; none of `tmp/review/wang2025/scripts/` writes
+  it). Reconstructed from the rules of section 6 as `alignment/onsets.py`
+  (`python -m cnsp_datasets.datasets.wang2025.alignment.onsets <download> [--decoding classify.json]`): markers from
+  the `.vmrk` files, the A/B group table of section 3 as a constant (a judgement from the EEG analysis: sub-05 and
+  sub-10 are A although `labels_eeg.json`'s automatic labels say B), timeline offsets 735.07 / 1470.14 s (615.06 /
+  1230.12 for sub-16/18), p4 2192.2 (A) / 2196.2 s (B, also used for sub-15, group unknown).
+- The r_f / r_m columns (informational, not read by the adaptor) come from the explorer's decoding
+  (`tmp/review/wang2025/scripts/decode.py` + `classify.py` -> `classify.json`, run on the authors' derivative onsets;
+  not ported): `--decoding` copies them, without it they are empty.
+- Check: on the 26 `.vmrk` files (OpenNeuro ds005345 S3; sub-01..03 equal to the run-2 download) with
+  `classify.json`, the output is byte-identical to the shipped `onsets.csv` (CRLF line ends kept); without
+  `--decoding` the first six columns are identical. Output in `tmp/review/wang2025/leftovers_check/`.
