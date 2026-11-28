@@ -316,6 +316,25 @@ def id_to_downloadables_drum(item_uuid, api="https://api.drum.lib.umd.edu/server
     ]
 
 
+def id_to_downloadables_sdr(druid, purl="https://purl.stanford.edu", stacks="https://stacks.stanford.edu/file"):
+    """
+    World-downloadable files of a Stanford Digital Repository object from its public cocina JSON, e.g. "jn859kj8079"
+    (the druid in https://purl.stanford.edu/<druid>), with md5 checksums.
+    """
+    druid = druid.removeprefix("druid:")
+    response = requests.get(f"{purl}/{druid}.json", timeout=60)
+    response.raise_for_status()
+    files = [f for fileset in response.json()["structural"]["contains"] for f in fileset["structural"]["contains"]]
+    out = []
+    for f in files:
+        if f.get("access", {}).get("download") != "world":
+            continue
+        md5 = next((d["digest"] for d in f.get("hasMessageDigests", []) if d["type"] == "md5"), None)
+        out.append({"name": f["filename"], "url": f"{stacks}/druid:{druid}/{quote(f['filename'])}", "size": f["size"],
+                    "checksum": f"md5:{md5}" if md5 else None})
+    return out
+
+
 def id_to_downloadables_eprints(eprint_id, server="https://eprints.soton.ac.uk"):
     """
     Public files of an EPrints record (e.g. the University of Southampton repository) from its JSON export, e.g.

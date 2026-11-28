@@ -97,6 +97,7 @@ class TestResolveDownloadables:
             "drum": "cnsp_datasets.download.download_helpers.id_to_downloadables_drum",
             "eprints": "cnsp_datasets.download.download_helpers.id_to_downloadables_eprints",
             "gitlab_lfs": "cnsp_datasets.download.download_helpers.id_to_downloadables_gitlab_lfs",
+            "sdr": "cnsp_datasets.download.download_helpers.id_to_downloadables_sdr",
         }
         dummy_file = [{"url": "http://x.com/f", "name": "f.mat", "checksum": None}]
 
