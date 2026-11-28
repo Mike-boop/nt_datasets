@@ -14,8 +14,8 @@ class StimulusRecord:
             ):
         """
         role: the stimulus' role in the trial (cnsp_datasets.standardise.factors.ROLES: attended, ignored,
-        attended_initially, ignored_initially, background). None: derived from is_attended (attended, or ignored
-        when another stimulus of the trial is attended). A role starting with "attended" sets is_attended.
+        attended_initially, ignored_initially, background, mixture). None: derived from is_attended (attended, or
+        ignored when another stimulus of the trial is attended). A role starting with "attended" sets is_attended.
         """
         self.modality = modality
         self.name = name

@@ -13,8 +13,8 @@ One standardised format, BIDS-shaped, written by `standardise/default_sink.py` (
   `music_listening`; camelCase in file names): `TrialRecord.task`, else the dataset.json default;
 - `acq` is the montage (`ear-eeg` -> `acq-ear`, `around-ear-eeg` -> `acq-aroundEar`);
 - per trial: `_<datatype>.json` (sampling rate, ..., `Provenance`), `_channels.tsv` (types, units, good/bad),
-  `_events.tsv` (one row per stimulus at onset 0 with `role` attended/ignored, `stim_file` relative to
-  `/stimuli`, `stim_feature_<feature>_file` relative to the root; plus the recording's annotations);
+  `_events.tsv` (one row per stimulus at onset 0 with its `role` (`standardise/factors.py` ROLES), `stim_file`
+  relative to `/stimuli`, `stim_feature_<feature>_file` relative to the root; plus the recording's annotations);
 - per session: `scans.tsv` (condition, task and the condition factors `TrialRecord.factors` as columns); in the
   datatype folder `electrodes.tsv` + `coordsystem.json` for EEG positions;
 - stimuli: audio as 32-bit float wav in `/stimuli/<modality>/`, other features (envelopes as npz with `data`/`fs`,
