@@ -82,3 +82,24 @@ def test_failed_trials_are_logged_and_raise(tmp_path, monkeypatch):
         fd.format_dataset("x", str(tmp_path), str(tmp_path / "out"))
     text = (tmp_path / "out" / "standardise.log").read_text()
     assert "disk on fire" in text and "trial=2" in text and "1 trials saved, 1 failed" in text
+
+
+def test_an_adaptor_without_trials_is_an_error(monkeypatch, tmp_path):
+    """An empty standardisation used to pass as a success (varano2022, nested archive not extracted)."""
+    class Adaptor:
+        def __init__(self, download_dir):
+            pass
+
+        def parse(self):
+            return iter(())
+
+    class Sink:
+        def __init__(self, save_directory):
+            pass
+
+        def save_record(self, record):
+            pass
+
+    monkeypatch.setattr(fd, "get_adaptor_class", lambda name: Adaptor)
+    with pytest.raises(RuntimeError, match="no trials"):
+        fd.format_dataset("x", "dl", str(tmp_path / "out"), sinker_handle=Sink)
