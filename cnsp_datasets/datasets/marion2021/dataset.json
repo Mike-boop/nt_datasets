@@ -1,0 +1,30 @@
+{
+  "name": "marion2021",
+  "title": "Marion, Di Liberto & Shamma (2021, J Neurosci) EEG (BioSemi 64 ch), 21 musicians, Bach chorale melodies, listening (imagery trials not included)",
+  "visibility": "public",
+  "downloads": {
+    "marion2021": {
+      "source": "dryad",
+      "identifiers": [
+        "10.5061/dryad.dbrv15f0j"
+      ],
+      "description": "Marion et al. (2021) music listening and imagery EEG (ImageryData.mat: preprocessed, 64 Hz) and the played stimuli (original_stim.zip: wavs with the metronome on the left channel, MIDI, score); Dryad needs DRYAD_CLIENT_ID/DRYAD_CLIENT_SECRET or DRYAD_TOKEN",
+      "url": "https://datadryad.org/dataset/doi:10.5061/dryad.dbrv15f0j"
+    }
+  },
+  "paper": {
+    "citation": "Marion G, Di Liberto GM, Shamma SA (2021). The Music of Silence. Part I: Responses to Musical Imagery Encode Melodic Expectations and Acoustics. J Neurosci 41(35):7435-7448",
+    "doi": "10.1523/JNEUROSCI.0183-21.2021",
+    "url": "https://www.jneurosci.org/content/41/35/7435"
+  },
+  "modality": "EEG",
+  "system": "BioSemi ActiveTwo (64 ch)",
+  "stimuli": "music",
+  "task": "music_listening",
+  "licence": "CC0 1.0",
+  "participants": 21,
+  "listening_hours": 7.23,
+  "alignment_quality": "medium",
+  "validation_tier": "low (circular-shift null, 21/21 subj; preprocessed 64 Hz data)",
+  "notes": "Authors' preprocessed EEG (0.1-30 Hz, 64 Hz, average reference); listening trials only"
+}
