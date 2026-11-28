@@ -67,6 +67,18 @@ The "Deferred" list is in `DEFERRED.md`.
   100 ms FIR to ~1e-5, ~3× faster than the FFT on one thread). The old default `mode="same"` centred each impulse
   response and moved the envelope ~50 ms early (every TRF latency read off it was ~50 ms too short); it is kept
   only as an explicit, non-causal opt-in. Nothing in the repository (adaptors, alignment tables, validator) used it.
+- **Training data** (`preprocess/training.py`, `preprocess/README.md`; 2026-11-28): one entry point
+  (`python -m cnsp_datasets.preprocess.training`) writes a default-format copy of a standardised dataset for model
+  training: neural data resampled to one rate (default 512 Hz) by `Resample`, a gammatone `Cochleogram` per
+  stimulus (default 64 ERB-spaced bands 80 Hz - 8 kHz, power 0.3, 100 frames/s; frame k at k / fs from the
+  stimulus onset = t = 0 of the trial) and sensor positions with every file (`SensorPositions`: digitised /
+  template / none, recorded in the provenance and coordsystem.json; templates only for scalp EEG whose names match,
+  never for ear-EEG or iEEG). The configuration is `CnspTraining` in dataset_description.json.
+- **Resampling filters** (`pipeline.resample_array`, 2026-11-28): every `Resample` uses a zero-phase Kaiser FIR,
+  flat to 0.4 x the new rate and >= 80 dB down from the new Nyquist, exact rational factors, multistage for large
+  ratios, never upsampling by default (`below="keep"`: native rate kept and recorded). scipy's default filter
+  (cutoff at Nyquist, aliases) only with `anti_alias="scipy"`. Neural data and stimulus features use the same
+  filter. (Adaptors still resample through `standardise/clock.py`.)
 - **Validator coherence** (`validate/coherence.py`): outlier windows are rejected (neural power > 5×, stimulus
   power > 20× the trial median, identical for true and null; user, 2026-11-27, after the accou2023 jingle /
   EEG-transient artefact in `tmp/review/accou2023/anm/hf_edge_check`). Fractions in `validation.json`

@@ -22,7 +22,8 @@ this spec to dataset after dataset is in `data_campaign/`.
 - Best-effort alignment and drift correction from start/end triggers or stimtrack channels.
 - Preprocessing as already implemented: band-pass filtering, decimation, fast Hilbert envelope
   (`HilbertEnvelope`), causal gammatone + half-wave rectification cochlear model (`GammatoneEnvelope`, non-linearity
-  `'hwr'`).
+  `'hwr'`), gammatone cochleogram (`Cochleogram`) and training copies of datasets (one neural rate,
+  cochleograms, sensor positions: `preprocess/training.py`, `cnsp_datasets/preprocess/README.md`).
 
 **Out (for now)**
 - Anatomy and source localisation (`AnatRecord` stays, unused).
