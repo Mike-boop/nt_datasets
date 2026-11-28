@@ -51,10 +51,12 @@ class BaseAdaptor(ABC):
     def sorted_glob(root: str | os.PathLike, pattern: str, hidden: bool = False) -> list[str]:
         """
         Sorted glob (the file system's order is arbitrary). Like glob.glob, files and folders whose name starts
-        with "." (e.g. macOS "._*" resource forks) are skipped unless hidden=True (Path.glob returns them).
+        with "." (e.g. macOS "._*" resource forks) are skipped unless hidden=True (Path.glob returns them), and so is
+        macOS archive metadata (`__MACOSX/`).
         """
         paths = sorted(Path(root).glob(pattern))
         if not hidden:
             root = Path(root)
-            paths = [p for p in paths if not any(part.startswith(".") for part in p.relative_to(root).parts)]
+            paths = [p for p in paths if not any(part.startswith(".") or part == "__MACOSX"
+                                                 for part in p.relative_to(root).parts)]
         return [str(p) for p in paths]

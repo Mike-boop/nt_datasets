@@ -14,6 +14,7 @@ drop. Participants are R-numbers (R2262); R2262 -> subject 2262. Stimuli are mon
 from __future__ import annotations
 
 import glob
+import os
 import re
 from collections import Counter
 from functools import lru_cache
@@ -29,8 +30,8 @@ REFERENCE = "not applicable (MEG)"
 
 
 def find_one(pattern: str) -> str:
-    """The single match of a recursive glob."""
-    hits = sorted(glob.glob(pattern, recursive=True))
+    """The single match of a recursive glob (macOS `__MACOSX/` metadata ignored)."""
+    hits = sorted(h for h in glob.glob(pattern, recursive=True) if "__MACOSX" not in h.split(os.sep))
     if len(hits) != 1:
         raise FileNotFoundError(f"expected one match for {pattern}, found {hits}")
     return hits[0]

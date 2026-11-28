@@ -182,7 +182,11 @@ def download_dataset(
         verify_checksum=verify_checksum,
         read_timeout=read_timeout or SOURCE_READ_TIMEOUT.get(ds.source, DEFAULT_READ_TIMEOUT),
     )
-    download_manager.download_batch(downloadables)
+    counts = download_manager.download_batch(downloadables)
 
     if extract_archives:
         download_helpers.extract_archives(download_dir, recursive=True)
+    if isinstance(counts, dict) and counts.get("failed"):
+        # was a silent success (diliberto2023: 10 files failed with HTTP 429, the adaptor then failed on a missing file)
+        raise RuntimeError(f"{counts['failed']} file(s) failed to download into {download_dir}; rerun with "
+                           "skip_existing=True (see download_log.tsv)")
