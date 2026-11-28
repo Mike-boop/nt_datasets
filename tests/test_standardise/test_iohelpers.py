@@ -143,7 +143,7 @@ def test_trim_overlaps_in_order_from_start(caplog):
 
 
 def test_template_montage_positions_eeg_only(caplog):
-    info = mne.create_info(["Fz", "Cz", "M1", "EP1", "VEOG", "Sound"], 1000, ["eeg", "eeg", "eeg", "eeg", "eog", "misc"])
+    info = mne.create_info(["Fz", "Cz", "M1", "EP1", "VEOG", "Sound"], 1000, ["eeg"] * 4 + ["eog", "misc"])
     raw = mne.io.RawArray(np.zeros((6, 10)), info, verbose="ERROR")
     with caplog.at_level("INFO"):
         positions = io.template_montage(raw, "standard_1005")

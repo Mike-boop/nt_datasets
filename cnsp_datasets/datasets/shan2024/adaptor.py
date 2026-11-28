@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import glob
+import json
 import os
 from typing import Iterable
 
@@ -8,7 +9,7 @@ import pandas as pd
 
 from cnsp_datasets.datasets.maddox_base.common import TUBE_DELAY, bits_to_ints, load_trial, read_recording
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
-from cnsp_datasets.standardise.iohelpers import audio_loader
+from cnsp_datasets.standardise.iohelpers import audio_loader, template_montage
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 DURATION = 12.0
@@ -16,6 +17,7 @@ END_MARKER = 0.02  # S 2 is stamped 20 ms before the end (authors: time_diff / (
 TYPES = ["click", "acoustic", "classical", "hiphop", "jazz", "metal", "pop",
          "chn_aud", "eng_aud", "interview", "lecture", "news", "talk"]
 MUSIC = {"acoustic", "classical", "hiphop", "jazz", "metal", "pop"}
+MONTAGE = "standard_1020"  # 32 actiCAP 10-20 channels; EP1/EP2 (bipolar FCz-earlobe) get no position
 
 
 class Shan2024Adaptor(BaseAdaptor):
@@ -28,7 +30,8 @@ class Shan2024Adaptor(BaseAdaptor):
     The clip comes from the 10-bit trial ID after each start trigger ([type (4), clip number (6)]; matches
     events.tsv in every recording). Onset = S 1 + ER-2 tube delay (same hardware as ds005408; no artefact visible
     here to confirm it). drift_correction=True: per-recording drift from S 2 - S 1 (~25 ppm; the authors used a
-    fixed 10000.25 Hz). sfreq=1000 by default (None keeps 10 kHz). Channels as recorded (types eeg). Stimuli
+    fixed 10000.25 Hz). sfreq=1000 by default (None keeps 10 kHz). Channels as recorded (types eeg); template
+    positions (MNE standard_1020) for the 32 scalp channels, none for EP1/EP2. Stimuli
     `<type><NNN>` (audio, 48 kHz mono, rms 0.01), condition `music-<genre>` / `speech-<type>`.
     """
 
@@ -69,7 +72,9 @@ class Shan2024Adaptor(BaseAdaptor):
         sfreq = self.sfreq
 
         def _loader():
-            return load_trial(vhdr, onset, DURATION, sfreq, drift)
+            raw = load_trial(vhdr, onset, DURATION, sfreq, drift)
+            raw.info["description"] = json.dumps({"positions": template_montage(raw, MONTAGE)})
+            return raw
 
         return _loader
 
