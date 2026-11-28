@@ -39,8 +39,10 @@
 - Instrument tracks: the release does not ship the mixing, so `alignment/stems.py` locates each instrument's solo
   recording (same repetition; either theme) in every mixture file by cross-correlation within +-300 samples and fits
   gains by least squares (`alignment/stems.csv`): median residual 1.8 % of the mixture RMS, 1084/1296 tracks at lag 0,
-  the others at +-1..5 or +-127..128 samples (2.9 ms; < 1 EEG sample), 2 at -163. 16 tracks come from the other theme
-  (e.g. pop_mixtape theme2 mixtures built from theme1 drums). The stored track = the solo wav shifted by its lag
+  the others at +-1..5 or +-127..128 samples (2.9 ms; < 1 EEG sample). A track with |gain| < 0.02 (the
+  `pop_falldead_trio_BsDrVx_theme1_stereo_lcr` bass, nearly absent from the shipped channel) has a lag fitted to
+  noise (-1, -163 or 127): it takes the median lag of the audible tracks of the same file instead (`MIN_GAIN`).
+  16 tracks come from the other theme (e.g. pop_mixtape theme2 mixtures built from theme1 drums). The stored track = the solo wav shifted by its lag
   (name `<solo>_lag<k>` when k != 0), unscaled (gains in stems.csv). Mixtures with residual > 0.1 get no tracks:
   `pop_mixtape_duo_BsDr_theme2_stereo_lcr_{Bs,Dr}_{1,2,3}` (0.43: the bass is not in the shipped channel). The
   `pop_falldead_trio_BsDrVx_theme1_stereo_lcr` bass is nearly absent from the shipped channel (gain ~0, residual 0.08).
@@ -70,9 +72,28 @@
 - `alignment_method` sw_trigger. Proposed grade `medium` if validation confirms the shipped timing.
 
 ## 7. Data size
-- 2396 trials, 4.3 h of EEG in total (mean 0.54 h, range 0.37-0.56 h per subject; 0007: 212 trials).
+- 2396 trials, 3.85 h in total (mean 0.48 h, range 0.36 (0007) - 0.50 h per subject); per subject solo 0.08 h,
+  duets 0.25 h, trios 0.15 h.
 
-## 8. Open questions (recommended defaults)
+## 8. Validation (run-2 validator 3cf81a8, original reference = left mastoid, 8 subjects, 256 Hz: low tier only)
+Figures/json in `tmp/review/cantisani2019/run2/` (`validation/`, `validation_ensemble_{attended,ignored}/`,
+`validation_mixture/`, `r-attended-vs-r-ignored.png`), `tmp/review/cantisani2019/onset_erp.png`.
+| selection (stimulus) | trials | low mean r | p circ / mismatch | subjects sig | TRF |
+|---|---|---|---|---|---|
+| all (attended stream) | 2396 | 0.016 | 0.020 / 0.048 | 2/8 (0003, 0004) | N1-like negativity ~125 ms |
+| duets+trios, attended track | 1952 | 0.014 | 0.020 / 0.048 | 3/8 | |
+| duets+trios, (first) ignored track | 1952 | 0.019 | 0.020 / 0.048 | 2/8 | |
+| all, played mixture (solo: the solo) | 2396 | 0.023 | 0.020 / 0.048 | 4/8 | periodic: dips at -50, 125, 260, 400 ms |
+- Attended > ignored: 2/8 subjects (0.014 vs 0.019, Wilcoxon p = 0.38): no attention effect at 0.5-8 Hz.
+- Coherence not computed: the trials (6-7 s) are shorter than the null's 30-s minimum shift. mlr/brainstem: 256 Hz.
+- Onset ERP (all repetition onsets, 1-20 Hz, fronto-central mean): N1 at 120-150 ms in 0002, 0004, 0007, 0008 (first
+  repetition), no clear N1 in 0001, 0005, 0009; consistent with onsets within some tens of ms, not a proof.
+- Offsets vs accou2023 (0.5-8 Hz): +76 ms [-36, +91] (6 subj): uninformative.
+- **Alignment grade: medium (provisional, weak evidence)**: software (audio-detected) onsets kept; the low tier passes
+  at population level with a plausible N1 latency, but only 2-4 of 8 subjects are significant and the periodic TRF of
+  the repeated excerpts leaves activity at negative lags. A user decision (alternative: flag as unverified).
+
+## 9. Open questions (recommended defaults)
 1. Role `mixture` added to the shared vocabulary for the played ensemble (default: yes; the alternative, no role,
    makes the sink call the mixture "ignored").
 2. Stereo trials: only one loudspeaker channel is shipped. Default: store it as shipped and document; the full

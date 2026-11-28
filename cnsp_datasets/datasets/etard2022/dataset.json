@@ -22,5 +22,8 @@
   "system": "Brain Products actiCHamp + 2 EP-PreAmp (bipolar) + StimTrak",
   "stimuli": "music",
   "task": "music_listening",
-  "participants": 17
+  "participants": 17,
+  "alignment_quality": "good",
+  "validation_tier": "brainstem (30-250 Hz, 12/17 subj; low 17/17)",
+  "listening_hours": 8.35
 }
