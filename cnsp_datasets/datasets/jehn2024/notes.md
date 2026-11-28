@@ -12,3 +12,8 @@ jehn2025 swaps ci 103, nh 305/306 were found on the 1 kHz aux channels and are n
 - Adaptor is now a subclass of the jehn2025 adaptor (was a ~210-line copy); same output except: CI channels in
   `taken_out_indices` are kept and listed in `info["bads"]` (were dropped); stimulus audio is float32 (integer
   samples scaled to [-1, 1); float samples unchanged); a subject code whose first digit is not 1/2/3 raises.
+
+## Montage file 2026-11-28
+- Positions from `jehn2025_base/montage/CACS-32_NO_REF.json` (template; the former `info_125.fif` had the same
+  positions as jehn2025's `info_1000.fif`); output identical. New provenance: `onset_only`, no drift estimate,
+  `positions="template (...)"`.

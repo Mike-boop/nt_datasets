@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
@@ -7,14 +8,18 @@ import h5py
 import numpy as np
 import pandas as pd
 from mne import create_info
-from mne.io import BaseRaw, RawArray, read_info
+from mne.channels import DigMontage, make_dig_montage
+from mne.io import BaseRaw, RawArray
 
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
 from cnsp_datasets.standardise.clock import to_audio_clock
 from cnsp_datasets.standardise.iohelpers import mark_bads, to_float32
+from cnsp_datasets.standardise.provenance import provenance
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 DRIFT_CSV = os.path.join(os.path.dirname(__file__), "alignment", "drift.csv")  # from alignment/drift.py
+# 31 EEG channels in archive order, MNE head coordinates (was info_1000.fif / jehn2024 info_125.fif; see notes.md)
+MONTAGE_JSON = os.path.join(os.path.dirname(__file__), "montage", "CACS-32_NO_REF.json")
 MIN_WINDOWS = 10  # trials with fewer valid xcorr windows are left out of the subject median
 GROUPS = {"1": "ci", "2": "hi", "3": "nh"}  # first digit of the subject code
 
@@ -24,6 +29,15 @@ def subject_drift(table: str = DRIFT_CSV) -> dict[str, float]:
     d = pd.read_csv(table, dtype={"subject": str})
     d = d[d.n_windows >= MIN_WINDOWS]
     return (d.groupby("subject").drift_ppm.median() * 1e-6).to_dict()
+
+
+def read_montage(path: str = MONTAGE_JSON) -> DigMontage:
+    """DigMontage from a montage JSON (coord_frame, ch_pos in m and the fiducials nasion/lpa/rpa if present)."""
+    with open(path) as f:
+        doc = json.load(f)
+    fiducials = {k: np.array(doc[k], dtype=float) for k in ("nasion", "lpa", "rpa") if k in doc}
+    return make_dig_montage(ch_pos={k: np.array(v, dtype=float) for k, v in doc["ch_pos"].items()},
+                            coord_frame=doc["coord_frame"], **fiducials)
 
 
 class Jehn2025Adaptor(BaseAdaptor):
@@ -65,7 +79,9 @@ class Jehn2025Adaptor(BaseAdaptor):
     FS_EEG = 1000
     FS_ENV = 1000
     FS_AUDIO = 48000
-    INFO_FIF_PATH = os.path.join(os.path.dirname(__file__), "info_1000.fif")
+    DRIFT_TABLE: Optional[str] = DRIFT_CSV  # aux-channel drift estimates (None: not estimated)
+    TRIGGER = "unknown (authors' epochs cut at stimulus onset; aux loudspeaker recordings match within ~2 ms)"
+    POSITIONS = "template (BrainVision CACS-32_NO_REF.bvef shipped with the raw data; montage/CACS-32_NO_REF.json)"
 
     def __init__(
         self,
@@ -77,15 +93,15 @@ class Jehn2025Adaptor(BaseAdaptor):
         drift from alignment/drift.csv; the trial onset is the anchor)."""
         super().__init__(download_dir)
         self.choice("drift_correction", drift_correction, (None, "subject"))
-        self._drift = subject_drift() if drift_correction else {}
+        self._drift_estimate = subject_drift(self.DRIFT_TABLE) if self.DRIFT_TABLE else {}
+        self._drift = self._drift_estimate if drift_correction else {}
 
         self.h5_path = self.path(h5_fname)
 
         # Discover codes once
         self._stim_codes, self._sub_codes = self._get_codes(self.h5_path)
 
-        # Prepare a base Info (31 EEG channels) from a provided info.fif
-        self._base_info = self._make_info(self.INFO_FIF_PATH)
+        self._base_info = self._make_info()
 
     # --------------------------- Public API ---------------------------
 
@@ -162,6 +178,7 @@ class Jehn2025Adaptor(BaseAdaptor):
                 if group == "ci" and taken_key in f:
                     missing = np.array(f[taken_key][:], dtype=int).tolist()
                     mark_bads(raw, [raw.ch_names[i] for i in missing])
+                raw.info["description"] = self._provenance(sub_code)
                 return raw
         return _loader
 
@@ -229,11 +246,20 @@ class Jehn2025Adaptor(BaseAdaptor):
                 return stim.decode("utf-8")
             return str(stim)
 
-    def _make_info(self, info_fif_path: str):
-        """
-        A 31-channel EEG Info with the channel names and montage of `info_fif_path`, at FS_EEG.
-        """
-        info = read_info(info_fif_path, verbose="ERROR")
-        new_info = create_info(ch_names=info["ch_names"][:31], sfreq=self.FS_EEG, ch_types="eeg")
-        new_info.set_montage(info.get_montage())
-        return new_info
+    def _make_info(self):
+        """A 31-channel EEG Info at FS_EEG with the channel names and positions of MONTAGE_JSON."""
+        montage = read_montage()
+        info = create_info(ch_names=montage.ch_names, sfreq=self.FS_EEG, ch_types="eeg")
+        info.set_montage(montage)
+        return info
+
+    def _provenance(self, sub_code: str) -> str:
+        drift = self._drift_estimate.get(sub_code)
+        corrected = sub_code in self._drift
+        notes = (f"Drift {'corrected' if corrected else 'not corrected'} (drift_correction option; estimated from "
+                 "the aux loudspeaker recordings where available)." if self.DRIFT_TABLE else
+                 "Drift not estimated or corrected.")
+        return provenance(
+            "stimtrack_xcorr" if corrected else "onset_only", self.TRIGGER, notes + " See notes.md.",
+            drift_ppm=None if drift is None else round(drift * 1e6, 2), drift_corrected=corrected,
+            positions=self.POSITIONS)

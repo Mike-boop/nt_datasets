@@ -1,5 +1,3 @@
-import os
-
 from cnsp_datasets.datasets.jehn2025_base.adaptor import Jehn2025Adaptor
 
 
@@ -17,7 +15,9 @@ class Jehn2024Adaptor(Jehn2025Adaptor):
     NAME_SUFFIX = {"attended": "", "distractor": ""}
     FS_EEG = 125
     FS_ENV = 125
-    INFO_FIF_PATH = os.path.join(os.path.dirname(__file__), "info_125.fif")
+    DRIFT_TABLE = None
+    TRIGGER = "unknown (authors' epochs cut at stimulus onset; not checked on this archive)"
+    POSITIONS = "template (BrainVision CACS-32_NO_REF.bvef of the jehn2025 raw data; jehn2025_base/montage/)"
 
     def __init__(self, download_dir: str):
         super().__init__(download_dir, h5_fname=self.H5_FNAME)
