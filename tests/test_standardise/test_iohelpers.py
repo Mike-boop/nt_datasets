@@ -111,3 +111,44 @@ def test_read_wav_expect_channels(tmp_path):
     soundfile.write(tmp_path / "s.wav", np.zeros((10, 2)), 8000)
     with pytest.raises(ValueError, match="2 channels, expected 1"):
         io.read_wav(str(tmp_path / "s.wav"), expect_channels=1)
+
+
+def test_unique_index():
+    paths = ["/a/x.wav", "/a/y.wav", "/b/z.txt"]
+    assert io.unique_index(paths) == {"x.wav": "/a/x.wav", "y.wav": "/a/y.wav", "z.txt": "/b/z.txt"}
+    assert io.unique_index(paths, key=io.path_stem) == {"x": "/a/x.wav", "y": "/a/y.wav", "z": "/b/z.txt"}
+    with pytest.raises(ValueError, match=r"^x.wav found twice: /a/x.wav, /b/x.wav$"):
+        io.unique_index(["/a/x.wav", "/b/x.wav"])
+    with pytest.raises(ValueError, match=r"^x in /r twice: /a/x.wav and /b/x.txt$"):
+        io.unique_index(["/a/x.wav", "/b/x.txt"], key=io.path_stem, message="{name} in {where} twice: {first} and "
+                        "{second}", where="/r")
+
+
+def test_trim_overlaps_sorted(caplog):
+    ivs = [(1.0, 2.0, "b"), (0.0, 1.0005, "a"), (1.5, 1.9, "c"), (2.0, 3.0, "d"), (3.5, 2.8, "r")]
+    with caplog.at_level("DEBUG", logger="cnsp_datasets.standardise.iohelpers"):
+        out = io.trim_overlaps(ivs, "words", warn_s=0.02)
+    assert out == [(0.0, 1.0005, "a"), (1.0005, 2.0, "b"), (2.0, 3.0, "d"), (3.5, 2.8, "r")]
+    assert [r.levelname for r in caplog.records] == ["DEBUG", "WARNING"]  # 0.5 ms, then "c" inside "b"
+    assert "words: 'c' overlaps the previous interval by 0.500 s" in caplog.records[1].getMessage()
+    assert io.trim_overlaps(ivs, keep_reversed=False)[-1] == (2.0, 3.0, "d")
+
+
+def test_trim_overlaps_in_order_from_start(caplog):
+    ivs = [(-0.5, 0.0, "x"), (-0.2, 1.0, "a"), (0.8, 1.5, "b"), (1.2, 1.4, "c"), (2.0, 2.5, "d"), (0.1, 0.3, "e")]
+    with caplog.at_level("DEBUG"):
+        out = io.trim_overlaps(ivs, sort=False, start=0.0, keep_reversed=False)
+    assert out == [(0.0, 1.0, "a"), (1.0, 1.5, "b"), (2.0, 2.5, "d")]
+    assert not caplog.records  # warn_s=None: silent
+
+
+def test_template_montage_positions_eeg_only(caplog):
+    info = mne.create_info(["Fz", "Cz", "M1", "EP1", "VEOG", "Sound"], 1000, ["eeg", "eeg", "eeg", "eeg", "eog", "misc"])
+    raw = mne.io.RawArray(np.zeros((6, 10)), info, verbose="ERROR")
+    with caplog.at_level("INFO"):
+        positions = io.template_montage(raw, "standard_1005")
+    assert positions == "template (MNE standard_1005; none for EP1)" and "EP1" in caplog.text
+    pos = {ch["ch_name"]: ch["loc"][:3] for ch in raw.info["chs"]}
+    assert all(np.any(pos[c]) and np.isfinite(pos[c]).all() for c in ("Fz", "Cz", "M1"))
+    assert not any(np.isfinite(pos[c]).all() and np.any(pos[c]) for c in ("EP1", "VEOG", "Sound"))
+    assert sum(d["kind"] == mne.io.constants.FIFF.FIFFV_POINT_CARDINAL for d in raw.info["dig"]) == 3

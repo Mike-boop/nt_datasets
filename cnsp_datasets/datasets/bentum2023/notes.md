@@ -39,3 +39,7 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
 - Bad channels from `rejected_channels` are renamed like the channels (e.g. `FT10` -> `HEOG_right`) before being
   marked (an unknown name is logged); before, a renamed channel's bad flag was silently lost.
 - `wav_index` raises if a corpus directory holds two wavs with the same name (was: the last one found won).
+
+## Shared helpers (2026-11-28, no output change)
+- `trim_overlaps` and the wav index now use `iohelpers.trim_overlaps` (`warn_s=OVERLAP_WARN_S`) and
+  `iohelpers.unique_index`; same intervals, log messages and errors (checked against the old code on random input).

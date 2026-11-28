@@ -43,7 +43,8 @@ The "Deferred" list is in `DEFERRED.md`.
   `assert`); variants are subclasses, not `functools.partial`. Globs are sorted.
 - **Shared I/O** in `standardise/iohelpers.py`: `read_wav`/`audio_loader` (float32, any PCM width; `channel=`,
   `collapse_identical=`), `array_loader`, `status_edges`, `mark_bads`, `bads_for`, `flat_channels`,
-  `rename_channels`, `textgrid`.
+  `rename_channels`, `textgrid`, `trim_overlaps` (overlapping intervals of one tier: sort, clip, log),
+  `unique_index` / `path_stem` ({name: path} of found files; a name found twice raises).
 - **Resampling** only through `standardise/clock.py` (`crop_on_audio_clock`, `resample_on_audio_clock`,
   `to_audio_clock`): quintic spline after an anti-alias FIR (`interpolation="linear"` only to reproduce authors'
   code); a recording that ends before its trial is logged.

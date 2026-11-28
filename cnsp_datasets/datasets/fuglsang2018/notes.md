@@ -38,3 +38,6 @@ no-reverb + single-talker trials only (SNR 1.09, p 0.01).
 - Onsets are 0-based (`event.sample - 1`, see Timing): every trial starts one sample earlier than before.
 - An unknown `acoustic_condition` code raises (was silently used as the condition name).
 - Audio through `iohelpers.read_wav` (first channel, float32 scaled to [-1, 1); was unscaled int16 as float64).
+
+## Shared helpers (2026-11-28, no output change)
+- The wav index uses `iohelpers.unique_index` (same files, same error).

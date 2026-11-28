@@ -372,3 +372,6 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
 - TextGrid written by `iohelpers.textgrid` (was the `textgrid` library): same intervals (zero-length tokens dropped,
   identical intervals merged), long text format, xmax = wav duration.
 - An annotation file found twice under `derivatives/annotations` raises (was: the last one found won).
+
+## Shared helpers (2026-11-28, no output change)
+- The annotation index uses `iohelpers.unique_index` (same files, same error).

@@ -28,3 +28,6 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
   already covers it).
 - A channel-label count that does not match the EEG raises (was: silently renamed EEG01..).
 - Audio through `iohelpers.read_wav` (first channel, float32 scaled to [-1, 1); was unscaled int16 as float64).
+
+## Shared helpers (2026-11-28, no output change)
+- The wav index uses `iohelpers.unique_index` (same files, same error).
