@@ -466,6 +466,8 @@ def validate(subjects, picks="data", reference=None, n_jobs=4, seed=0, tiers=CHE
     overrides entries of COH, e.g. dict(reject_neural=None, reject_stim=None) to switch outlier-window rejection off.
     Returns per-subject results and the population summary.
     """
+    if not subjects:  # varano2022 (2026-11-28): an empty standardisation was "validated" (and its raw then pruned)
+        raise ValueError("no trials to validate (empty standardised directory or selection)")
     coh_cfg = {**COH, **(coh or {})}
     coh_hf_cfg = {**COH_HF, **{k: v for k, v in (coh or {}).items() if k.startswith("reject_") and k != "reject_band"}}
     pooled = {"coherence": PooledCoherence(coh_cfg["band"]), "coherence_hf": PooledCoherence(coh_hf_cfg["band"],

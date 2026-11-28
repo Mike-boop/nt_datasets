@@ -411,3 +411,9 @@ def test_cli_selection_by_ns_type_session_and_condition():
 def test_config_records_commit_and_interpolation():
     res = validate(group_by_subject(_records(n_subjects=1)), picks="eeg", n_jobs=1, tiers=["low"])
     assert res["config"]["interpolate_bads"] is True and "commit" in res["config"]
+
+
+def test_empty_dataset_is_refused():
+    import pytest
+    with pytest.raises(ValueError, match="no trials"):
+        validate({}, picks="eeg")
