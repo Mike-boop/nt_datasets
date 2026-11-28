@@ -54,11 +54,12 @@ class Kaneshiro2020Adaptor(NmedAdaptor):
     STIMULI = _stimuli()
     KNOWN_INCOMPLETE = {("S15", "2a", 25)}  # README: 2a holds trial 1 and an incomplete trial 2
 
-    def __init__(self, download_dir: str, drift: str = "clicks", audio_dir: str | None = None):
-        super().__init__(download_dir, drift, audio_dir)
+    def __init__(self, download_dir: str, drift: str = "clicks", playback_gaps: str = "cut",
+                 audio_dir: str | None = None):
+        super().__init__(download_dir, drift, playback_gaps, audio_dir)
         sa = loadmat(self.path("stimAssignment.mat"))["stimAssignment"]
         self.assigned: dict[str, set[int]] = {}
-        for row, code in zip(sa, sorted(self.STIMULI)):
+        for row, code in zip(sa, sorted(self.STIMULI), strict=True):  # README: row 1 = stimulus 21, ...
             for cell in row:
                 self.assigned.setdefault(str(np.squeeze(cell)), set()).add(code)
 
@@ -73,7 +74,7 @@ class Kaneshiro2020Adaptor(NmedAdaptor):
         self.require(codes <= self.assigned.get(rec.subject, set()),
                      f"{rec.path}: stimuli {sorted(codes)} not all assigned to {rec.subject} (stimAssignment.mat)")
 
-    def trial_factors(self, rec: Recording, code: int) -> dict:
+    def trial_factors(self, rec: Recording, sid: int) -> dict:
         return {"listen": LISTENS[rec.label]}
 
 

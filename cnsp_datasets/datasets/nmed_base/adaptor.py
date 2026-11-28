@@ -16,6 +16,7 @@ import logging
 import os
 from dataclasses import dataclass, field
 from functools import lru_cache
+from abc import abstractmethod
 from typing import Callable, Iterator
 
 import mne
@@ -28,7 +29,7 @@ from cnsp_datasets.standardise.adaptor import BaseAdaptor
 from cnsp_datasets.standardise.clock import crop_on_audio_clock
 from cnsp_datasets.standardise.iohelpers import mark_bads
 from cnsp_datasets.standardise.provenance import provenance
-from cnsp_datasets.standardise.trial_record import TrialRecord
+from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +39,7 @@ UV = 1e-6
 BAD_RATIO = 5.0
 PERIPHERAL_FLAT_V = 10e-6  # 0.1-40 Hz SD below this: a disconnected peripheral channel
 DRIFT = ("clicks", "none")
+GAPS = ("cut", "keep")
 TRIGGER = ("hardware (README: a click on the second audio channel, not played, wired to the EGI digital input, 1 s "
            "into the audio and every 60 s after; the trial codes from the presentation software are not used for "
            "timing)")
@@ -70,27 +72,36 @@ class NmedAdaptor(BaseAdaptor):
     Shared parse/load of the NMED raw files. Subclasses set FS, NOTES, STIMULI (trial code -> Stimulus), optionally
     KNOWN_INCOMPLETE ((subject, recording label, code) of presentations cut short by the end of a recording), and
     implement recordings(). Options: drift "clicks" (default: correct the recording's click-measured drift) or
-    "none"; audio_dir: hook for a local copy of the stimulus audio (not implemented: must stay None).
+    "none"; playback_gaps "cut" (default: a trial whose clicks show the audio stalling ends at the last click before
+    the stall) or "keep" (whole trial; the part after the stall lags the audio); audio_dir: hook for a local copy
+    of the stimulus audio (not implemented: must stay None).
     """
     FS: float = 1000.0
     NOTES: str = ""
     STIMULI: dict[int, Stimulus] = {}
     KNOWN_INCOMPLETE: set = set()
 
-    def __init__(self, download_dir: str, drift: str = "clicks", audio_dir: str | None = None):
+    def __init__(self, download_dir: str, drift: str = "clicks", playback_gaps: str = "cut",
+                 audio_dir: str | None = None):
         super().__init__(download_dir)
         self.drift = self.choice("drift", drift, DRIFT)
+        self.playback_gaps = self.choice("playback_gaps", playback_gaps, GAPS)
         # Hook for later: stimuli read from a local copy of the (purchased) audio, e.g. <audio_dir>/<name>.wav,
         # as StimulusRecords of each trial. Not implemented (notes.md, README.md).
         self.require(audio_dir is None, "audio_dir: reading local stimulus audio is not implemented yet (notes.md)")
         self.audio_dir = audio_dir
 
+    @abstractmethod
     def recordings(self) -> list[Recording]:
-        raise NotImplementedError
+        """The raw files, in recording order within each subject."""
 
-    def trial_factors(self, rec: Recording, code: int) -> dict:
+    def trial_factors(self, rec: Recording, sid: int) -> dict:
         """Factors of a trial beyond the stimulus' own (e.g. the listen); default none."""
         return {}
+
+    def stimuli(self, sid: int) -> list[StimulusRecord]:
+        """Stimuli of a trial (default none: the audio is not published)."""
+        return []
 
     def physio(self, rec: Recording) -> tuple | None:
         """Peripheral channels recorded alongside: (path, ((variable, channel name, MNE type), ...)); default None."""
@@ -117,11 +128,17 @@ class NmedAdaptor(BaseAdaptor):
             drift_rec = pooled_drift(pres)
             applied = drift_rec if self.drift == "clicks" and drift_rec is not None else 0.0
             n_times = _n_times(rec.path)
+            physio = self.physio(rec)
             for i, p in enumerate(pres):
                 sid = self.stimulus_id(pres, i)
                 stim = self.STIMULI[sid]
                 onset = p.onset_ms(applied * 1e-6) * self.FS / DIN_FS
                 n_out = int(round(stim.duration_s * self.FS))
+                if p.gaps:
+                    log.warning("%s: trial %s: audio stalled by %s ms after %s s (clicks); %s", rec.path, p.code,
+                                p.gaps[0][1], p.gaps[0][0], self.playback_gaps)
+                    if self.playback_gaps == "cut":  # keep the part up to the last click before the gap
+                        n_out = min(n_out, int(round(p.gaps[0][0] * self.FS)))
                 end = onset + n_out * (1 + applied * 1e-6)
                 if end > n_times:
                     self.require((rec.subject, rec.label, sid) in self.KNOWN_INCOMPLETE,
@@ -130,11 +147,13 @@ class NmedAdaptor(BaseAdaptor):
                     log.warning("%s: trial %s is incomplete (known; skipped)", rec.path, p.code)
                     continue
                 trial_no[rec.subject] = trial_no.get(rec.subject, 0) + 1
-                yield self._record(rec, p, sid, stim, trial_no[rec.subject], onset, n_out, drift_rec, applied)
+                yield self._record(rec, p, sid, stim, trial_no[rec.subject], onset, n_out, drift_rec, applied,
+                                   physio)
 
     def _record(self, rec: Recording, p: Presentation, sid: int, stim: Stimulus, trial: int, onset: float,
-                n_out: int, drift_rec: float | None, applied: float) -> TrialRecord:
+                n_out: int, drift_rec: float | None, applied: float, physio: tuple | None) -> TrialRecord:
         drift_trial, _, resid_sd = p.fit()
+        stimuli = self.stimuli(sid)
         description = provenance(
             "hw_trigger", TRIGGER, self.NOTES,
             drift_ppm=_r(drift_trial if drift_trial is not None else drift_rec),
@@ -143,16 +162,17 @@ class NmedAdaptor(BaseAdaptor):
             onset_method="first 128 click after the trial trigger - 1 s (audio clock)",
             onset_ms=_r(p.onset_ms(applied * 1e-6)), onset_sample=_r(onset), trigger_code=p.code,
             trigger_ms=p.trigger_ms, trigger_lead_ms=_r(p.trigger_lead_ms), clicks_ms=list(p.clicks_ms),
+            playback_gaps=[list(g) for g in p.gaps], playback_gap_handling=self.playback_gaps if p.gaps else None,
             n_clicks=len(p.clicks_ms), dropped_clicks_ms=list(p.dropped_ms), stimulus_name=stim.name,
             stimulus_duration_s=stim.duration_s,
-            stimulus_duration_source=stim.duration_source, stimulus_unavailable=STIMULUS_UNAVAILABLE,
+            stimulus_duration_source=stim.duration_source,
+            stimulus_unavailable=None if stimuli else STIMULUS_UNAVAILABLE,
             participant=rec.subject, recording=rec.label, file=os.path.basename(rec.path), reference=REFERENCE,
             units_as_shipped="uV (float, Net Station export), read into V", positions=POSITIONS)
         return TrialRecord(
-            subject=rec.subject, session=1, trial=trial, condition=stim.condition, ns_type="eeg", stimulus=[],
+            subject=rec.subject, session=1, trial=trial, condition=stim.condition, ns_type="eeg", stimulus=stimuli,
             factors={"stimulus_id": sid, **stim.factors, **self.trial_factors(rec, sid)},
-            neural_data_fn=_eeg_loader(rec.path, self.FS, onset, n_out, applied * 1e-6, description,
-                                       self.physio(rec)))
+            neural_data_fn=_eeg_loader(rec.path, self.FS, onset, n_out, applied * 1e-6, description, physio))
 
 
 def _r(x: float | None, nd: int = 3) -> float | None:
@@ -179,10 +199,11 @@ def _read(path: str, fs: float, physio: tuple | None = None) -> tuple[mne.io.Raw
     if x.shape[0] != N_EEG + 1 or np.any(x[N_EEG]):
         raise ValueError(f"{path}: expected {N_EEG + 1} rows with an all-zero row {N_EEG + 1}, got {x.shape}")
     names = [f"E{i}" for i in range(1, N_EEG + 1)] + [REF]
-    raw = mne.io.RawArray(x * UV, mne.create_info(names, fs, "eeg"), verbose="ERROR")
+    bads = _bads(x[:N_EEG], names[:N_EEG], fs)  # scale-free: before the copy to V (memory)
+    x *= UV
+    raw = mne.io.RawArray(x, mne.create_info(names, fs, "eeg"), verbose="ERROR")
     del x
     raw.set_montage(_montage(), verbose="ERROR")
-    bads = _bads(raw.get_data(picks=names[:N_EEG]), names[:N_EEG], fs)
     if physio is not None:
         bads += _add_physio(raw, path, *physio)
     return raw, tuple(bads)

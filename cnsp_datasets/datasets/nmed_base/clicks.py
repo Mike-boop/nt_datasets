@@ -57,7 +57,7 @@ def read_din(path: str) -> list[tuple[int, int]]:
     else:
         din = loadmat(path, variable_names=["DIN_1"])["DIN_1"]
         raw = [(str(np.squeeze(din[0, j])), np.squeeze(din[1, j])) for j in range(din.shape[1])]
-    events = [(int(re.sub(r"\D", "", code)), int(t)) for code, t in raw]
+    events = [(int(re.sub(r"\D", "", code)), int(round(float(t)))) for code, t in raw]
     return sorted(events, key=lambda e: e[1])
 
 
@@ -69,6 +69,7 @@ class Presentation:
     clicks_ms: tuple[int, ...]
     click_index: tuple[int, ...]  # k of each click (audio time 1 + 60 k s)
     dropped_ms: tuple[int, ...] = ()  # clicks off the line through the others by > MAX_CLICK_OUTLIER_MS
+    gaps: tuple[tuple[float, float], ...] = ()  # ((audio s of the last click before, extra ms),): playback stalled
 
     @property
     def audio_s(self) -> np.ndarray:
@@ -78,7 +79,7 @@ class Presentation:
     def fit(self) -> tuple[float | None, float | None, float | None]:
         """(drift_ppm, intercept_ms, residual SD ms) of clicks_ms = intercept + audio_s * 1000 (1 + drift); None
         where too few clicks (drift: 2, SD: 3)."""
-        if len(set(self.click_index)) < 2:
+        if len(self.clicks_ms) < 2:
             return None, None, None
         slope, intercept = np.polyfit(self.audio_s, np.asarray(self.clicks_ms, float), 1)
         resid = np.asarray(self.clicks_ms) - (intercept + slope * self.audio_s)
@@ -95,7 +96,8 @@ class Presentation:
         return self.onset_ms() - self.trigger_ms
 
 
-def presentations(events: list[tuple[int, int]], trial_codes, label: str = "recording") -> list[Presentation]:
+def presentations(events: list[tuple[int, int]], trial_codes: set[int], label: str = "recording"
+                  ) -> list[Presentation]:
     """
     One Presentation per trial trigger (code in trial_codes) with the clicks after it up to the next trial trigger
     (other events, e.g. a key press, may come in between). Raises if a trial trigger has no click within
@@ -114,6 +116,10 @@ def presentations(events: list[tuple[int, int]], trial_codes, label: str = "reco
                 clicks.append(tc)
         if not clicks or clicks[0] - t > MAX_CLICK_DELAY_S * DIN_FS:
             raise ValueError(f"{label}: trigger {code} at {t} ms has no click within {MAX_CLICK_DELAY_S} s")
+        try:
+            clicks, gaps = _split_at_gaps(clicks)
+        except ValueError as err:
+            raise ValueError(f"{label}: trigger {code} at {t} ms: {err}") from None
         k = np.round((np.asarray(clicks) - clicks[0]) / (CLICK_PERIOD_S * DIN_FS)).astype(int)
         resid = np.asarray(clicks) - clicks[0] - k * CLICK_PERIOD_S * DIN_FS
         if np.any(np.abs(resid) > MAX_CLICK_RESIDUAL_MS + MAX_DRIFT * k * CLICK_PERIOD_S * DIN_FS) or \
@@ -124,8 +130,26 @@ def presentations(events: list[tuple[int, int]], trial_codes, label: str = "reco
             raise ValueError(f"{label}: first click after trigger {code} at {t} ms is off the line of the others")
         out.append(Presentation(code, t, tuple(c for c, ok in zip(clicks, keep) if ok),
                                 tuple(int(x) for x, ok in zip(k, keep) if ok),
-                                tuple(c for c, ok in zip(clicks, keep) if not ok)))
+                                tuple(c for c, ok in zip(clicks, keep) if not ok), gaps))
     return out
+
+
+def _split_at_gaps(clicks: list[int]) -> tuple[list[int], tuple[tuple[float, float], ...]]:
+    """
+    Clicks up to the first interval that is not a multiple of 60 s (within MAX_CLICK_RESIDUAL_MS + MAX_DRIFT): the
+    audio output stalled there (or skipped). Returns those clicks and ((audio s of the last click before the
+    interval, extra ms on the EEG clock),); later clicks are left out of the timing. Raises on a repeated click.
+    """
+    k = 0
+    for i, (a, b) in enumerate(zip(clicks[:-1], clicks[1:])):
+        n = round((b - a) / (CLICK_PERIOD_S * DIN_FS))
+        if n == 0:
+            raise ValueError(f"clicks {a} and {b} ms are less than {CLICK_PERIOD_S / 2} s apart")
+        extra = b - a - n * CLICK_PERIOD_S * DIN_FS
+        if abs(extra) > MAX_CLICK_RESIDUAL_MS + MAX_DRIFT * n * CLICK_PERIOD_S * DIN_FS:
+            return clicks[:i + 1], ((CLICK_FIRST_S + CLICK_PERIOD_S * k, float(extra)),)
+        k += n
+    return clicks, ()
 
 
 def _inliers(t_ms: np.ndarray, audio_s: np.ndarray) -> np.ndarray:

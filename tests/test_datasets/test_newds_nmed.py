@@ -24,7 +24,8 @@ def _trial(trigger_ms, length_s, code, end_code=11, lead_ms=70):
     onset = trigger_ms + lead_ms
     ks = np.arange(int((length_s - 1) // 60) + 1)
     ev = [(code, trigger_ms)] + [(128, int(round(onset + (1 + 60 * k) * 1000 * (1 + DRIFT)))) for k in ks]
-    return ev + [(end_code, int(onset + length_s * 1000 + 1500))], onset
+    end = [] if end_code is None else [(end_code, int(onset + length_s * 1000 + 1500))]
+    return ev + end, onset
 
 
 def _write(path, events, n_ms, fs, rng):
@@ -42,6 +43,12 @@ def test_clicks_fit_and_onset():
     assert len(p.clicks_ms) == 5 and abs(drift - DRIFT * 1e6) < 3 and sd < 1
     assert abs(p.onset_ms(DRIFT) - onset) < 1
     assert abs(clicks.pooled_drift([p]) - DRIFT * 1e6) < 3
+
+
+def test_clicks_playback_gap():
+    clicks_ms = [2000, 62000, 122000, 182241, 242241]
+    (p,) = clicks.presentations([(30, 1000)] + [(128, t) for t in clicks_ms], {30})
+    assert p.clicks_ms == (2000, 62000, 122000) and p.gaps == ((121.0, 241.0),)
 
 
 def test_clicks_missing_click_raises():
@@ -65,6 +72,7 @@ def nmedh(tmp_path, monkeypatch):
         ev2, _ = _trial(150_000, 130, 26)
         _write(tmp_path / "x" / f"S3_{rec}_raw.mat", [(126, 1000)] + ev1 + ev2, 300_000, 125, rng)
     base._read.cache_clear()
+    base._n_times.cache_clear()
     return tmp_path, mod
 
 
@@ -97,3 +105,84 @@ def test_audio_hook_not_implemented(nmedh):
     root, mod = nmedh
     with pytest.raises(ValueError, match="not implemented"):
         mod.ADAPTOR(root, audio_dir="/x")
+
+
+def _write_v73(path, events, n_ms, rng):
+    """MATLAB v7.3 (HDF5) raw file like NMED-T: X and fs transposed, DIN_1 as an n x 4 array of references."""
+    import h5py
+    x = rng.standard_normal((129, n_ms)) * 10.0
+    x[128] = 0
+    with h5py.File(path, "w") as f:
+        f["X"] = x.T
+        f["fs"] = np.array([[1000.0]])
+        refs = f.create_group("#refs#")
+        din = f.create_dataset("DIN_1", (len(events), 4), dtype=h5py.ref_dtype)
+        for j, (code, ms) in enumerate(events):
+            name = f"D{code}" if code >= 100 else f"DI{code}"
+            cells = [np.array([[ord(c)] for c in name], np.uint16), np.array([[float(ms)]]), np.array([[1.0]]),
+                     np.array([[float(ms)]])]
+            for c, v in enumerate(cells):
+                d = refs.create_dataset(f"{j}_{c}", data=v)
+                if c == 0:
+                    d.attrs["MATLAB_class"] = np.bytes_("char")
+                din[j, c] = d.ref
+
+
+@pytest.fixture
+def nmedt(tmp_path, monkeypatch):
+    from cnsp_datasets.datasets.losorelli2017 import adaptor as mod
+    monkeypatch.setattr(mod.Losorelli2017Adaptor, "STIMULI", {
+        21: base.Stimulus("song01", 200.0, "listening", {"song": 1}, "test"),
+        22: base.Stimulus("song02", 200.0, "listening", {"song": 2}, "test")})
+    ev1, _ = _trial(5_000, 200, 21, end_code=5)
+    ev2 = [(22, 220_000), (128, 221_070), (128, 281_070), (128, 341_311), (5, 425_000)]  # stall after 61 s
+    _write_v73(tmp_path / "02_1_raw.mat", ev1 + ev2, 430_000, np.random.default_rng(2))
+    base._read.cache_clear()
+    base._n_times.cache_clear()
+    return tmp_path, mod
+
+
+def test_losorelli2017_v73_and_gap(nmedt):
+    root, mod = nmedt
+    assert clicks.read_din(str(root / "02_1_raw.mat"))[:2] == [(21, 5000), (128, 6070)]
+    recs = list(mod.ADAPTOR(root).parse())
+    assert [(r.subject, r.trial, r.factors["stimulus_id"]) for r in recs] == [("S02", 1, 21), ("S02", 2, 22)]
+    raw = recs[1].neural_data_fn()
+    assert raw.n_times == 61_000 and len(raw.ch_names) == 129  # cut at the last click before the stall
+    prov = json.loads(raw.info["description"])
+    assert prov["playback_gaps"] == [[61.0, 241.0]] and prov["playback_gap_handling"] == "cut"
+    keep = list(mod.ADAPTOR(root, playback_gaps="keep").parse())[1].neural_data_fn()
+    assert keep.n_times == 200_000
+
+
+@pytest.fixture
+def nmede(tmp_path):
+    from cnsp_datasets.datasets.kaneshiro2024 import adaptor as mod
+    rng = np.random.default_rng(3)
+    ev = []
+    t = 5_000
+    for code in (22, 23):
+        b, _ = _trial(t, 60, 21, end_code=None)
+        s, _ = _trial(t + 61_300, 480, code, end_code=code - 10)
+        ev += b + s
+        t += 600_000
+    _write(tmp_path / "RawEEG_S01.mat", ev, 1_250_000, 1000, rng)
+    (tmp_path / "physio").mkdir()
+    x = rng.standard_normal((3, 1_250_000)) * 100
+    x[2] *= 0.01  # flat chest belt
+    savemat(tmp_path / "physio" / "RawPhysio_S01.mat", {"ECG": x[:1], "Respiratory_Effort_Abdomen": x[1:2],
+                                                        "Respiratory_Effort_Chest": x[2:], "fs": 1000.0,
+                                                        "DIN_1": _din(ev)})
+    base._read.cache_clear()
+    base._n_times.cache_clear()
+    return tmp_path, mod
+
+
+def test_kaneshiro2024_baselines_and_physio(nmede):
+    root, mod = nmede
+    recs = list(mod.ADAPTOR(root).parse())
+    assert [(r.trial, r.factors["stimulus_id"], r.condition) for r in recs] == [
+        (1, 122, "baseline"), (2, 22, "intact"), (3, 123, "baseline"), (4, 23, "phase_scrambled")]
+    raw = recs[0].neural_data_fn()
+    assert raw.n_times == 60_000 and raw.ch_names[-3:] == ["ECG", "RESP_abdomen", "RESP_chest"]
+    assert raw.get_channel_types()[-3:] == ["ecg", "resp", "resp"] and "RESP_chest" in raw.info["bads"]

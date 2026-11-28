@@ -92,7 +92,9 @@ dauer2021 NMED-M, kaneshiro2024 NMED-E): `cnsp_datasets/datasets/nmed_base/`.
 - `R/kaneshiro2020/run2/standardised` (6.2 GB): 384 trials, 48 subjects, check_counts OK (records 384, table 384,
   files 384), 28.4 h (0.59 h per subject, 8 trials).
 - Validation: **none possible** (no stimulus; the validator needs one): `validation_tier` none.
-- Stimulus-free sanity (`scripts/newds/nmed/sanity.py`, `R/kaneshiro2020/sanity.{json,tsv}`): SANITY_PLACEHOLDER
+- Stimulus-free sanity (`scripts/newds/nmed/sanity.py`, `R/kaneshiro2020/sanity.{json,tsv}`): all 384 trials at 125 Hz, 129
+  channels; median channel SD after a 1 Hz high-pass 6.7 uV (trials 3.5-18.5 uV, none outside 1-200 uV); no flat
+  (VREF excluded) or NaN channels; bad channels per recording median 4 (0-16; >= 10 in 12 of 97 recordings).
 
 ## Alignment grade
 - `none`: no stimulus, so the alignment cannot be checked with a model. Onsets and drift are hardware (click from
