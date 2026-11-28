@@ -101,18 +101,17 @@ def _fmt_offset(summary):
     """One line per modality: offset vs each template (pooled, 95% CI), low and brainstem."""
     lines = []
     for modality, by_tpl in summary.get("offset", {}).items():
-        parts = []
         for name, res in by_tpl.items():
+            parts = []
             for tier in ("low", "brainstem"):
                 r = res.get(tier)
                 if r and r.get("pooled_ms") is not None:
                     ci = r.get("ci95_ms") or [None, None]
                     ci = f" [{ci[0]:+.1f}, {ci[1]:+.1f}]" if None not in ci else ""
-                    star = "*" if res.get("indicative") else ""
-                    parts.append(f"{tier} {r['pooled_ms']:+.1f}{ci} ms")
-                    parts[-1] = f"{name}{star} " + parts[-1]
-        if parts:
-            lines.append(f"{modality.upper()} offset: " + "; ".join(parts))
+                    parts.append(f"{tier} {r['pooled_ms']:+.1f}{ci} ms ({r['n_estimated']} subj)")
+            if parts:
+                star = " (other modality: indicative)" if res.get("indicative") else ""
+                lines.append(f"{modality.upper()} offset vs {name}{star}: " + "; ".join(parts))
     d = summary.get("drift", {})
     dl = []
     for kind in ("within", "trend"):
