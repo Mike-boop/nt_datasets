@@ -381,3 +381,35 @@ def test_brainvision_header_carries_the_layout(tmp_path):
         i, j = plain.ch_names.index(name), orig.ch_names.index(name)
         assert np.allclose(plain.info["chs"][i]["loc"][:3], orig.info["chs"][j]["loc"][:3], atol=1e-9)
     assert plain.get_channel_types()[plain.ch_names.index("M1")] == "misc"  # no position: left out
+
+
+def _eeg_annotation_at_end():
+    raw = _eeg(n=2000)  # 4 s at 500 Hz: samples 0..1999
+    # MNE keeps an annotation that starts exactly at the end of the data (sample 2000); pybv rejects it
+    raw.set_annotations(mne.Annotations([1.0, 4.0], [0.5, 0.0], ["keep", "at_end"]), verbose="ERROR")
+    return raw
+
+
+def test_annotation_at_the_end_of_the_data_no_longer_fails_the_trial(tmp_path):
+    assert "at_end" in _eeg_annotation_at_end().annotations.description  # the case MNE lets through
+    rec = TrialRecord(1, 1, 1, "c", "eeg", _stims(1)[:1], _eeg_annotation_at_end)
+    sink = _write(tmp_path, [rec])
+    assert not sink.failed
+    stem = tmp_path / "sub-001/ses-001/eeg/sub-001_ses-001_task-speechInQuiet_run-001"
+    side = json.loads((stem.parent / (stem.name + "_eeg.json")).read_text())
+    assert side["CnspAnnotationsClipped"] == {"truncated": 0, "dropped": 1}
+    ev = pd.read_csv(stem.parent / (stem.name + "_events.tsv"), sep="\t")
+    assert set(ev.trial_type) == {ds.STIMULUS, "keep"}
+    raw = reader.load_neural(str(stem) + "_eeg.vhdr")
+    assert list(raw.annotations.description) == ["keep"]
+
+
+def test_clip_annotations_helper():
+    raw = _eeg(n=2000)
+    assert ds._clip_annotations(raw)[1] is None  # nothing to clip: same object back
+    raw.set_annotations(mne.Annotations([0.5, 3.999, 4.0], [1.0, 0.5, 0.0], ["a", "b", "c"]), verbose="ERROR")
+    clipped, counts = ds._clip_annotations(raw)
+    assert counts["dropped"] == 1 and list(clipped.annotations.description) == ["a", "b"]
+    n_b = int(clipped.annotations.duration[1] * 500) + clipped.time_as_index(3.999)[0]
+    assert n_b <= raw.n_times  # pybv's onset + duration rule
+    assert len(raw.annotations) == 3  # the input is not modified

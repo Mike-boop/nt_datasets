@@ -129,6 +129,35 @@ def _atomic_write(path: Path, text: str) -> None:
     os.replace(tmp, path)
 
 
+def _clip_annotations(raw: mne.io.BaseRaw):
+    """
+    Annotations made writable to BrainVision: pybv needs every marker's onset sample in [0, n_times) and
+    onset + duration <= n_times, in the samples MNE's exporter computes (onset via time_as_index, duration
+    int(duration * sfreq)). MNE itself keeps annotations that start exactly at the end of the data (sample
+    n_times), which used to make the whole trial fail to save. Those, and any starting outside the data, are
+    dropped; durations running past the end are shortened.
+    Returns (raw, None) when nothing changes, else (a copy of raw with the clipped annotations, counts).
+    """
+    ann = raw.annotations
+    if not len(ann):
+        return raw, None
+    fs, n = raw.info["sfreq"], raw.n_times
+    rel = ann.onset - raw.first_time  # seconds from sample 0, as _events writes them
+    onset = np.array([raw.time_as_index(t)[0] for t in rel]) if len(rel) else np.array([], int)
+    keep = (onset >= 0) & (onset < n)
+    dur_samples = (ann.duration * fs).astype(int)
+    over = keep & (onset + dur_samples > n)
+    duration = np.where(over, (n - onset) / fs, ann.duration)
+    truncated, dropped = int(over.sum()), int((~keep).sum())
+    if not truncated and not dropped:
+        return raw, None
+    new = mne.Annotations(ann.onset[keep], duration[keep], ann.description[keep], orig_time=ann.orig_time,
+                          ch_names=[ann.ch_names[i] for i in np.flatnonzero(keep)])
+    raw = raw.copy()
+    raw.set_annotations(new, verbose="ERROR")
+    return raw, {"truncated": truncated, "dropped": dropped}
+
+
 def _write_json(path: Path, obj) -> None:
     _atomic_write(path, json.dumps(obj, indent=2, ensure_ascii=False, default=_json_default) + "\n")
 
@@ -329,10 +358,17 @@ class DefaultSink:
             return False
 
         raw = record.neural_data
+        raw, clipped = _clip_annotations(raw)
+        if clipped:
+            log.warning("%s: %d annotation(s) clipped to the recording (%d past its end dropped)", stem,
+                        clipped["truncated"] + clipped["dropped"], clipped["dropped"])
         stimuli = self._save_stimuli(record)
         out_dir.mkdir(parents=True, exist_ok=True)
 
-        _write_json(out_dir / f"{stem}_{datatype}.json", self._sidecar(raw, record, task, datatype))
+        sidecar = self._sidecar(raw, record, task, datatype)
+        if clipped:
+            sidecar["CnspAnnotationsClipped"] = clipped
+        _write_json(out_dir / f"{stem}_{datatype}.json", sidecar)
         _write_tsv(out_dir / f"{stem}_channels.tsv", self._channels(raw))
         _write_tsv(out_dir / f"{stem}_events.tsv", self._events(raw, stimuli))
         if datatype in ("eeg", "ieeg"):
