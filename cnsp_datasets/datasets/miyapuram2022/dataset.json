@@ -22,5 +22,7 @@
     "url": "https://doi.org/10.1016/j.dib.2022.108663"
   },
   "participants": 20,
-  "listening_hours": 7.96
+  "listening_hours": 7.96,
+  "alignment_quality": "medium (provisional: low tier 6/20 subjects)",
+  "validation_tier": "none (population tracking only: p_circ 0.02, coherence 13/20)"
 }

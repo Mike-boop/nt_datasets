@@ -93,3 +93,23 @@ for 11 subjects, 250 Hz for 9), not from the per-song BIDS runs (downsampled to 
 4. Trial = presentation position; the song is the stimulus name / condition. [Accept.]
 
 ## 9. Validation and grade
+- Run 2 (2026-11-28): full standardisation (240 trials, 20 subjects, `check_counts` OK, 8.0 h, 9.3 GB,
+  `tmp/review/miyapuram2022/run2/standardised`); validator run2-validation, all 20 subjects, average reference,
+  bads interpolated: `tmp/review/miyapuram2022/run2/validation/{validation.json,validation.png}`.
+- **Low tier (0.5-8 Hz): fails per subject.** Mean r 0.005 (median 0.007); 6/20 subjects above the
+  circular-shift null (1, 14, 16, 17, 19, 20). At the population level p_circ is 0.02 and p_mismatch is 0.10.
+  Grand-average TRF: a fronto-central peak at ~95 ms and a second one at ~220 ms, which are plausible auditory
+  latencies. The baseline at negative lags is noisy (subject-mean GFP at negative lags is up to 0.97 of the
+  peak), and the per-subject lag-sweep peaks are scattered from -94 to +469 ms. Responses to 2-min songs heard once
+  with eyes closed are weak, so this cannot confirm the onsets. It does not suggest a large (Bluetooth-size)
+  latency: such a latency would put the first peak at >= 250 ms.
+- Coherence 0.5-8 Hz: passes (p 0.01, 13/20 subjects). 30-60 / 30-250 Hz (11 subjects at 1000 Hz): not
+  significant, with a regular ~10-ms ripple at all lags (an artefact, as in guilleminot2021/chen2026). The
+  high-frequency coherence rises above 100 Hz in the complex mean: likely electrical or acoustic pickup of the
+  speakers, not interpreted.
+- Offset vs accou2023 (0.5-8 Hz, unreliable): +59 ms [-41, +69]; the per-subject values range from -98 to +78 ms.
+- **Grade: proposed `medium` (provisional), for the user to decide.** The onsets are software markers, the
+  shipped timing is kept, and the TRF latency is plausible, but the low tier is not passed (6/20 subjects). The strict
+  reading of docs/ALIGNMENT.md would leave it unconfirmed. No brain-based correction is warranted: there is no
+  evidence of a large offset.
+- Validation tier: `none` (population-level tracking only: p_circ 0.02, coherence 13/20).
