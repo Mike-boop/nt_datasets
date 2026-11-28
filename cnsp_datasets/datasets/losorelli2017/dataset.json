@@ -9,7 +9,10 @@
         "jn859kj8079"
       ],
       "description": "NMED-T (Stanford Digital Repository, CC BY): raw and cleaned EEG, behaviour, README; no stimulus audio",
-      "url": "https://purl.stanford.edu/jn859kj8079"
+      "url": "https://purl.stanford.edu/jn859kj8079",
+      "exclude": [
+        "*_Imputed.mat"
+      ]
     }
   },
   "paper": {

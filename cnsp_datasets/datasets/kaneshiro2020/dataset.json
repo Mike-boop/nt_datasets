@@ -9,7 +9,14 @@
         "sd922db3535"
       ],
       "description": "NMED-H (Stanford Digital Repository, CC BY): raw and cleaned EEG, behaviour, README; no stimulus audio",
-      "url": "https://purl.stanford.edu/sd922db3535"
+      "url": "https://purl.stanford.edu/sd922db3535",
+      "exclude": [
+        "CleanEEG*",
+        "RCA*",
+        "rcaOut*",
+        "*_Imputed.mat",
+        "S1_1_raw.mat"
+      ]
     }
   },
   "paper": {

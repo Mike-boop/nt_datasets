@@ -9,7 +9,10 @@
         "pp371jh5722"
       ],
       "description": "NMED-E (Stanford Digital Repository, CC BY): raw and cleaned EEG, behaviour, README; no stimulus audio",
-      "url": "https://purl.stanford.edu/pp371jh5722"
+      "url": "https://purl.stanford.edu/pp371jh5722",
+      "exclude": [
+        "CleanEEG*"
+      ]
     }
   },
   "paper": {
