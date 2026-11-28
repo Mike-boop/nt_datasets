@@ -46,13 +46,20 @@ def units(text: str) -> list:
 class BoundaryAligner:
     def __init__(self, size: str = "large-v3", device: str = "cuda", dtype=None):
         import torch
-        from transformers import WhisperFeatureExtractor, WhisperForConditionalGeneration, WhisperTokenizer
+        from transformers import WhisperFeatureExtractor, WhisperForConditionalGeneration, WhisperTokenizerFast
 
         path = REPOS[size]
         self.torch = torch
-        self.dtype = dtype or (torch.float16 if device == "cuda" else torch.float32)  # the T400 has no bf16
+        # fp16 overflows to NaN (weights are bf16); bf16 runs (emulated) on the T400 and matches CPU fp32 to < 1 ms
+        self.dtype = dtype or (torch.bfloat16 if device == "cuda" else torch.float32)
         self.model = WhisperForConditionalGeneration.from_pretrained(path, torch_dtype=self.dtype).to(device).eval()
-        self.tok = WhisperTokenizer.from_pretrained(path)
+        # The repos ship tokenizer.json only (no vocab.json) and a transformers-5 tokenizer_config.json that 4.57
+        # cannot read: build the tokenizer from tokenizer.json alone (the special tokens are in it).
+        from huggingface_hub import hf_hub_download
+
+        self.tok = WhisperTokenizerFast(tokenizer_file=hf_hub_download(path, "tokenizer.json"),
+                                        bos_token="<|endoftext|>", eos_token="<|endoftext|>",
+                                        unk_token="<|endoftext|>", pad_token="<|endoftext|>")
         self.fe = WhisperFeatureExtractor.from_pretrained(path)
         self.device = device
         cfg = getattr(self.model.config, "penjajaran", None) or {}
@@ -120,7 +127,7 @@ class BoundaryAligner:
                 attn[b, :len(s)] = 1
                 rows += [(b, p) for p in slots]
             h = self.model.model(input_features=feats, decoder_input_ids=ids.to(self.device),
-                                 decoder_attention_mask=attn.to(self.device)).last_hidden_state
+                                 decoder_attention_mask=attn.to(self.device), use_cache=False).last_hidden_state
             r = torch.tensor(rows, device=self.device)
             ts_w = self.model.model.decoder.embed_tokens.weight[self.ts0: self.ts0 + N_TS]
             t = self._times(h[r[:, 0], r[:, 1]].float() @ ts_w.float().T)

@@ -267,6 +267,50 @@ def fusion(res: Dict[str, Dict[str, dict]], items: List[Item], base: str, other:
     return rows
 
 
+def asr_wer(out: Path, items: List[Item]) -> List[dict]:
+    """WER/CER of every cached ASR transcript (asr/<model>/) and of their ROVER combination, text only."""
+    from annotate_benchmark import ROVER_SYSTEMS, _transcript, rover
+
+    hyps: Dict[str, Dict[str, List[str]]] = {}
+    for d in sorted((out / "asr").iterdir()):
+        for it in items:
+            p = d / it.corpus / f"{it.name}.json"
+            if p.exists():
+                hyps.setdefault(d.name, {})[it.key] = tokens(_transcript(json.loads(p.read_text(encoding="utf-8"))))
+    if all(it.key in hyps.get(m, {}) for m in ROVER_SYSTEMS for it in items):
+        hyps["rover(" + "+".join(ROVER_SYSTEMS) + ")"] = {it.key: rover([hyps[m][it.key] for m in ROVER_SYSTEMS])
+                                                          for it in items}
+    rows = []
+    for m, h in hyps.items():
+        got = [it for it in items if it.key in h]
+        ref = {it.key: tokens(it.ref_text) for it in got}
+        e = sum(Levenshtein.distance(ref[it.key], h[it.key]) for it in got)
+        n = sum(len(ref[it.key]) for it in got)
+        ce = sum(Levenshtein.distance(" ".join(ref[it.key]), " ".join(h[it.key])) for it in got)
+        cn = sum(len(" ".join(ref[it.key])) for it in got)
+        rows.append({"asr": m, "files": f"{len(got)}/{len(items)}", "wer": round(e / n, 4), "cer": round(ce / cn, 4)})
+    return rows
+
+
+def final_table(results: Dict[str, dict]) -> pd.DataFrame:
+    """One flat row per variant: the headline numbers (reference corpora)."""
+    rows = []
+    for v, r in results.items():
+        if v.startswith("_") or "word_onset" not in r:
+            continue
+        w, p = r["word_onset"], r.get("phone_onset", {})
+        rows.append({"variant": v, "wer": r.get("wer"), "matched": r["matched_words"],
+                     "onset_median_ms": w.get("median_ms"), "onset_p95_ms": w.get("p95_ms"),
+                     "within_20ms": w.get("within_20ms"), "within_50ms": w.get("within_50ms"),
+                     "onset_signed_median_ms": r["word_onset_signed_median_ms"],
+                     "offset_median_ms": r["word_offset"].get("median_ms"),
+                     "phone_onset_median_ms": p.get("median_ms"), "phone_onset_p95_ms": p.get("p95_ms"),
+                     "phone_signed_median_ms": r.get("phone_onset_signed_median_ms"),
+                     "envelope_lag_median_ms": r["envelope_lag_ms"].get("median"),
+                     "rtf_asr_gpu": r.get("rtf_asr_gpu"), "rtf_align": r.get("rtf_align_cpu")})
+    return pd.DataFrame(rows).sort_values("onset_median_ms")
+
+
 def evaluate(out: Path, corpora: Dict[str, List[Item]]) -> None:
     import matplotlib
     matplotlib.use("Agg")
@@ -295,6 +339,12 @@ def evaluate(out: Path, corpora: Dict[str, List[Item]]) -> None:
         flat = [{"variant": v, **{k: (json.dumps(x) if isinstance(x, dict) else x) for k, x in r.items()}}
                 for v, r in results[corpus].items()]
         pd.DataFrame(flat).to_csv(out / "tables" / f"summary_{corpus}.tsv", sep="\t", index=False)
+        if items[0].ref_textgrid:
+            final_table(results[corpus]).to_csv(out / "tables" / f"final_{corpus}.tsv", sep="\t", index=False)
+        if items[0].ref_text:
+            rows = asr_wer(out, items)
+            results[corpus]["_asr_wer"] = rows
+            pd.DataFrame(rows).to_csv(out / "tables" / f"asr_wer_{corpus}.tsv", sep="\t", index=False)
         if not items[0].ref_textgrid:
             rows = agreement(res, items)
             results[corpus]["_agreement"] = rows
@@ -303,7 +353,8 @@ def evaluate(out: Path, corpora: Dict[str, List[Item]]) -> None:
               for c in ("mms-fa:large-v3", "scicom-large-v3:large-v3", "wx:large-v3")
               for r in qc_flag(res, items, t, c)]
         fu = [r for b, o in (("mfa-arpa:large-v3", "scicom-large-v3:large-v3"), ("mfa-arpa:ref", "scicom-large-v3:ref"),
-                             ("mfa-arpa:large-v3", "scicom-turbo:large-v3"), ("mfa-cv:large-v3", "scicom-large-v3:large-v3"))
+                             ("mfa-arpa:large-v3", "scicom-turbo:large-v3"), ("mfa-cv:large-v3", "scicom-large-v3:large-v3"),
+                             ("mfa-cv:ref", "scicom-large-v3:ref"), ("mfa-cv:large-v3", "scicom-turbo:large-v3"))
               for r in fusion(res, items, b, o)]
         if fu:
             results[corpus]["_fusion"] = fu

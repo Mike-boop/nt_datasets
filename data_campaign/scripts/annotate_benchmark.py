@@ -118,8 +118,17 @@ def cgn() -> List[Item]:
     return out
 
 
+SCHUELLER = ("audiobook1_1", "audiobook1_2", "audiobook2_1", "audiobook2_2")  # 3/4 repeat 2/1
+
+
+def schueller() -> List[Item]:
+    """schueller2024 (German audiobook): no reference on disk; agreement and envelope check only."""
+    d = REVIEW / "schueller2024/standardised/stimuli/audio"
+    return [Item("schueller", n, d / f"{n}.wav", _dur(d / f"{n}.wav"), "de") for n in SCHUELLER]
+
+
 CORPORA: Dict[str, Callable[[], List[Item]]] = {"broderick": broderick, "gwilliams": gwilliams, "accou": accou,
-                                                "cgn": cgn}
+                                                "cgn": cgn, "schueller": schueller}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -285,8 +294,9 @@ MFA_SETS = {
                   "g2p": str(CACHE / "mfa/trained/dutch_cv_g2p.zip")}},
     "fonilex": {"nl": {"acoustic": "dutch_cv", "dictionary": str(CACHE / "mfa/fonilex_cv.dict"),
                        "g2p": str(CACHE / "mfa/trained/dutch_cv_g2p.zip")}},
+    "gmfa": {"de": {"acoustic": "german_mfa", "dictionary": "german_mfa", "g2p": "german_mfa"}},
 }
-PHONE_SET = {"arpa": "arpabet", "ipa": "ipa", "cv": "dutch_cv", "fonilex": "dutch_cv"}
+PHONE_SET = {"arpa": "arpabet", "ipa": "ipa", "cv": "dutch_cv", "fonilex": "dutch_cv", "gmfa": "german_mfa"}
 
 
 def _asr_seconds(ctx: Ctx, it: Item, transcript: str, a: dict) -> float:
@@ -468,17 +478,24 @@ def mms_variant(transcript: str = "large-v3", device: str = "cpu"):
     return run
 
 
-def scicom_variant(size: str, transcript: str, batch: int = 4):
+def scicom_variant(size: str, transcript: str):
     """
     The Whisper word-boundary aligner (annotate_scicom.py) on the same utterances as MFA (ASR transcript or the
-    reference text cut into the ASR segments); words only.
+    reference text cut into the ASR segments); words only. Device from CNSP_SCICOM_DEVICE (default cuda): bf16 and
+    one window at a time on the T400 (fp16 gives NaN; large-v3 needs 3.6 GB), fp32 and 4 windows on the CPU.
     """
     def run(items: List[Item], ctx: Ctx) -> Dict[str, dict]:
+        import os
+
+        import torch
         from annotate_scicom import BoundaryAligner, units
         from cnsp_datasets.annotate.asr import load_audio
 
+        device = os.environ.get("CNSP_SCICOM_DEVICE", "cuda")
+        batch = 1 if device == "cuda" else 4
+        torch.set_num_threads(4)
         asr = ctx.asr("large-v3" if transcript == "ref" else transcript, items)
-        fa = BoundaryAligner(size, device="cuda")
+        fa = BoundaryAligner(size, device=device, dtype=torch.bfloat16 if device == "cuda" else torch.float32)
         out = {}
         for it in items:
             t0 = time.time()
@@ -490,15 +507,19 @@ def scicom_variant(size: str, transcript: str, batch: int = 4):
             words, failed = [], 0
             for k in range(0, len(chunks), batch):
                 part = chunks[k:k + batch]
-                res = fa.align_batch([audio[int(u.start * 16000):int(u.end * 16000)] for u, _ in part],
-                                     [w for _, w in part], language=it.language)
+                try:
+                    res = fa.align_batch([audio[int(u.start * 16000):int(u.end * 16000)] for u, _ in part],
+                                         [w for _, w in part], language=it.language)
+                except torch.OutOfMemoryError:  # counted as unaligned
+                    torch.cuda.empty_cache()
+                    res = [None] * len(part)
                 for (u, w), r in zip(part, res):
                     if r is None:
                         failed += len(w)
                         continue
                     words += [[u.start + a_, u.start + b_, t] for a_, b_, t in r]
             out[it.key] = {"words": words, "phones": None, "transcript": " ".join(w for *_, w in words),
-                           "asr_seconds": time.time() - t0, "align_seconds": 0.0, "device": "cuda (fp16)",
+                           "asr_seconds": None, "align_seconds": time.time() - t0, "device": device,
                            "oov": None, "n_tokens": None, "phone_set": None, "unaligned_words": failed}
             print(f"scicom-{size} {it.key}: {time.time() - t0:.0f} s, {failed} words in windows that did not fit",
                   flush=True)
@@ -538,6 +559,7 @@ VARIANTS: Dict[str, Callable] = {
     "mfa-ipa:ref": mfa_variant("ipa", "ref"),
     "mfa-cv:large-v3": mfa_variant("cv", "large-v3"),
     "mfa-fonilex:large-v3": mfa_variant("fonilex", "large-v3"),
+    "mfa-gmfa:large-v3": mfa_variant("gmfa", "large-v3"),
     "user-2026-07": user_2026_07,
     "mms-fa:large-v3": mms_variant("large-v3"),
     "scicom-large-v3:large-v3": scicom_variant("large-v3", "large-v3"),
@@ -585,7 +607,8 @@ def main():
         for c, its in items.items():
             lang = its[0].language
             if (v.startswith(("mfa-cv", "mfa-fonilex", "user-")) and lang != "nl") or \
-                    (v.startswith(("mfa-arpa", "mfa-ipa")) and lang != "en") or (v.endswith(":ref") and
+                    (v.startswith(("mfa-arpa", "mfa-ipa")) and lang != "en") or \
+                    (v.startswith("mfa-gmfa") and lang != "de") or (v.endswith(":ref") and
                                                                                  its[0].ref_text is None):
                 continue
             run_variant(out, v, its, ctx)
