@@ -72,8 +72,14 @@ def format_dataset(
         adaptor = Adaptor(download_dir=download_dir, **(adaptor_kwargs or {}))
         sinker = sinker_handle(**_sink_kwargs(sinker_handle, dataset_name, standardised_dir, adaptor_kwargs))
 
+        n_records = 0
         for record in adaptor.parse():
             sinker.save_record(record)
+            n_records += 1
+        if not n_records:
+            # varano2022 (2026-11-28): a nested archive left unextracted gave an empty standardisation that passed
+            # as a success, was then "validated" and its raw pruned
+            raise RuntimeError(f"{dataset_name}: the adaptor found no trials under {download_dir}")
 
         if hasattr(sinker, "finalize"):
             sinker.finalize()
