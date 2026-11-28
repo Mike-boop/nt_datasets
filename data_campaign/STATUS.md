@@ -7,53 +7,80 @@ Tier = highest validation tier passed overall (`low` 0.5-8 Hz, `mlr` 30-60 Hz, `
 brainstem means a high-frequency cortical response). Details live in each dataset's `notes.md` / `README.md`.
 "Data" says what is still on disk under `/data_storage/gu08wuvu/datasets/tmp/review/<d>/` (results are always kept).
 
-Last updated: 2026-11-28 (run 2, see the Run 2 section).
+Last updated: 2026-11-28 evening (run 2, see the Run 2 section).
 
-## Run 2 (2026-11-28, validator branch `run2-validation`)
+## Run 2 (2026-11-27/28, validator branch `run2-validation`)
 
-Four-panel figure, high-frequency coherence, offsets against templates and drift (docs/VALIDATION.md items 6-8 on
-`run2-validation`). Offsets: ms, pooled over subjects with a 95 % bootstrap CI (n estimated / n); `edge` = the pooled
-curve peaks at the search edge (median of the subject lags given). Templates: accou2023 all 81 (EEG), schueller2024
-all 58 (MEG); the other modality's template is indicative only. **Read the 30-250 Hz offset only where the
-brainstem tier passes** (ms precision; bimodal CIs elsewhere); the 0.5-8 Hz offset is coarse and template-sensitive
-(it moved by tens of ms between the 30- and 81-subject accou templates). Checks: fraction of subjects significant
-(FAIL = population test fails). Drift: median over subjects with CI (within trials / trend over trials); within-trial
-values at 64 Hz are noisy. Figures `tmp/review/<d>/run2/validation*/validation.png`; table
-`tmp/review/run2_summary.tsv`. Nothing was corrected.
+Four-panel figure, high-frequency coherence, offsets against templates and drift (docs/VALIDATION.md on
+`run2-validation`). Tier labels follow the current rules (re-tiered from each `validation.json`: no mlr/brainstem
+below 500 Hz, NaN never passes, brainstem `artefact` flag for responses at or before 0 ms); `was` gives the earlier
+label. Offsets: ms vs the accou2023 (EEG, 81 subjects) / schueller2024 (MEG, 58) templates, pooled with a 95 %
+bootstrap CI (n estimated / n), `edge` = peak at the search limit; read the 30-250 Hz offset only where the brainstem
+tier passes; the 0.5-8 Hz one is coarse. Drift: median over subjects with CI (within trials / trend). `review`: verdict
+of the figure review (`tmp/review/run2_figure_review/review.md`). `interp`: bad channels interpolated (validations
+before 2026-11-28 08:12 were not redone, user). Errors / skipped: failed trials / intended skips (no speech stimulus).
+Figures `tmp/review/<d>/run2/validation*/validation.png`; full table `tmp/review/run2_summary.tsv`; issues and fixes
+`data_campaign/run2_issues.md`. Nothing was corrected.
 
-| dataset | subj | h | tier | checks (frac subj) | offset vs accou2023 30-250 Hz | 0.5-8 Hz | vs schueller2024 30-250 Hz | drift within / trend (ppm) | notes |
-|---|---|---|---|---|---|---|---|---|---|
-| accou2023 | 30 | 53.8 | brainstem | low:0.97; mlr:0.67; bs:0.33; coh:0.97; cohHF:0.83 | eeg:-0.4 [-1.6, +0.7] (28/30) | eeg:+4.2 [-11.7, +19.6] (24/29) | eeg:-13.6 [-14.8, -12.3] (21/30) | -4 [-20, +13] (n=29) / -1 [-4, +3] (n=28) | 30 seeded subj (first template) |
-| accou2023 [validation_all] | 81 | 147.8 | brainstem | low:0.97; mlr:0.64; bs:0.35; coh:0.99; cohHF:0.86 | eeg:-0.0 [-0.6, +0.6] (72/81) | eeg:-0.0 [-7.9, +7.6] (73/80) | eeg:-12.6 [-13.4, -11.8] (63/81) | -2 [-14, +10] (n=80) / -0 [-1, +1] (n=78) | all 81: EEG template source (final) |
-| armeni2022 | 3 | 7.7 | brainstem | low:1.00; mlr:1.00; bs:1.00; coh:1.00; cohHF:1.00 | meg:+8.7 [+7.1, +9.0] (2/3) | meg:+0.7 [-13.8, +11.8] (3/3) | meg:edge (median subj -14.0, 2/3) | -8 [-36, -1] (n=3) / -4 [-5, -3] (n=3) | story, sessions 1-3, 3 subj; mag |
-| broderick2019_natural_openneuro | 19 | 19.2 | brainstem | low:0.89; mlr:0.63; bs:0.37; coh:0.89; cohHF:0.89 | eeg:+0.7 [-0.5, +2.1] (18/19) | eeg:+38.2 [+17.6, +72.7] (15/19) | eeg:-13.1 [-14.6, -11.7] (14/19) | +29 [-71, +156] (n=19) / +1 [-16, +4] (n=19) | bads merged per subject (per-run bads made 243/380 trials fail otherwise) |
-| das2019 | 16 | 20.6 | low | low:0.94; mlr:FAIL 0.12; bs:FAIL 0.12; coh:1.00 | eeg:n/a | eeg:+97.3 [+80.3, +99.3] (10/16) | eeg:n/a | +53 [-10, +354] (n=16) / +8 [-13, +33] (n=16) | 128 Hz: mlr/brainstem nominal; 0.5-8 Hz offset at the search edge |
-| diliberto2020 | 20 | 26.9 | brainstem | low:1.00; mlr:0.65; bs:0.20; coh:0.95; cohHF:0.70 | eeg:+10.1 [+8.9, +12.8] (20/20) | eeg:+89.2 [-33.2, +97.4] (17/20) | eeg:-3.0 [-4.1, -1.4] (18/20) | -59 [-95, +3] (n=20) / +9 [-1, +14] (n=20) | music; brainstem now passes (0.20 subj; first pass mlr) |
-| etard2019 | 20 | 5.5 | brainstem | low:0.60; mlr:0.50; bs:0.15; coh:0.80; cohHF:0.50 | eeg:-9.7 [-11.0, +3.5] (18/20) | eeg:+3.5 [-12.0, +27.4] (18/20) | eeg:edge (median subj -7.3, 13/20) | -158 [-491, +570] (n=18) / +148 [-54, +396] (n=18) | 623/672 trials: 49 fail in the default sink (annotations past the EEG end) |
-| fuglsang2018 | 18 | 17.5 | low | low:0.94; mlr:FAIL 0.17; bs:0.06; coh:0.94; cohHF:0.44 | eeg:-11.9 [-13.5, +19.0] (17/18) | eeg:+12.8 [+2.8, +34.7] (14/18) | eeg:-17.4 [-19.2, +12.6] (13/18) | +845 [-432, +1756] (n=18) / -17 [-29, +5] (n=18) |  |
-| geirnaert2025 | 15 | 15.0 | low | low:0.87; mlr:FAIL 0.07; bs:0.07; coh:1.00; cohHF:0.27 | eeg:-19.7 [-19.7, +12.7] (12/15) | eeg:+30.2 [+6.3, +89.1] (14/15) | eeg:+15.1 [-12.5, +19.0] (11/15) | +3 [-172, +81] (n=15) / -2 [-17, +33] (n=15) | scalp file (bads merged) |
-| geirnaert2025 [validation_ear] | 15 | 14.0 | low | low:0.50; mlr:FAIL 0.00; bs:FAIL 0.07; coh:0.71; cohHF:FAIL 0.07 | eeg:+0.5 [-13.1, +19.4] (14/14) | eeg:+10.0 [-80.6, +95.8] (10/14) | eeg:edge (median subj -9.7, 13/14) | +29 [-327, +282] (n=13) / +21 [+6, +110] (n=13) | ear-EEG file, original reference; 6 trials with every ear channel bad |
-| guilleminot2021 | 18 | 21.0 | mlr | low:1.00; mlr:0.17; bs:FAIL 0.00; coh:1.00; cohHF:0.11 | eeg:-3.5 [-7.6, +6.7] (15/18) | eeg:+12.0 [-16.1, +93.1] (15/18) | eeg:-14.1 [-16.7, +16.8] (18/18) | -16 [-90, +84] (n=18) / -16 [-25, +10] (n=18) | 72 tactile-only trials have no audio (skipped) |
-| gwilliams2023 | 10 | 18.9 | brainstem | low:1.00; mlr:1.00; bs:1.00; coh:1.00; cohHF:1.00 | meg:edge | meg:-19.6 [-33.6, -0.5] (9/10) | meg:+16.0 [+15.0, +16.6] (10/10) | +58 [-58, +140] (n=10) / -1 [-9, -1] (n=10) | 10 seeded subj, mag (a 3-job run was OOM-killed) |
-| gwilliams2023 [validation_all] | 27 | 51.4 | brainstem | low:1.00; mlr:1.00; bs:1.00; coh:1.00; cohHF:1.00 | meg:edge (median subj -19.7, 1/27) | meg:-11.1 [-19.2, -3.3] (26/27) | meg:+14.8 [+13.2, +16.4] (27/27) | +10 [-39, +77] (n=27) / -1 [-2, +0] (n=27) | all 27, mag |
-| jehn2025_ci | 24 | 17.8 | brainstem | low:0.92; mlr:0.83; bs:0.83; coh:1.00; cohHF:1.00 | eeg:-2.8 [-13.8, -1.3] (24/24) | eeg:-60.7 [-68.8, -50.4] (22/24) | eeg:edge (median subj -17.2, 16/24) | +61 [+32, +95] (n=24) / +3 [+1, +21] (n=24) | 30-250 Hz pass = implant stimulus artefact (notes) |
-| jehn2025_hi | 29 | 21.5 | low | low:0.86; mlr:FAIL 0.14; bs:FAIL 0.03; coh:1.00; cohHF:0.17 | eeg:+1.6 [-15.4, +13.3] (24/29) | eeg:+20.9 [+4.0, +45.9] (28/29) | eeg:-12.4 [-19.7, -8.4] (23/29) | +118 [-11, +295] (n=29) / +8 [-20, +23] (n=29) | mlr fails (first pass mlr) |
-| jehn2025_nh | 28 | 20.7 | mlr | low:0.68; mlr:0.07; bs:FAIL 0.04; coh:0.89; cohHF:0.32 | eeg:-17.1 [-19.6, +9.1] (22/28) | eeg:-2.6 [-10.5, +97.3] (19/28) | eeg:-10.1 [-17.7, +17.9] (19/28) | +149 [-111, +496] (n=28) / +20 [-6, +31] (n=28) |  |
-| li2022 | 17 | 10.9 | low | low:0.88; mlr:FAIL 0.18; bs:FAIL 0.06; coh:1.00; cohHF:FAIL 0.06 | eeg:edge (median subj +1.3, 14/17) | eeg:edge (median subj +70.9, 13/17) | eeg:+16.7 [-11.6, +19.5] (14/17) | -89 [-1005, +332] (n=17) / -6 [-70, +64] (n=17) | offsets at the search edge |
-| li2025 | 30 | 12.4 | none | mlr:FAIL 0.07; bs:FAIL 0.03; coh:0.93; cohHF:FAIL 0.00 | meg:+5.2 [-0.4, +11.2] (28/30) | meg:n/a | meg:+19.2 [-7.8, +19.7] (24/30) | not estimable / not estimable | 1 trial per subject: low tier not computable (first pass: segment validation + HFC); coherence 0.93 subj; mag, no HFC |
-| schueller2024 | 30 | 18.4 | brainstem | low:0.93; mlr:0.20; bs:0.83; coh:0.93; cohHF:0.97 | meg:+12.8 [+11.5, +14.2] (29/30) | meg:+51.0 [+44.5, +56.1] (29/30) | meg:-0.4 [-1.2, +0.4] (28/30) | -25 [-100, +97] (n=30) / +2 [-6, +9] (n=30) | 30 seeded subj, mag; first MEG template (30 seeded subj) |
-| schueller2024 [validation_all] | 58 | 35.6 | brainstem | low:0.93; mlr:0.24; bs:0.84; coh:0.95; cohHF:0.86 | meg:+12.9 [+12.1, +13.8] (56/58) | meg:+52.8 [+47.6, +57.2] (57/58) | meg:-0.0 [-0.6, +0.6] (54/58) | -19 [-84, +59] (n=58) / +5 [-1, +12] (n=58) | all 58, mag: MEG template source (final) |
-| thornton2025 | 19 | 14.9 | low | low:0.53; mlr:FAIL 0.00; bs:FAIL 0.16; coh:0.79 | eeg:n/a | eeg:-25.4 [-97.5, +86.4] (13/19) | eeg:n/a | -104 [-627, +942] (n=19) / +18 [-86, +39] (n=19) | 256 Hz, original FT7 reference; tiers above low nominal; pilot_default standardised copy |
-| wang2026 | 18 | 18.6 | low | low:0.89; mlr:FAIL 0.06; bs:FAIL 0.11; coh:1.00; cohHF:0.33 | eeg:edge (median subj +2.3, 17/18) | eeg:+21.4 [-97.7, +52.1] (11/18) | eeg:+8.6 [-13.3, +15.7] (15/18) | -244 [-563, +136] (n=18) / -4 [-14, +7] (n=18) | 179 passive-block trials have no stimulus |
-| weissbart2019 | 13 | 8.5 | brainstem | low:0.85; mlr:0.62; bs:0.62; coh:0.92; cohHF:0.92 | eeg:-11.4 [-13.0, -0.6] (13/13) | eeg:+29.4 [+11.2, +46.7] (12/13) | eeg:edge (median subj -11.3, 4/13) | +77 [-528, +306] (n=13) / -23 [-59, -11] (n=13) | 193/194 trials (1 sink failure); 30-250 Hz offset bimodal |
-| zhang2023 | 21 | 13.8 | low | low:0.14; mlr:FAIL 0.05; bs:0.24; coh:0.33 | eeg:n/a | eeg:-71.7 [-95.5, +97.2] (15/21) | eeg:n/a | -961 [-1732, -266] (n=21) / -21 [-53, -4] (n=21) | 128 Hz, default shipped timing; brainstem 'pass' nominal; within-trial drift reflects the known timing errors |
-| zhang2025 | 66 | 27.4 | low | low:0.23; mlr:FAIL 0.03; bs:FAIL 0.03; coh:0.29 | eeg:n/a | eeg:+95.8 [+1.7, +97.4] (48/66) | eeg:n/a | +1229 [-83, +3607] (n=66) / -12 [-27, +17] (n=65) | 125 Hz |
+| dataset | subj | h | tier (was) | checks (frac subj) | offset vs accou2023 30-250 Hz | 0.5-8 Hz | vs schueller2024 30-250 Hz | drift within / trend (ppm) | review | interp | errors / skipped |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| accou2023 [validation_all] | 81 | 147.8 | brainstem | low:0.97; mlr:0.64; bs:0.35; coh:0.99; cohHF:0.86 | eeg:-0.0 [-0.6, +0.6] (72/81) | eeg:-0.0 [-7.9, +7.6] (73/80) | eeg:-12.6 [-13.4, -11.8] (63/81) | -2 [-14, +10] (n=80) / -0 [-1, +1] (n=78) | OK | no | 0 / 0 |
+| armeni2022 | 3 | 7.7 | mlr (brainstem); artefact: brainstem | low:1.00; mlr:1.00; bs:1.00; coh:1.00; cohHF:1.00 | meg:+8.7 [+7.1, +9.0] (2/3) | meg:+0.7 [-13.8, +11.8] (3/3) | meg:edge (median subj -14.0, 2/3) | -8 [-36, -1] (n=3) / -4 [-5, -3] (n=3) | OK-weak | no | 0 / 0 |
+| brennan2018 | 45 | 8.9 | mlr | low:0.40; mlr:0.24; bs:FAIL 0.16; coh:0.58; cohHF:0.76 | eeg:edge (median subj -2.4, 37/45) | eeg:-13.8 [-31.2, +4.5] (39/45) | eeg:-13.9 [-17.7, +10.1] (31/45) | -969 [-2955, -179] (n=45) / -92 [-164, +28] (n=45) | OK-weak | yes | 0 / 0 |
+| brodbeck2018 | 26 | 10.4 | low (brainstem) | low:1.00; coh:1.00 | meg:n/a | meg:-4.2 [-21.2, +10.0] (23/26) | meg:n/a | -20 [-345, +259] (n=26) / -12 [-19, +12] (n=26) | OK | yes | 0 / 0 |
+| broderick2019_natural_openneuro | 19 | 19.2 | brainstem | low:0.89; mlr:0.63; bs:0.37; coh:0.89; cohHF:0.89 | eeg:+0.7 [-0.5, +2.1] (18/19) | eeg:+38.2 [+17.6, +72.7] (15/19) | eeg:-13.1 [-14.6, -11.7] (14/19) | +29 [-71, +156] (n=19) / +1 [-16, +4] (n=19) | OK | no | 0 / 0 |
+| calderondepalma2023 | 13 | 16.5 | low | low:0.92; coh:1.00 | eeg:n/a | eeg:-24.1 [-93.5, +95.7] (10/13) | eeg:n/a | +71 [+10, +167] (n=13) / -1 [-14, +11] (n=13) | OK | yes | 0 / 325 |
+| das2019 | 16 | 20.6 | low | low:0.94; coh:1.00 | eeg:n/a | eeg:+97.3 [+80.3, +99.3] (10/16) | eeg:n/a | +53 [-10, +354] (n=16) / +8 [-13, +33] (n=16) | OK-weak | no | 0 / 0 |
+| diliberto2020 | 20 | 26.9 | brainstem | low:1.00; mlr:0.65; bs:0.20; coh:0.95; cohHF:0.70 | eeg:+10.1 [+8.9, +12.8] (20/20) | eeg:+89.2 [-33.2, +97.4] (17/20) | eeg:-3.0 [-4.1, -1.4] (18/20) | -59 [-95, +3] (n=20) / +9 [-1, +14] (n=20) | OK | no | 0 / 0 |
+| diliberto2023 | 64 | 15.3 | low | low:0.34; coh:0.56 | eeg:n/a | eeg:-41.8 [-96.4, +20.5] (45/64) | eeg:n/a | -297 [-3023, +2094] (n=64) / -192 [-271, +58] (n=51) | BAD-FIT | yes | 0 / 0 |
+| etard2019 [validation_v2] | 20 | 31.4 | brainstem | low:0.85; mlr:0.70; bs:0.50; coh:1.00; cohHF:0.80 | eeg:-8.9 [-11.0, +2.9] (19/20) | eeg:+58.6 [-21.4, +77.4] (19/20) | eeg:edge (median subj -9.9, 12/20) | +49 [-254, +222] (n=20) / -6 [-16, +7] (n=20) | OK | yes | 0 / 0 |
+| fuglsang2018 | 18 | 17.5 | low | low:0.94; mlr:FAIL 0.17; bs:0.06; coh:0.94; cohHF:0.44 | eeg:-11.9 [-13.5, +19.0] (17/18) | eeg:+12.8 [+2.8, +34.7] (14/18) | eeg:-17.4 [-19.2, +12.6] (13/18) | +845 [-432, +1756] (n=18) / -17 [-29, +5] (n=18) | OK | no | 0 / 0 |
+| fuglsang2020 | 44 | 30.1 | brainstem | low:1.00; mlr:0.77; bs:0.20; coh:1.00; cohHF:0.93 | eeg:+4.8 [+3.6, +5.6] (43/44) | eeg:+28.7 [+21.2, +35.5] (42/44) | eeg:-7.8 [-9.3, -6.6] (40/44) | +202 [+24, +367] (n=44) / -7 [-24, +15] (n=44) | OK | yes | 0 / 0 |
+| fuglsang2020 [validation_ear] | 19 | 13.0 | low | low:0.95; mlr:FAIL 0.16; bs:FAIL 0.21; coh:0.95; cohHF:0.32 | eeg:-15.0 [-16.7, +6.4] (18/19) | eeg:+15.4 [-65.1, +25.8] (15/19) | eeg:edge (median subj -6.4, 10/19) | +538 [-700, +1469] (n=19) / -8 [-24, +6] (n=19) | OK | yes | 0 / 0 |
+| gao2024 | 48 | 31.3 | low (brainstem) | low:1.00; coh:1.00 | meg:n/a | meg:-14.0 [-25.4, -5.4] (31/48) | meg:n/a | -70 [-627, +335] (n=48) / -15 [-25, -2] (n=48) | OK | yes | 0 / 0 |
+| geirnaert2025 | 15 | 15.0 | low | low:0.87; mlr:FAIL 0.07; bs:0.07; coh:1.00; cohHF:0.27 | eeg:-19.7 [-19.7, +12.7] (12/15) | eeg:+30.2 [+6.3, +89.1] (14/15) | eeg:+15.1 [-12.5, +19.0] (11/15) | +3 [-172, +81] (n=15) / -2 [-17, +33] (n=15) | OK | no | 0 / 0 |
+| geirnaert2025 [validation_ear] | 15 | 14.0 | low | low:0.50; mlr:FAIL 0.00; bs:FAIL 0.07; coh:0.71; cohHF:FAIL 0.07 | eeg:+0.5 [-13.1, +19.4] (14/14) | eeg:+10.0 [-80.6, +95.8] (10/14) | eeg:edge (median subj -9.7, 13/14) | +29 [-327, +282] (n=13) / +21 [+6, +110] (n=13) | BAD-FIT | no | 6 / 0 |
+| guilleminot2021 | 18 | 21.0 | mlr | low:1.00; mlr:0.17; bs:FAIL 0.00; coh:1.00; cohHF:0.11 | eeg:-3.5 [-7.6, +6.7] (15/18) | eeg:+12.0 [-16.1, +93.1] (15/18) | eeg:-14.1 [-16.7, +16.8] (18/18) | -16 [-90, +84] (n=18) / -16 [-25, +10] (n=18) | OK | no | 0 / 72 |
+| gwilliams2023 [validation_all] | 27 | 51.4 | mlr (brainstem); artefact: brainstem | low:1.00; mlr:1.00; bs:1.00; coh:1.00; cohHF:1.00 | meg:edge (median subj -19.7, 1/27) | meg:-11.1 [-19.2, -3.3] (26/27) | meg:+14.8 [+13.2, +16.4] (27/27) | +10 [-39, +77] (n=27) / -1 [-2, +0] (n=27) | OK | no | 0 / 0 |
+| harshaiyahav2025 | 23 | 6.6 | low (brainstem) | low:0.70; coh:0.87 | eeg:n/a | eeg:+20.9 [-85.3, +32.3] (22/23) | eeg:n/a | +542 [-1619, +2150] (n=23) / -100 [-143, +60] (n=23) | OK-weak | yes | 0 / 0 |
+| hassan2026 | 16 | 13.8 | low | low:0.75; mlr:FAIL 0.06; bs:FAIL 0.06; coh:1.00; cohHF:FAIL 0.06 | eeg:+6.7 [-18.1, +15.2] (14/16) | eeg:-30.0 [-82.3, +41.2] (12/16) | eeg:+4.5 [-2.6, +17.7] (13/16) | +140 [-2336, +2548] (n=16) / +3 [-30, +20] (n=16) | OK-weak | yes | 0 / 0 |
+| jehn2025_ci | 24 | 17.8 | mlr (brainstem); artefact: brainstem | low:0.92; mlr:0.83; bs:0.83; coh:1.00; cohHF:1.00 | eeg:-2.8 [-13.8, -1.3] (24/24) | eeg:-60.7 [-68.8, -50.4] (22/24) | eeg:edge (median subj -17.2, 16/24) | +61 [+32, +95] (n=24) / +3 [+1, +21] (n=24) | OK-weak | no | 0 / 0 |
+| jehn2025_hi | 29 | 21.5 | low | low:0.86; mlr:FAIL 0.14; bs:FAIL 0.03; coh:1.00; cohHF:0.17 | eeg:+1.6 [-15.4, +13.3] (24/29) | eeg:+20.9 [+4.0, +45.9] (28/29) | eeg:-12.4 [-19.7, -8.4] (23/29) | +118 [-11, +295] (n=29) / +8 [-20, +23] (n=29) | OK | no | 0 / 0 |
+| jehn2025_nh | 28 | 20.7 | mlr | low:0.68; mlr:0.07; bs:FAIL 0.04; coh:0.89; cohHF:0.32 | eeg:-17.1 [-19.6, +9.1] (22/28) | eeg:-2.6 [-10.5, +97.3] (19/28) | eeg:-10.1 [-17.7, +17.9] (19/28) | +149 [-111, +496] (n=28) / +20 [-6, +31] (n=28) | OK-weak | no | 0 / 0 |
+| karunathilake2023_aging | 34 | 12.7 | low | low:1.00; coh:1.00 | eeg:n/a | eeg:+15.7 [+9.4, +21.9] (34/34) | eeg:n/a | -18 [-55, +117] (n=34) / +22 [+1, +37] (n=34) | not reviewed | yes | 0 / 0 |
+| kulasingham2020 | 40 | 4.0 | low | low:0.88; mlr:FAIL 0.07; bs:0.65; coh:1.00; cohHF:0.78 | meg:+15.6 [+14.6, +16.6] (36/40) | meg:-0.8 [-14.9, +12.1] (37/40) | meg:+2.3 [+1.0, +3.2] (35/40) | +145 [-446, +512] (n=40) / -44 [-83, -23] (n=38) | OK | yes | 0 / 0 |
+| kulasingham2021 | 22 | 10.5 | low (brainstem) | low:1.00; coh:1.00 | meg:n/a | meg:-85.9 [-96.9, -34.3] (17/22) | meg:n/a | -52 [-434, +755] (n=22) / +14 [-16, +33] (n=22) | OK | yes | 48 / 0 |
+| levy2024 | 49 | 17.4 | low | low:0.73; coh:0.94 | eeg:n/a | eeg:+23.9 [+13.7, +39.5] (45/49) | eeg:n/a | -326 [-2173, +1538] (n=49) / -5 [-52, +24] (n=49) | OK | yes | 0 / 0 |
+| li2022 | 17 | 10.9 | low | low:0.88; mlr:FAIL 0.18; bs:FAIL 0.06; coh:1.00; cohHF:FAIL 0.06 | eeg:edge (median subj +1.3, 14/17) | eeg:edge (median subj +70.9, 13/17) | eeg:+16.7 [-11.6, +19.5] (14/17) | -89 [-1005, +332] (n=17) / -6 [-70, +64] (n=17) | OK-weak | no | 0 / 0 |
+| li2025 | 30 | 12.4 | low | low:0.73; mlr:FAIL 0.07; bs:FAIL 0.03; coh:0.93; cohHF:FAIL 0.00 | meg:+5.4 [-3.7, +13.1] (28/30) | meg:+45.9 [-24.2, +57.1] (30/30) | meg:edge (median subj +4.8, 24/30) | -92 [-128, -19] (n=25) / not estimable | not reviewed (validated after the review) | yes | 0 / 0 |
+| marion2021 | 21 | 7.2 | none | low:FAIL 1.00; coh:1.00 | eeg:n/a | eeg:+70.1 [-25.4, +77.5] (21/21) | eeg:n/a | -419 [-689, +227] (n=21) / +5 [-15, +27] (n=21) | not reviewed | yes | 0 / 0 |
+| miran2020 | 1 | 0.1 | none | low:FAIL 0.00; mlr:FAIL 0.00; bs:1.00; coh:1.00; cohHF:1.00 | meg:+17.5 (1/1) | meg:+20.6 (1/1) | meg:-4.1 (1/1) | not estimable / not estimable | BAD-FIT | yes | 0 / 0 |
+| miran2020b | 7 | 0.7 | low | low:1.00; coh:1.00 | meg:n/a | meg:-10.5 [-21.9, +0.5] (6/7) | meg:n/a | +153 [-238, +354] (n=7) / -69 [-136, -18] (n=7) | OK | yes | 0 / 0 |
+| momenian2024 | 51 | 15.8 | low | low:0.76; mlr:FAIL 0.06; bs:FAIL 0.04; coh:0.92; cohHF:FAIL 0.12 | eeg:+14.1 [-16.7, +17.2] (40/51) | eeg:+12.4 [-98.1, +21.8] (36/50) | eeg:+1.2 [-5.4, +14.5] (44/51) | -57 [-106, +5] (n=42) / +6 [-9, +31] (n=43) | OK | yes | 0 / 0 |
+| narayanan2021 | 30 | 13.2 | low | low:0.80; mlr:FAIL 0.10; bs:FAIL 0.03; coh:0.83; cohHF:0.20 | eeg:+3.0 [-11.6, +14.8] (26/30) | eeg:+30.2 [-8.9, +47.6] (26/30) | eeg:-10.9 [-18.1, +1.5] (24/30) | -57 [-169, +51] (n=30) / -8 [-34, +53] (n=27) | not reviewed (validated after the review) | yes | 0 / 0 |
+| nguyen2025 | 24 | 12.1 | mlr | low:0.79; mlr:0.17; bs:FAIL 0.00; coh:0.79; cohHF:0.21 | eeg:+1.1 [-14.3, +6.9] (23/24) | eeg:+47.2 [-85.8, +59.3] (21/24) | eeg:-11.5 [-18.3, +19.2] (17/24) | +1022 [-33, +3070] (n=24) / -27 [-62, +6] (n=24) | OK | yes | 0 / 0 |
+| nguyen2025 [validation_ear] | 24 | 11.6 | none | low:FAIL 0.26; mlr:0.22; bs:FAIL 0.13; coh:0.48; cohHF:0.17 | eeg:-7.7 [-9.4, +5.0] (22/23) | eeg:+59.5 [+35.2, +94.0] (16/23) | eeg:edge (median subj -2.7, 12/23) | -44 [-3581, +2273] (n=23) / +22 [-20, +73] (n=23) | BAD-FIT | yes | 60 / 0 |
+| peng2026 | 30 | 26.3 | low | low:0.40; coh:0.53 | eeg:n/a | eeg:-8.0 [-53.9, +10.8] (23/30) | eeg:n/a | +66 [-461, +405] (n=30) / -15 [-31, -2] (n=30) | BAD-FIT | yes | 0 / 0 |
+| rogachev2024 | 52 | 10.9 | low | low:0.81; mlr:FAIL 0.00; bs:FAIL 0.00; coh:0.81; cohHF:FAIL 0.04 | eeg:-5.1 [-12.4, +14.3] (39/52) | eeg:+57.8 [+39.2, +87.1] (48/52) | eeg:-19.8 [-19.7, +11.2] (33/52) | +56 [-62, +130] (n=38) / not estimable | OK | yes | 0 / 0 |
+| rotaru2024 | 13 | 16.5 | low | low:1.00; coh:1.00 | eeg:n/a | eeg:-14.1 [-27.7, +72.4] (13/13) | eeg:n/a | -6 [-34, +42] (n=13) / -4 [-9, +17] (n=13) | OK | yes | 0 / 0 |
+| rotaru2026 | 11 | 14.4 | mlr | low:0.82; mlr:0.36; bs:FAIL 0.18; coh:0.91; cohHF:0.73 | eeg:+4.8 [+2.9, +6.2] (11/11) | eeg:-0.2 [-57.2, +83.5] (7/11) | eeg:-8.4 [-10.7, -5.5] (9/11) | -84 [-235, +104] (n=11) / -4 [-8, +18] (n=11) | OK | yes | 0 / 0 |
+| schueller2024 [validation_all] | 58 | 35.6 | brainstem | low:0.93; mlr:0.24; bs:0.84; coh:0.95; cohHF:0.86 | meg:+12.9 [+12.1, +13.8] (56/58) | meg:+52.8 [+47.6, +57.2] (57/58) | meg:-0.0 [-0.6, +0.6] (54/58) | -19 [-84, +59] (n=58) / +5 [-1, +12] (n=58) | OK | no | 0 / 0 |
+| thornton2025 | 19 | 14.9 | low | low:0.53; coh:0.79 | eeg:n/a | eeg:-25.4 [-97.5, +86.4] (13/19) | eeg:n/a | -104 [-627, +942] (n=19) / +18 [-86, +39] (n=19) | OK-weak | no | 0 / 0 |
+| vanheusden2020 | 20 | 16.1 | mlr | low:1.00; mlr:0.60; bs:FAIL 0.00; coh:1.00; cohHF:0.30 | eeg:+10.7 [-0.1, +14.5] (18/20) | eeg:+55.6 [+34.3, +73.2] (17/20) | eeg:-10.3 [-15.3, -0.6] (17/20) | +65 [+23, +105] (n=20) / +3 [-1, +23] (n=20) | not reviewed (validated after the review) | yes | 0 / 0 |
+| varano2022 | 19 | 17.5 | low | low:0.95; mlr:FAIL 0.00; bs:FAIL 0.00; coh:1.00; cohHF:0.21 | eeg:+17.2 [-17.7, +19.0] (16/19) | eeg:+11.3 [-13.4, +51.5] (15/19) | eeg:-6.4 [-16.6, +15.4] (16/19) | +255 [-187, +535] (n=19) / +3 [-9, +8] (n=19) | not reviewed (validated after the review) | yes | 0 / 475 |
+| wang2025 | 26 | 16.9 | low | low:0.44; mlr:FAIL 0.00; bs:0.12; coh:0.77; cohHF:FAIL 0.00 | eeg:-9.0 [-18.5, +19.1] (23/26) | eeg:edge (median subj +45.5, 13/25) | eeg:edge (median subj -1.2, 21/26) | +87 [-45, +181] (n=20) / -37 [-83, +7] (n=22) | BAD-FIT | yes | 0 / 0 |
+| wang2026 | 18 | 18.6 | low | low:0.89; mlr:FAIL 0.06; bs:FAIL 0.11; coh:1.00; cohHF:0.33 | eeg:edge (median subj +2.3, 17/18) | eeg:+21.4 [-97.7, +52.1] (11/18) | eeg:+8.6 [-13.3, +15.7] (15/18) | -244 [-563, +136] (n=18) / -4 [-14, +7] (n=18) | OK | no | 0 / 179 |
+| weissbart2019 [validation_v2] | 13 | 8.6 | brainstem | low:0.85; mlr:0.62; bs:0.62; coh:0.92; cohHF:0.92 | eeg:-11.5 [-13.0, -0.4] (13/13) | eeg:+27.5 [+8.4, +45.5] (13/13) | eeg:edge (median subj -10.6, 4/13) | +66 [-545, +279] (n=13) / -23 [-59, -7] (n=13) | OK | yes | 0 / 0 |
+| winchester2026 | 31 | 31.2 | low | low:0.68; coh:0.97 | eeg:n/a | eeg:+25.1 [-79.8, +31.7] (27/31) | eeg:n/a | +163 [-37, +352] (n=31) / -3 [-41, +28] (n=31) | not reviewed | yes | 0 / 0 |
+| zhang2023 | 21 | 13.8 | low | low:0.14; coh:0.33 | eeg:n/a | eeg:-71.7 [-95.5, +97.2] (15/21) | eeg:n/a | -961 [-1732, -266] (n=21) / -21 [-53, -4] (n=21) | BAD-FIT | no | 0 / 0 |
+| zhang2025 | 66 | 27.4 | low | low:0.23; coh:0.29 | eeg:n/a | eeg:+95.8 [+1.7, +97.4] (48/66) | eeg:n/a | +1229 [-83, +3607] (n=66) / -12 [-27, +17] (n=65) | BAD-FIT | no | 0 / 0 |
 
-Stopped by storage (tmp 914 GB after pruning, above the ~900 GB restart line): peng2026 and the rest of the
-incorporated list (incl. the large libribrain100, kern2022, chen2026, bentum2023, polonenko*, stoll2025, shan2024) are
-still to do. Issues found: the default sink fails trials whose annotations run past the EEG (weissbart2019,
-etard2019); the validator needs one channel set per subject (per-run bads, two montages per subject: run with bads
-merged / per ns_type, `tmp/review/scripts/run2/v2validate_sel.py`).
+Still to do in run 2 (queues running 2026-11-28 evening, stopped for new starts at 22:00 by the storage window;
+see HANDOVER.md): karunathilake2025, presacco2016, karunathilake2023, chen2023, kern2022, wang2022, habersetzer2025,
+polonenko2021/2024/2025/2026, shan2024, broderick2019_natural/_av/_cocktail (Dryad CND), brodbeck2022, pkueeg2025,
+yang2026_en/_ru, stoll2025 (+_cortex), bentum2023, chen2026, libribrain100; not queued: holtze2021 (multi-key download
+with an adaptor option), straetmans2021 (no stimulus), piazza2025_l1l/_l2l (no download entry). marion2021 appears in
+the table from another session's run.
 
 ## Done
 | repo name | sheet id | branch | tier | alignment | data | notes |
