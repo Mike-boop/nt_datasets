@@ -104,6 +104,17 @@ before closing a dataset. Add new lessons here, not in the handover.
 - **Speech in noise** gives ~-15 ms DNN offsets even with measured onsets: that is response latency, not a timing
   error.
 
+- **The validator needs one channel set per subject.** Per-run bads (broderick2019_natural_openneuro, ds004408) or
+  two montages of one subject in separate files (geirnaert2025 scalp + ear-EEG) make most trials fail with "channels
+  differ": validate per ns_type and with bads merged per subject (`tmp/review/scripts/run2/v2validate_sel.py`,
+  `v2validate_mergedbads.py`). Check the trial error counts in `validation.json`, not only the summary.
+- **Tiers above `low` are nominal below ~500 Hz.** At 128 Hz zhang2023 "passes" the 30-250 Hz tier in 5/21 subjects;
+  read the tier together with the data rate.
+- **Offsets against a template (run 2): trust the 30-250 Hz estimate, not the 0.5-8 Hz one.** The 0.5-8 Hz GFP is
+  broad, so its cross-correlation often lands near the ±100 ms search edge (das2019, li2022, zhang2025); the
+  30-250 Hz Hilbert-envelope GFP gives ±1-2 ms CIs where the brainstem tier passes (broderick2019_natural_openneuro +0.7 ms
+  vs accou2023); where it fails the CI is bimodal.
+
 ## Data size
 - **Estimate the output size from one written trial** before a pilot or full run: chen2023's pilot was 80 GB, not
   the 21 GB guessed.
@@ -129,3 +140,13 @@ before closing a dataset. Add new lessons here, not in the handover.
 - **The downloader's `extract_archives=True` deletes the zips** after extraction (chen2026 backup).
 - **A shared git index in a worktree** lets another session's staged files slip into your commit (ea493e7). Commit
   with explicit paths.
+- **Never edit a bash script while an instance of it runs**: bash reads scripts as it goes, so the running copy
+  executes whatever text now sits at its old offset. Copy it to a new name instead (run 2 queue.sh).
+- **`ps | awk '/pattern/' | xargs kill` also matches your own shell** when the pattern's text appears in the command
+  you are running (e.g. a script name passed as an argument in the same command): it killed the tool's shell. Put
+  launches in a script file, or select the pid first and kill it in a separate command.
+- **`pathlib.Path.glob("*.zip")` also returns dot-files**: empty marker files named `.extracted_<zip>` broke the
+  re-run of an extraction (run 2 fetch_woody.sh).
+- **The default sink fails trials whose annotations run past the end of the EEG** (pybv: "events: at least one
+  onset sample is not in range of data"): weissbart2019 1/194 and etard2019 49/672 trials in run 2 (2026-11-28).
+  Not fixed yet (sink or adaptors should clip annotations to the trial).
