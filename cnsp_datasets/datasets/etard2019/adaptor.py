@@ -32,6 +32,9 @@ class Etard2019Adaptor(BaseAdaptor):
     start, joined by '+') when a stream does not start at the trial start: the padding is part of the content, and
     one name must always mean one content (notes.md).
     lb/mb/hb = low/medium/high babble level, i.e. high/medium/low SNR (measured per run, `snr_db`).
+    Trial numbers are unique per session: 10 * the task's position in _TASKS + the BIDS run (english: clean 11-14,
+    lb 21-24, mb 31-34, hb 41-44, fM 51-54, fW 61-64; dutch likewise). The BIDS run alone repeats across tasks and
+    made trials share a file name (the presentation order is not in the release).
     """
 
     _COND_MAP = {  # (session, task) -> standardised condition
@@ -47,6 +50,7 @@ class Etard2019Adaptor(BaseAdaptor):
         ("dutch", "hb"): "foreign_lowSNR",
     }
     _SESSION = {"english": 1, "dutch": 2}
+    _TASKS = ("clean", "lb", "mb", "hb", "fM", "fW")
 
     def parse(self) -> Iterable[TrialRecord]:
         for events_path in self.sorted_glob(self.download_dir, "sub-*/ses-*/eeg/*_events.tsv"):
@@ -70,7 +74,7 @@ class Etard2019Adaptor(BaseAdaptor):
             yield TrialRecord(
                 subject=subject,
                 session=self._SESSION[ses],
-                trial=run,
+                trial=10 * (self._TASKS.index(task) + 1) + run,
                 condition=condition,
                 ns_type="eeg",
                 stimulus=stimuli,

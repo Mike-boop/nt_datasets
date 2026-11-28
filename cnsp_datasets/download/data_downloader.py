@@ -28,6 +28,8 @@ def _retry_delay(error, attempt):
     retry_after = getattr(error, "retry_after", None)
     if getattr(error, "status", None) in (429, 503) and retry_after and retry_after.isdigit():
         return min(int(retry_after), MAX_RETRY_AFTER)
+    if getattr(error, "status", None) == 429:  # rate-limited without Retry-After (OSF): back off for minutes
+        return min(30 * 2 ** (attempt - 1), MAX_RETRY_AFTER) + random.uniform(0, 1)
     return min(2 ** attempt, 60) + random.uniform(0, 1)
 
 
@@ -251,6 +253,7 @@ class DataDownloader:
 
         self._print_summary(results)
         print(f"Download log: {self.log_path}")
+        return counts
 
     def _open_log(self):
         """Open the log for appending, writing the header if the file is new."""

@@ -413,3 +413,15 @@ def test_clip_annotations_helper():
     n_b = int(clipped.annotations.duration[1] * 500) + clipped.time_as_index(3.999)[0]
     assert n_b <= raw.n_times  # pybv's onset + duration rule
     assert len(raw.annotations) == 3  # the input is not modified
+
+
+def test_two_trials_with_the_same_file_name_fail_instead_of_being_skipped(tmp_path):
+    a = TrialRecord(1, 1, 1, "quiet", "eeg", _stims(1)[:1], _eeg)
+    b = TrialRecord(1, 1, 1, "noise", "eeg", _stims(2)[:1], _eeg)  # same subject/session/trial, other condition
+    sink = ds.DefaultSink(tmp_path, dataset_name="toy", default_task="speech_in_quiet")
+    assert sink.save_record(a)
+    assert not sink.save_record(b) and len(sink.failed) == 1
+    resumed = ds.DefaultSink(tmp_path, dataset_name="toy", default_task="speech_in_quiet")
+    assert not resumed.save_record(b) and len(resumed.failed) == 1  # on resume too
+    assert resumed.save_record(a) and len(resumed.failed) == 1  # the trial already written is skipped, no error
+    assert resumed.n_skipped == 1

@@ -269,6 +269,7 @@ class DefaultSink:
         self.overwrite = overwrite
         self.preprocessing = preprocessing
         self.n_saved = 0
+        self._written: Dict[str, str] = {}  # neural file written in this run -> condition (clash check)
         self.n_skipped = 0
         self.failed: List[str] = []
         self._stimuli: Dict[tuple, Dict[str, Any]] = {}
@@ -354,7 +355,17 @@ class DefaultSink:
         out_dir = ses_dir / datatype
         neural = out_dir / f"{stem}_{datatype}.{DATATYPES[datatype]}"
         split = out_dir / f"{stem}_split-01_{datatype}.fif"
+        name = f"{datatype}/{neural.name}"
+        scans = ses_dir / f"sub-{sub}_ses-{ses}_scans.tsv"
+        if name in self._written:
+            raise ValueError(f"{name}: two trials map to this file (conditions {self._written[name]!r} and "
+                             f"{record.condition!r}); give each a unique (subject, session, task, montage, trial)")
         if (neural.exists() or split.exists()) and not self.overwrite:
+            if scans.exists():  # resume: the file must hold this trial, not another one with the same name
+                row = _read_tsv(scans).set_index("filename")
+                if name in row.index and row.loc[name, "condition"] != str(record.condition):
+                    raise ValueError(f"{name} holds condition {row.loc[name, 'condition']!r}, not "
+                                     f"{record.condition!r}: two trials map to this file name")
             return False
 
         raw = record.neural_data
@@ -374,8 +385,9 @@ class DefaultSink:
         if datatype in ("eeg", "ieeg"):
             self._electrodes(raw, out_dir, sub, ses, acq, datatype)
         self._scans_json(factor_types)
-        _upsert_tsv(ses_dir / f"sub-{sub}_ses-{ses}_scans.tsv",
-                    {"filename": f"{datatype}/{neural.name}", "trial": int(record.trial),
+        self._written[name] = str(record.condition)
+        _upsert_tsv(scans,
+                    {"filename": name, "trial": int(record.trial),
                      "condition": record.condition, "task": task, "ns_type": record.ns_type, **record.factors},
                     key="filename")
         _upsert_tsv(self.root / "participants.tsv",

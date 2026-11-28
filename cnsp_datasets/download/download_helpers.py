@@ -91,6 +91,13 @@ def _split_zip_parts(zip_path):
     return parts
 
 
+def is_macos_metadata(member):
+    """True for macOS archive metadata (`__MACOSX/...`, AppleDouble `._*`): never data, and it duplicates folder names
+    (brodbeck2018 and kulasingham2021 subject/stimulus folders, 2026-11-28)."""
+    parts = member.replace("\\", "/").split("/")
+    return "__MACOSX" in parts or parts[-1].startswith("._")
+
+
 def extract_archives(download_dir, recursive=False, keep=False):
     """
     Extract all archives in the specified directory.
@@ -117,7 +124,7 @@ def extract_archives(download_dir, recursive=False, keep=False):
                     done += parts
                 else:
                     with zipfile.ZipFile(file_path, 'r') as zip_ref:
-                        zip_ref.extractall(dirpath)
+                        zip_ref.extractall(dirpath, members=[m for m in zip_ref.namelist() if not is_macos_metadata(m)])
                 print(f"Extracted {filename} to {dirpath}")
                 extracted_dir = os.path.join(dirpath, os.path.splitext(filename)[0])
 
