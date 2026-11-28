@@ -75,17 +75,22 @@ def interpolate_bads(raw, picks):
     return bads
 
 
-def load_neural(record, picks, reference=None, interpolate=None):
+def load_neural(record, picks, reference=None, interpolate=None, subject_bads=()):
     """
     Raw at its native rate, picked and (for EEG) re-referenced; reference is 'average', channel names or None.
     Bad channels among the picks are interpolated first (interpolate: default INTERPOLATE_BADS), so trials with
-    different bads keep the same channel set; bads that cannot be interpolated are left out of the picks and the
-    average reference (MNE keeps them unless told). Explicitly named reference channels are kept.
+    different bads keep the same channel set; bads that cannot be interpolated (no positions, e.g. KIT MEG shipped
+    without geometry) are left out of the picks and the average reference (MNE keeps them unless told), together with
+    subject_bads (the union of the subject's bads over its trials), so every trial of a subject still has the same
+    channels. Explicitly named reference channels are kept.
     """
     raw = record.neural_data_fn()
     raw.load_data(verbose="ERROR")
     if INTERPOLATE_BADS if interpolate is None else interpolate:
         interpolate_bads(raw, picks)
+    picked = set(raw.copy().pick(picks, exclude=[]).ch_names)
+    if picked & set(raw.info["bads"]):  # picked bads left (not interpolable): use the subject's merged bads
+        raw.info["bads"] = sorted((set(raw.info["bads"]) | set(subject_bads)) & set(raw.ch_names))
     ref = None
     if reference == "average":
         ref = raw.copy().pick(picks, exclude="bads").get_data().mean(0)

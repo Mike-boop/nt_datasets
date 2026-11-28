@@ -284,6 +284,57 @@ def test_coherence_rejection_leaves_a_genuine_linear_system_unchanged():
     assert np.abs(on["coh"]).mean() > 0.5
 
 
+def test_offset_against_a_template_recovers_a_known_shift(tmp_path):
+    import json
+    from cnsp_datasets.validate import report
+    from cnsp_datasets.validate.make_templates import build
+    from cnsp_datasets.validate.offset import offsets
+    tiers = ["low", "brainstem"]
+    ref = validate(group_by_subject(_records(n_subjects=3)), picks="eeg", n_jobs=3, tiers=tiers)
+    report.save(ref, tmp_path / "ref.json")
+    templates = {"ref": build(tmp_path / "ref.json", "ref")}
+    assert templates["ref"]["modality"] == "eeg" and templates["ref"]["brainstem"]["n_subjects"] == 3
+    self_off = offsets(ref["subjects"], templates)["eeg"]["ref"]
+    assert abs(self_off["low"]["pooled_ms"]) < 0.05 and abs(self_off["brainstem"]["pooled_ms"]) < 0.05
+    shifted = validate(group_by_subject(_records(offset=0.012, n_subjects=3, seed=1)), picks="eeg", n_jobs=3,
+                       tiers=tiers)
+    off = offsets(shifted["subjects"], templates)["eeg"]["ref"]
+    assert abs(off["low"]["pooled_ms"] - 12) < 5, off["low"]
+    assert abs(off["brainstem"]["pooled_ms"] - 12) < 1, off["brainstem"]
+    lo, hi = off["brainstem"]["ci95_ms"]
+    assert lo <= off["brainstem"]["pooled_ms"] <= hi
+    assert all(abs(v - 12) < 1.5 for v in off["brainstem"]["subjects_ms"].values()), off["brainstem"]
+    json.dumps(off)  # JSON-ready
+
+
+def test_drift_within_and_across_trials():
+    from cnsp_datasets.validate.offset import drift, subject_drift
+    trials = [dict(session=1, trial=i, neural_s=600.0, offset_s=0.001 + 20e-6 * (300 + 600 * i)) for i in range(6)]
+    sub = dict(subject=1, low=dict(drift_ppm=[18.0, 22.0, 20.0, 19.0, None]), trials=trials)
+    d = subject_drift(sub)
+    assert d["within_estimable"] and abs(d["within_ppm"] - 19.5) < 1e-9
+    assert d["trend_estimable"] and abs(d["trend_ppm"] - 20) < 1e-6 and d["trend_se_ppm"] < 1e-3
+    short = dict(subject=2, low=dict(drift_ppm=[1.0]), trials=trials[:2])
+    s = drift([sub, short])
+    assert s["trend"]["n_estimable"] == 1 and not s["subjects"]["2"]["trend_estimable"]
+    assert s["subjects"]["2"]["within_ppm"] is None and s["within"]["median_ppm"] == 19.5
+
+
+def test_hf_coherence_grand_trf_and_four_panel_figure(tmp_path):
+    from cnsp_datasets.validate import report
+    result = validate(group_by_subject(_records(n_subjects=2)), picks="eeg", n_jobs=2,
+                      tiers=["low", "mlr", "brainstem", "coherence", "coherence_hf"])
+    s = result["summary"]
+    assert s["coherence_hf"]["pass"] and s["coherence_hf"]["band"] == [30.0, 200.0], s["coherence_hf"]
+    assert "spectrum" in s["coherence_hf"] and s["coherence"]["pass"]
+    g = s["low"]["grand_trf"]
+    assert g["n_subjects"] == 2 and len(g["trf"]) == 8 and len(g["trf"][0]) == len(g["lags_s"])
+    assert "env" in result["subjects"][0]["brainstem"] and "drift" in s and "offset" in s
+    report.save(result, tmp_path / "validation.json", tmp_path)
+    assert (tmp_path / "validation.png").exists()
+    assert not any(k.startswith("_") for sub in result["subjects"] for k in sub)
+
+
 class _Rec:
     def __init__(self, fn):
         self.neural_data_fn = fn
@@ -319,3 +370,100 @@ def test_bads_without_positions_are_left_out_as_before():
     assert "Cz" not in raw.ch_names and len(raw.ch_names) == 9
     off = load_neural(_Rec(lambda: _smooth_eeg(["Cz"])), "eeg", interpolate=False)
     assert "Cz" not in off.ch_names
+
+
+def test_hf_tiers_not_run_below_min_rate():
+    """At 64 Hz the 30-60 / 30-250 Hz tiers are not run (no trial errors), so the tier ladder stops at low."""
+    records = _records(n_subjects=2)
+    for r in records:
+        r.neural_data_fn = lambda f=r.neural_data_fn: f().resample(64, verbose="ERROR")
+    res = validate(group_by_subject(records), picks="eeg", n_jobs=2)
+    s = res["summary"]
+    assert s["validation_tier"] == "low" and "mlr" not in s and "brainstem" not in s, s
+    assert not any("error" in t for sub in res["subjects"] for t in sub["trials"])
+
+
+def test_unpositioned_bads_fall_back_to_the_subject_union():
+    """Bads that cannot be interpolated (no positions) are merged over the subject, so trials keep one channel set."""
+    import mne
+    from types import SimpleNamespace
+    from cnsp_datasets.validate.load import load_neural
+    info = mne.create_info(["A", "B", "C", "D"], 100.0, "eeg")  # no positions: no interpolation
+    rng = np.random.default_rng(0)
+    trials = []
+    for bad in ("B", "C"):
+        raw = mne.io.RawArray(rng.standard_normal((4, 100)), info, verbose=False)
+        raw.info["bads"] = [bad]
+        trials.append(SimpleNamespace(neural_data_fn=lambda r=raw: r.copy()))
+    out = [load_neural(t, "eeg", "average", subject_bads=["B", "C"]).ch_names for t in trials]
+    assert out == [["A", "D"], ["A", "D"]]
+
+
+def test_cli_selection_by_ns_type_session_and_condition():
+    from cnsp_datasets.validate.__main__ import select
+    from types import SimpleNamespace as N
+    recs = [N(ns_type=t, session=s, condition=c) for t in ("eeg", "ear-eeg") for s in (1, 2, 4) for c in ("story", "rep")]
+    assert len(list(select(recs, "ear-eeg"))) == 6
+    assert len(list(select(recs, None, "1,2", "story"))) == 4
+    assert len(list(select(recs))) == 12
+
+
+def test_config_records_commit_and_interpolation():
+    res = validate(group_by_subject(_records(n_subjects=1)), picks="eeg", n_jobs=1, tiers=["low"])
+    assert res["config"]["interpolate_bads"] is True and "commit" in res["config"]
+
+
+def test_empty_dataset_is_refused():
+    import pytest
+    with pytest.raises(ValueError, match="no trials"):
+        validate({}, picks="eeg")
+
+
+def test_nan_statistic_never_passes():
+    from cnsp_datasets.validate.models import p_value
+    assert p_value(float("nan"), [0.1, 0.2, 0.3]) == 1.0
+
+
+def _tier(peak_lag_s, pre=1.0):
+    lags = np.arange(-0.075, 0.0751, 0.001)
+    gfp = np.ones_like(lags) + 4 * np.exp(-0.5 * ((lags - peak_lag_s) / 0.0015) ** 2)
+    gfp[(lags >= -0.010) & (lags <= -0.002)] = np.maximum(gfp[(lags >= -0.010) & (lags <= -0.002)], pre)
+    return dict(snr=2.0, null_snr=[1.0] * 20, p=0.01, lags_s=lags.tolist(), gfp=gfp.tolist(),
+                null_gfp_50=[1.0] * len(lags), null_gfp_95=[1.5] * len(lags))
+
+
+def _tier_subject(peak_lag_s, pre=1.0, fs_hf=1000, modality="eeg"):
+    """Synthetic per-subject tier results: brainstem peaking at peak_lag_s, a clean mlr peak at 30 ms."""
+    return dict(subject=0, modality=modality, fs_hf=fs_hf, brainstem=_tier(peak_lag_s, pre), mlr=_tier(0.030))
+
+
+def test_tier_artefact_flags_zero_ms_and_pre_stimulus_responses():
+    from cnsp_datasets.validate.checks import tier_summaries
+    assert not tier_summaries([_tier_subject(0.006)])["brainstem"]["artefact"]  # wave V-like, 6 ms
+    assert tier_summaries([_tier_subject(0.0)])["brainstem"]["artefact"]  # stimulus pickup at 0 ms
+    assert tier_summaries([_tier_subject(0.006, pre=3.0)])["brainstem"]["artefact"]  # response before the sound
+
+
+def test_retier_drops_low_rate_nan_and_artefact_tiers():
+    from cnsp_datasets.validate.checks import retier
+    for subject, expected in ((_tier_subject(0.006, fs_hf=100), "low"), (_tier_subject(0.0), "mlr"),
+                              (_tier_subject(0.006), "brainstem")):
+        result = dict(config=dict(tiers=["low", "mlr", "brainstem"]), subjects=[subject],
+                      summary=dict(validation_tier="brainstem", low={"pass": True},
+                                   tiers_run=["low", "mlr", "brainstem"]))
+        assert retier(result)["summary"]["validation_tier"] == expected, subject
+        assert result["summary"]["pre_retier"]["validation_tier"] == "brainstem"
+    nan = _tier_subject(0.006)
+    nan["brainstem"]["snr"] = float("nan")
+    result = dict(config={}, subjects=[nan], summary=dict(low={"pass": True}, tiers_run=["low", "mlr", "brainstem"]))
+    assert retier(result)["summary"]["validation_tier"] == "mlr"
+
+
+def test_single_long_trial_is_cut_into_cv_segments():
+    records = [r for r in _records(n_subjects=1, n_trials=1)]
+    res = validate(group_by_subject(records), picks="eeg", n_jobs=1, tiers=["low"])
+    assert "low" not in res["subjects"][0]  # 40 s: too short for two 60 s segments, no cross-validation
+    from cnsp_datasets.validate.checks import LOW, segments
+    x, s = np.zeros((2, 64 * 300)), np.zeros(64 * 300)
+    xs, ss, names = segments(x, s, "a", 64)
+    assert len(xs) == LOW["n_folds"] and sum(v.shape[1] for v in xs) == 64 * 300 and names == ["a"] * 5

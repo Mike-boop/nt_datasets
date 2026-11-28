@@ -34,6 +34,11 @@ from cnsp_datasets.validate.models import p_value
 
 COH = dict(fs=128, window=5.0, overlap=0.8, n_null=100, min_shift=30.0, band=(0.5, 8.0),
            reject_neural=5.0, reject_stim=20.0, reject_band=(0.5, None))
+# high-frequency coherence (alongside the 30-60 / 30-250 Hz tiers, data at >= fs only): the half-wave-rectified
+# waveform (or a shipped envelope at >= fs) against every channel at 500 Hz, 1 s windows; neural outlier power is
+# measured from 30 Hz (slow drifts would otherwise decide the rejection)
+COH_HF = dict(fs=500, window=1.0, overlap=0.5, n_null=100, min_shift=30.0, band=(30.0, 200.0),
+              reject_neural=5.0, reject_stim=20.0, reject_band=(30.0, None))
 MAX_SEGMENT_VALUES = 2e7  # windowed samples held at once (channels x windows x window length)
 
 

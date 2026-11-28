@@ -7,9 +7,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-from cnsp_datasets.validate.checks import COH, HF, LOW, TIERS  # noqa: E402
+from cnsp_datasets.validate.checks import COH, COH_HF, HF, LOW, TIERS  # noqa: E402
 
-TRUE, NULL, INK = "#2a78d6", "#a3a29c", "#52514e"
+TRUE, NULL, INK, MLR = "#2a78d6", "#a3a29c", "#52514e", "#d9822b"
 
 
 def _style(ax, title, xlabel, ylabel):
@@ -20,22 +20,10 @@ def _style(ax, title, xlabel, ylabel):
     ax.spines[["top", "right"]].set_visible(False)
 
 
-def _trf_panel(ax, res, title, window=None, noise=None):
-    """Mean over subjects of the TRF GFP relative to that subject's median null GFP at each lag (noise level = 1)."""
-    if res:
-        lags = np.array(max((s["lags_s"] for s in res), key=len)) * 1e3  # finest grid (mixed rates)
-        if window is not None:
-            ax.axvspan(window[0] * 1e3, window[1] * 1e3, color=TRUE, alpha=0.1, linewidth=0, label="latency window")
-        if noise is not None:
-            ax.axvspan(noise[0] * 1e3, noise[1] * 1e3, color=NULL, alpha=0.15, linewidth=0, label="noise window")
-        rel = lambda key: np.mean([np.interp(lags, np.array(s["lags_s"]) * 1e3,  # noqa: E731
-                                             np.array(s[key]) / np.array(s["null_gfp_50"])) for s in res], 0)
-        ax.fill_between(lags, 1, rel("null_gfp_95"), color=NULL, alpha=0.3, linewidth=0,
-                        label="null median to 95th percentile")
-        ax.axhline(1, color=NULL, linewidth=1)
-        ax.plot(lags, rel("gfp"), color=TRUE, linewidth=2, label="TRF")
-        ax.legend(frameon=False, fontsize=8)
-    _style(ax, title, "lag (ms)", "GFP / median null GFP")
+def _rel(res, key, lags):
+    """Mean over subjects of a per-lag statistic relative to that subject's median null GFP (noise level = 1)."""
+    return np.mean([np.interp(lags, np.array(s["lags_s"]) * 1e3, np.array(s[key]) / np.array(s["null_gfp_50"]))
+                    for s in res], 0)
 
 
 def _score_panel(ax, subjects, key, value, null):
@@ -44,63 +32,144 @@ def _score_panel(ax, subjects, key, value, null):
         lo, hi = np.percentile(s[key][null], [5, 95])
         ax.plot([i, i], [lo, hi], color=NULL, linewidth=4, solid_capstyle="round")
         ax.plot(i, s[key][value], "o", color=TRUE, markersize=6)
-    ax.set_xticks(range(len(subjects)), [s["subject"] for s in subjects], fontsize=7)
+    ax.set_xticks(range(len(subjects)), [s["subject"] for s in subjects], fontsize=7,
+                  rotation=90 if len(subjects) > 25 else 0)
 
 
-def _coherence_panel(ax, spectrum):
+def _butterfly_panel(ax, grand, band):
+    """Grand-average 0.5-8 Hz TRF per channel (butterfly) and its GFP on the same axes."""
+    if grand:
+        lags = np.array(grand["lags_s"]) * 1e3
+        trf = np.array(grand["trf"])
+        ax.plot(lags, trf.T, color=NULL, linewidth=0.6, alpha=0.6)
+        ax.plot(lags, np.sqrt((trf ** 2).mean(0)), color=TRUE, linewidth=2, label="GFP")
+        ax.plot([], [], color=NULL, linewidth=0.8, label=f"channels ({len(trf)})")
+        ax.axhline(0, color=INK, linewidth=0.5)
+        ax.axvline(0, color=INK, linewidth=0.5, linestyle=":")
+        ax.legend(frameon=False, fontsize=8)
+        band += f", grand average of {grand['n_subjects']} subjects"
+    _style(ax, f"Forward TRF {band}", "lag (ms)", "TRF (z-scored envelope to z-scored channel)")
+
+
+def _hf_gfp_panel(ax, subjects):
+    """30-60 Hz and 30-250 Hz TRF GFP (mean over subjects of GFP / median null GFP) on the same axes."""
+    any_res = False
+    for (tier, cfg), color in zip(TIERS.items(), (MLR, TRUE)):
+        res = [s[tier] for s in subjects if tier in s]
+        if not res:
+            continue
+        any_res = True
+        lags = np.array(max((s["lags_s"] for s in res), key=len)) * 1e3  # finest grid (mixed rates)
+        modality = next(s["modality"] for s in subjects if tier in s)
+        w = cfg["window"][modality]
+        ax.axvspan(w[0] * 1e3, w[1] * 1e3, color=color, alpha=0.08, linewidth=0)
+        ax.fill_between(lags, 1, _rel(res, "null_gfp_95", lags), color=color, alpha=0.15, linewidth=0)
+        ax.plot(lags, _rel(res, "gfp", lags), color=color, linewidth=1.6,
+                label=f"{cfg['band'][0]}-{cfg['band'][1]} Hz ({tier}; shaded: null 50-95%, window)")
+    if any_res:
+        ax.axvspan(HF["noise"][0] * 1e3, HF["noise"][1] * 1e3, color=NULL, alpha=0.12, linewidth=0,
+                   label="noise window")
+        ax.axhline(1, color=NULL, linewidth=1)
+        ax.legend(frameon=False, fontsize=7)
+    else:
+        ax.text(0.5, 0.5, "not available (data rate or stimulus)", transform=ax.transAxes, ha="center", color=INK)
+    _style(ax, "Forward TRF GFP, 30-60 Hz and 30-250 Hz", "lag (ms)", "GFP / median null GFP")
+
+
+def _coherence_panel(ax, spectrum, title, band, xlabel=True, legend=True):
     """Mean over subjects of the channel-mean |coherency| (and the complex mean over subjects) against nulls."""
     if spectrum:
         f = np.array(spectrum["freqs"])
-        ax.axvspan(*COH["band"], color=TRUE, alpha=0.08, linewidth=0, label="summary band")
+        ax.axvspan(*band, color=TRUE, alpha=0.08, linewidth=0, label="summary band")
         m = spectrum["mean"]
         ax.fill_between(f, m["null_50"], m["null_95"], color=NULL, alpha=0.35, linewidth=0,
                         label="null median to 95th percentile")
-        ax.plot(f, m["coh"], color=TRUE, linewidth=1.6, label="mean over subjects")
+        ax.plot(f, m["coh"], color=TRUE, linewidth=1.4, label="mean over subjects")
         if "pooled" in spectrum:
             p = spectrum["pooled"]
             ax.plot(f, p["null_95"], color=INK, linewidth=0.8, linestyle=":", label="pooled null 95th percentile")
-            ax.plot(f, p["coh"], color=INK, linewidth=1.2, label="complex mean over subjects")
+            ax.plot(f, p["coh"], color=INK, linewidth=1.0, label="complex mean over subjects")
         ax.set_yscale("log")
-        ax.legend(frameon=False, fontsize=8)
-    _style(ax, f"Envelope coherence ({COH['window']:g} s windows)", "frequency (Hz)", "channel-mean |coherency|")
+        if legend:
+            ax.legend(frameon=False, fontsize=6, loc="lower left", ncol=2)
+    else:
+        ax.text(0.5, 0.5, "not available (data rate or stimulus)", transform=ax.transAxes, ha="center", color=INK)
+    _style(ax, title, "frequency (Hz)" if xlabel else "", "|coherency|")
+
+
+def _fmt_offset(summary):
+    """One line per modality: offset vs each template (pooled, 95% CI), low and brainstem."""
+    lines = []
+    for modality, by_tpl in summary.get("offset", {}).items():
+        for name, res in by_tpl.items():
+            parts = []
+            for tier in ("low", "brainstem"):
+                r = res.get(tier)
+                if r and r.get("pooled_ms") is not None:
+                    ci = r.get("ci95_ms") or [None, None]
+                    ci = f" [{ci[0]:+.1f}, {ci[1]:+.1f}]" if None not in ci else ""
+                    parts.append(f"{tier} {r['pooled_ms']:+.1f}{ci} ms ({r['n_estimated']} subj)")
+            if parts:
+                star = " (other modality: indicative)" if res.get("indicative") else ""
+                lines.append(f"{modality.upper()} offset vs {name}{star}: " + "; ".join(parts))
+    d = summary.get("drift", {})
+    dl = []
+    for kind in ("within", "trend"):
+        r = d.get(kind, {})
+        if r.get("median_ppm") is not None:
+            ci = r.get("ci95_ppm") or [None, None]
+            ci = f" [{ci[0]:+.0f}, {ci[1]:+.0f}]" if None not in ci else ""
+            dl.append(f"{kind} {r['median_ppm']:+.0f}{ci} ppm (n={r['n_estimable']})")
+        elif r:
+            dl.append(f"{kind}: not estimable")
+    if dl:
+        lines.append("drift: " + "; ".join(dl))
+    return "\n".join(lines)
 
 
 def plot(result, path):
     """
-    Six panels: 0.5-8 Hz encoding scores vs nulls and TRF GFP; MLR and brainstem TRF GFPs; envelope coherence
-    spectrum and per-subject band coherence vs nulls.
+    Four panels: top left, 0.5-8 Hz forward-model scores vs circular-shift nulls per subject; top right, the
+    grand-average 0.5-8 Hz TRF as a butterfly plot with its GFP; bottom left, 30-60 Hz and 30-250 Hz TRF GFPs on the
+    same axes; bottom right, two stacked panels with a shared (log) frequency axis: the 128 Hz envelope coherence
+    and, where the data rate allows, the 500 Hz high-frequency coherence, each with its null band. The title holds
+    the tier, the offset against the reference templates (* = other modality, indicative) and the drift.
     """
     subjects = result["subjects"]
-    fig, axs = plt.subplots(3, 2, figsize=(11, 10.5), layout="constrained")
+    summary = result["summary"]
+    fig = plt.figure(figsize=(12, 9.5), layout="constrained")
+    gs = fig.add_gridspec(2, 2)
     band = f"{LOW['band'][0]}-{LOW['band'][1]} Hz"
 
     low = [s for s in subjects if "low" in s]
-    ax = axs[0, 0]
+    ax = fig.add_subplot(gs[0, 0])
     _score_panel(ax, low, "low", "r", "null_circ")
     ax.plot([], [], color=NULL, linewidth=4, label="circular-shift null (5-95%)")
     ax.plot([], [], "o", color=TRUE, label="cross-validated r")
     ax.legend(frameon=False, fontsize=8)
-    _style(ax, f"Forward model {band}: encoding score", "subject", "r (mean over channels)")
+    _style(ax, f"Forward model {band}: prediction score", "subject", "r (mean over channels)")
 
-    _trf_panel(axs[0, 1], [s["low"] for s in low], f"Forward TRF {band} (envelope)")
-    for ax, (tier, cfg) in zip(axs[1], TIERS.items()):
-        res = [s for s in subjects if tier in s]
-        window = cfg["window"][res[0]["modality"]] if res else None
-        _trf_panel(ax, [s[tier] for s in res], f"Forward TRF {cfg['band'][0]}-{cfg['band'][1]} Hz ({tier})",
-                   window, HF["noise"])
+    _butterfly_panel(fig.add_subplot(gs[0, 1]), summary.get("low", {}).get("grand_trf"), band)
+    _hf_gfp_panel(fig.add_subplot(gs[1, 0]), subjects)
 
-    _coherence_panel(axs[2, 0], result["summary"].get("coherence", {}).get("spectrum"))
-    coh = [s for s in subjects if "coherence" in s]
-    ax = axs[2, 1]
-    _score_panel(ax, coh, "coherence", "band_coh", "null_band")
-    if coh:
-        ax.plot([], [], color=NULL, linewidth=4, label="global-shift null (5-95%)")
-        ax.plot([], [], "o", color=TRUE, label="coherence")
-        ax.legend(frameon=False, fontsize=8)
-    _style(ax, f"Envelope coherence {COH['band'][0]}-{COH['band'][1]} Hz", "subject", "channel-mean |coherency|")
+    sub = gs[1, 1].subgridspec(2, 1)
+    ax_lo = fig.add_subplot(sub[0])
+    ax_hi = fig.add_subplot(sub[1], sharex=ax_lo)
+    cfg = result["config"]
+    lo_cfg, hi_cfg = cfg.get("COH", COH), cfg.get("COH_HF", COH_HF)
+    _coherence_panel(ax_lo, summary.get("coherence", {}).get("spectrum"),
+                     f"Envelope coherence ({lo_cfg['fs']} Hz, {lo_cfg['window']:g} s windows)", lo_cfg["band"],
+                     xlabel=False)
+    _coherence_panel(ax_hi, summary.get("coherence_hf", {}).get("spectrum"),
+                     f"High-frequency coherence (rectified waveform, {hi_cfg['fs']} Hz, {hi_cfg['window']:g} s)",
+                     hi_cfg["band"], legend=summary.get("coherence", {}).get("spectrum") is None)
+    ax_lo.set_xscale("log")
+    ax_lo.set_xlim(0.2, hi_cfg["fs"] / 2)
+    plt.setp(ax_lo.get_xticklabels(), visible=False)
 
-    title = result["config"].get("dataset", "")
-    fig.suptitle(f"{title}  validation tier: {result['summary']['validation_tier']}", x=0.01, ha="left", fontsize=12)
+    title = f"{cfg.get('dataset', '')}  validation tier: {summary['validation_tier']}  (reference: {cfg.get('reference')})"
+    extra = _fmt_offset(summary)
+    fig.suptitle(title + ("\n" + extra if extra else ""), x=0.01, ha="left", fontsize=10)
     fig.savefig(path, dpi=120)
     plt.close(fig)
 
@@ -124,7 +193,8 @@ def save(result, json_path, fig_dir=None):
     Path(json_path).parent.mkdir(parents=True, exist_ok=True)
     subjects = result["subjects"]
     for s in subjects:
-        s.pop("_coherence", None)  # null coherency kept by validate_subject for pooling
+        for k in ("_coherence", "_coherence_hf", "_low_trf"):  # kept by validate_subject for pooling
+            s.pop(k, None)
     if any("arrays" in s for s in subjects):
         save_arrays(subjects, Path(json_path).with_name(Path(json_path).stem + "_trfs.npz"))
     plain = dict(result, subjects=[{k: v for k, v in s.items() if k != "arrays"} for s in subjects])
