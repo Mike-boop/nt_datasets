@@ -15,7 +15,7 @@ def test_every_dataset_json_is_valid_and_downloads_are_unique():
 
 def test_every_adaptor_folder_has_metadata():
     root = registry._package_dirs(registry.PUBLIC_PACKAGE)[0]
-    shared_only = {"simon_base", "maddox_base", "jehn2025_base"}
+    shared_only = {"simon_base", "maddox_base", "jehn2025_base", "nmed_base"}
     folders = {p.parent.name for p in root.glob("*/adaptor.py")} - shared_only
     assert folders <= set(registry.catalogue()), sorted(folders - set(registry.catalogue()))
 
