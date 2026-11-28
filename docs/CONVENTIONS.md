@@ -74,7 +74,8 @@ The "Deferred" list is in `DEFERRED.md`.
   with the shared names (attend_side, attend_talker, n_talkers, `tmr_db` for competing talkers vs `snr_db` for
   background noise with `noise_type`, presentation, vocoder_channels, reverb, language, spatialisation); n/a
   (None) where a factor does not apply, e.g. attend_side in a switch trial. Stimulus roles: attended, ignored,
-  attended_initially / ignored_initially (attention switches, with the switches as events), background (noise).
+  attended_initially / ignored_initially (attention switches, with the switches as events), background (noise),
+  mixture (the streams summed as played, e.g. a music ensemble, stored alongside its parts).
   The sink records factor types in scans.json; the reader returns typed condition columns.
 - **Logging.** Library code logs through `logging.getLogger(__name__)`; `format_dataset` writes
   `<out>/standardise.log` (failed trials with tracebacks, truncated trials) and raises at the end if any trial

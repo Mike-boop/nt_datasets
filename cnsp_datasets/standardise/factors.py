@@ -37,6 +37,7 @@ ROLES = {
     "attended_initially": "attended at the start of a trial with attention switches",
     "ignored_initially": "ignored at the start of a trial with attention switches",
     "background": "background noise or another non-speech masker",
+    "mixture": "the sum of the trial's streams as played (e.g. a music ensemble), its parts listed with their own roles",
 }
 
 _PY_TYPES = {"str": (str,), "int": (int,), "float": (int, float), "bool": (bool,)}

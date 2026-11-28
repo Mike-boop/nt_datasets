@@ -365,6 +365,19 @@ def test_attention_switch_roles_and_background(tmp_path):
                                            _eeg))
 
 
+def test_mixture_role(tmp_path):
+    env = lambda: {"fs": 64, "data": np.ones((1, 64), np.float32)}
+    stims = [StimulusRecord("audio", "mix", env, feature_name="envelope", role="mixture"),
+             StimulusRecord("audio", "cello", env, feature_name="envelope", role="attended"),
+             StimulusRecord("audio", "flute", env, feature_name="envelope", role="ignored")]
+    _write(tmp_path, [TrialRecord(1, 1, 1, "duo", "eeg", stims, _eeg, task="music_listening")])
+    df = reader.read_dataset(tmp_path)
+    assert reader.stimulus_slots(df) == ["attended", "ignored", "mixture"]
+    rec = next(reader.DefaultSource(tmp_path).iter_trials())
+    assert {s.name: (s.role, s.is_attended) for s in rec.stimulus} == {
+        "mix": ("mixture", False), "cello": ("attended", True), "flute": ("ignored", False)}
+
+
 def test_stimuli_tsv_keeps_integers(tmp_path):
     _write(tmp_path)
     text = (tmp_path / "stimuli.tsv").read_text()

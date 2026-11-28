@@ -192,7 +192,7 @@ def _slot_names(stimuli: List[Dict[str, Any]]) -> List[str]:
     return names
 
 
-SLOT_ORDER = ("attended", "attended_initially", "ignored", "ignored_initially", "background", "stimulus")
+SLOT_ORDER = ("attended", "attended_initially", "ignored", "ignored_initially", "background", "mixture", "stimulus")
 
 
 def _slot_base(slot: str) -> tuple[str, int]:
