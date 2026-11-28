@@ -55,8 +55,8 @@ def test_failed_files_raise_after_the_batch(tmp_path, monkeypatch):
     dd.download_dataset("x", str(tmp_path), extract_archives=False)
 
 
-def test_zip_with_unsupported_compression_falls_back_to_bsdtar(tmp_path, monkeypatch):
-    """zipfile cannot read Deflate64 (vanheusden2020): extract_archives hands such zips to bsdtar."""
+def test_zip_with_unsupported_compression_falls_back(tmp_path, monkeypatch):
+    """zipfile cannot read Deflate64 (vanheusden2020): extract_archives hands such zips to Info-ZIP unzip / bsdtar."""
     import cnsp_datasets.download.download_helpers as dh
     with zipfile.ZipFile(tmp_path / "a.zip", "w") as z:
         z.writestr("x.txt", "x")
@@ -65,6 +65,18 @@ def test_zip_with_unsupported_compression_falls_back_to_bsdtar(tmp_path, monkeyp
     def unsupported(self, *a, **k):
         raise NotImplementedError("That compression method is not supported")
     monkeypatch.setattr(zipfile.ZipFile, "extractall", unsupported)
-    monkeypatch.setattr(dh, "_extract_bsdtar", lambda volumes, target: calls.append((volumes, target)))
+    monkeypatch.setattr(dh, "_extract_unsupported_zip", lambda archive, target: calls.append((archive, target)))
     dh.extract_archives(str(tmp_path))
-    assert calls == [([str(tmp_path / "a.zip")], str(tmp_path))]
+    assert calls == [(str(tmp_path / "a.zip"), str(tmp_path))]
+
+
+def test_unsupported_zip_extractor_uses_unzip(tmp_path):
+    import shutil
+    import cnsp_datasets.download.download_helpers as dh
+    if shutil.which("unzip") is None:
+        pytest.skip("no unzip")
+    with zipfile.ZipFile(tmp_path / "a.zip", "w") as z:
+        z.writestr("d/x.txt", "x")
+        z.writestr("__MACOSX/d/._x.txt", "junk")
+    dh._extract_unsupported_zip(str(tmp_path / "a.zip"), str(tmp_path / "out"))
+    assert (tmp_path / "out/d/x.txt").read_text() == "x" and not (tmp_path / "out/__MACOSX").exists()

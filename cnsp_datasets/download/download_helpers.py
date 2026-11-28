@@ -91,6 +91,22 @@ def _split_zip_parts(zip_path):
     return parts
 
 
+def _extract_unsupported_zip(archive, target_dir):
+    """
+    A zip whose compression zipfile cannot read (Deflate64): Info-ZIP `unzip` (built with Deflate64 on most Linux
+    distributions; libarchive's bsdtar is not), else bsdtar. Info-ZIP refuses absolute paths and ".." itself; macOS
+    metadata is left out.
+    """
+    unzip = shutil.which("unzip")
+    if unzip is None:
+        return _extract_bsdtar([archive], target_dir)
+    try:
+        subprocess.run([unzip, "-o", "-q", archive, "-d", target_dir, "-x", "__MACOSX/*", "*/._*", "._*"],
+                       check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError as e:
+        raise RuntimeError(f"unzip {archive} failed: {e.stderr.strip() or e.stdout.strip()}") from e
+
+
 def is_macos_metadata(member):
     """True for macOS archive metadata (`__MACOSX/...`, AppleDouble `._*`): never data, and it duplicates folder names
     (brodbeck2018 and kulasingham2021 subject/stimulus folders, 2026-11-28)."""
@@ -128,9 +144,8 @@ def extract_archives(download_dir, recursive=False, keep=False):
                             zip_ref.extractall(dirpath,
                                                members=[m for m in zip_ref.namelist() if not is_macos_metadata(m)])
                     except NotImplementedError:
-                        # compression Python cannot read (Deflate64 from Windows/macOS zippers; vanheusden2020
-                        # 2026-11-28): libarchive reads it
-                        _extract_bsdtar([file_path], dirpath)
+                        # compression Python cannot read (Deflate64 from Windows zippers; vanheusden2020 2026-11-28)
+                        _extract_unsupported_zip(file_path, dirpath)
                 print(f"Extracted {filename} to {dirpath}")
                 extracted_dir = os.path.join(dirpath, os.path.splitext(filename)[0])
 
