@@ -27,6 +27,16 @@ openpyxl = "3.1.5"
 pyarrow = "25.0.1"
 soundfile = "0.14.0"
 pybv = "0.7.6"  # BrainVision export (mne.export) for the default sink
+# optional extras (pip install "cnsp_datasets[align]" / "cnsp_datasets[annotate]"); see cnsp_datasets/annotate/README.md
+torch = { version = ">=2.1", optional = true }            # align: DNN neural-speech synchrony (cnsp_datasets/align/)
+matplotlib = { version = ">=3.8", optional = true }       # align: plots of the per-dataset alignment scripts
+whisperx = { version = ">=3.8.6,<4", optional = true, python = "<3.14" }  # annotate: transcription + word timing
+
+[tool.poetry.extras]
+# align: torch-based neural-speech synchrony (match-mismatch DNN); annotate: whisperx transcription. The Montreal
+# Forced Aligner is not pip-installable in a working form: conda install it separately (annotate/README.md).
+align = ["torch", "matplotlib"]
+annotate = ["whisperx"]
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^7.0"
