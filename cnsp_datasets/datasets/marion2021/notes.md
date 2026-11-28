@@ -42,9 +42,14 @@ chans.py, plotwav.py).
     left ankle): two cue pulses at 0 and 0.3 s, a 4-beat count-in at 2.4/3.0/3.6/4.2 s, then one pulse per 2.4-s
     bar from 4.8 s (pulse onsets at k x 0.6 s + 0.9 ms);
   - right channel: **music** (Fender Rhodes synth, monophonic): a cue note at 0.6 s (the key/first pitch,
-    decaying until ~2.9 s), then the melody. Every melody note starts **4.835-4.839 s after its MIDI time**
-    (first sample of each note's attack), i.e. 35 ms after the metronome grid: the paper's "constant lag of 35 ms
-    ... to compensate for perceptual auditory-tactile delays".
+    decaying until ~2.9 s), then the melody. **The note attacks follow MIDI time + 4.8 s by a per-melody lag**
+    (`lag_per_melody.py`, median over notes of the largest 2-ms RMS rise): **chor-038 38.1 ms, chor-096 37.6 ms,
+    chor-101 40.2 ms** (the paper's "constant lag of 35 ms ... to compensate for perceptual auditory-tactile
+    delays"), but **chor-019 only 5.4 ms** (IQR 1-10 ms). chor-019.wav is dated 2019-10-14, the others 2019-09-18
+    (zip timestamps), so chor-019 may have been re-rendered without the compensation, either before or after the
+    recordings; whether the shipped chor-019.wav is the file played is unknown. The music still starts on the
+    metronome grid in all four (the cross-correlation in `align2.py` gives 4.802 s for chor-019 and 4.838-4.839 s
+    for the others). Pointed out by the simon2024 worker on 2026-11-28 and confirmed here.
 - **Trial start in the wav = 4.8 s** (the first melody downbeat on the metronome grid = MIDI time 0). Stimuli
   written: `audio/chor-NNN` = right channel from 4.8 s to the end (31.2 / 28.84 s; longer than the 28.17-s trial,
   not cut), `tactile/chor-NNN_metronome` = left channel, same crop (both `is_attended`, as guilleminot2021's
@@ -73,10 +78,12 @@ chans.py, plotwav.py).
 - Triggers: not shipped; the presentation was Python code (paper); hardware/software unknown. Trials were cut by
   the authors at a fixed point; the expectation vectors put note onsets at MIDI times from trial sample 0.
 - Assumption (only reading consistent with the shipped vectors): EEG trial sample 0 = wav 4.8 s (MIDI time 0, a
-  metronome pulse). The audio as played then sounds 35 ms later than the authors' onset vectors; this is
-  kept (it is what was played). If the authors instead cut at the first sound (wav 4.835 s), the stored audio is
-  35 ms late against the EEG; at 64 Hz (0.1-30 Hz) this is below what the validation resolves. Recorded in the
-  provenance notes.
+  metronome pulse). The audio as shipped then sounds 38-40 ms (chor-038/096/101) or ~5 ms (chor-019) later
+  than the authors' onset vectors; it is stored unchanged, with no per-melody shift. If chor-019 was played with
+  the same ~38 ms lag as the others (the shipped file being a later render), its stored audio is ~33 ms early
+  against the EEG. If the authors cut at the first sound rather than at the pulse, every stored audio is late by
+  its lag. Both effects are below what the validation resolves at 64 Hz (0.1-30 Hz) and are not corrected.
+  Recorded in the provenance notes.
 - Drift: not measurable (28-s trials, no triggers); negligible at 64 Hz.
 - `alignment_method` `onset_only`, `trigger_type` unknown.
 
@@ -86,7 +93,9 @@ chans.py, plotwav.py).
 
 ## 8. Open questions (recommended defaults in brackets)
 1. Units counts x 31.25 nV. [Accept: section 5.]
-2. Trial start = wav 4.8 s (MIDI time 0); audio kept with its 35-ms lag after the metronome. [Accept.]
+2. Trial start = wav 4.8 s (MIDI time 0); the audio is kept as shipped, with its lag after the metronome (38-40 ms,
+   but ~5 ms in chor-019; section 4). [Accept; no per-melody correction without evidence of which chor-019 was
+   played; a per-melody TRF lag cannot resolve 33 ms at 64 Hz.]
 3. Imagery trials not included (no sound; not a listening task). [Accept; an option could add them later.]
 4. Metronome stored as a `tactile` stimulus. [Accept.]
 

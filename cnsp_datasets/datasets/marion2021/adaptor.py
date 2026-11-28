@@ -32,8 +32,9 @@ NOTES = ("Dryad release: authors' preprocessed EEG (0.1-30 Hz zero-phase Butterw
          "re-referenced to the 64-channel average, noisy channels spline-interpolated), BioSemi ADC counts scaled by "
          "31.25 nV to V. Trials cut by the authors; trial sample 0 = MIDI time 0 = the melody's first downbeat, "
          "taken as 4.8 s into the played wav (after a cue tone and a 4-beat tactile count-in); the music channel "
-         "sounds 35 ms after each metronome pulse (authors' tactile-auditory compensation), so notes start ~35 ms "
-         "after the shipped expectation-vector onsets. Listening trials only (imagery trials not included). "
+         "sounds 38-40 ms after each metronome pulse in chor-038/096/101 (authors' 35-ms tactile-auditory "
+         "compensation) but ~5 ms in chor-019 (shipped wav dated later; whether it is the file played is unknown), "
+         "so notes start that much after the shipped expectation-vector onsets. Listening trials only (imagery trials not included). "
          "Trial = shipped index within the listening condition; presentation order not shipped. Drift not "
          "measurable.")
 

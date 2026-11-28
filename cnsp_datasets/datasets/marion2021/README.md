@@ -16,8 +16,10 @@ Data: Dryad doi:10.5061/dryad.dbrv15f0j (CC0 1.0).
   volts (the release holds BioSemi ADC counts). Positions come from the standard `biosemi64` template. There are no
   EOG, mastoid, trigger or audio channels, and no channels are marked bad because the authors interpolated them.
 - **Stimuli** (every trial starts at the melody's first downbeat, 4.8 s into the played file):
-  - `audio/chor-NNN`: the music channel of the played wav (44.1 kHz). The notes sound 35 ms after each metronome
-    pulse, a delay the authors added to compensate for auditory-tactile latency.
+  - `audio/chor-NNN`: the music channel of the played wav (44.1 kHz). In chor-038, chor-096 and chor-101 the
+    notes sound 38-40 ms after each metronome pulse, a delay the authors added to compensate for auditory-tactile
+    latency. In chor-019 the delay is only about 5 ms: that file is dated a month later, and whether it is exactly
+    the file that was played is unknown (`notes.md` section 4).
   - `tactile/chor-NNN_metronome`: the metronome channel, which drove a vibrotactile clip on the ankle with one
     pulse per 2.4-s bar.
   - With `expectation=True`, `expectation`: the authors' IDyOM melodic-expectation vector at 64 Hz (impulses at
