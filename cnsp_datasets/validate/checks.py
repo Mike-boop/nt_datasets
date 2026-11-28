@@ -37,8 +37,10 @@ from cnsp_datasets.validate.load import INTERPOLATE_BADS, bandpass, load_neural,
 from cnsp_datasets.validate.models import autocorr, convolve, forward_trf, p_value, peak_shift, score, xcorr
 
 # TRFs are fitted over `lags` but only `valid` is plotted and scored: the edges of the fitted window are unreliable
+# min_segment: a subject with a single trial (li2025: one ~25 min recording) is cut into up to n_folds contiguous
+# segments of at least min_segment s, which then serve as the cross-validation folds
 LOW = dict(fs=64, band=(0.5, 8.0), lags=(-0.2, 0.6), valid=(-0.15, 0.5), alpha=1.0, n_folds=5, n_circ=50,
-           n_mismatch=20, min_shift=5.0, offset_range=0.5)
+           n_mismatch=20, min_shift=5.0, offset_range=0.5, min_segment=60.0)
 # min_fs: the mlr / brainstem tiers run only on data recorded (or shipped) at >= this rate; below it they are not
 # run (lower rates gave nominal passes, e.g. zhang2023 at 128 Hz, and band edges above Nyquist at 64 Hz)
 HF = dict(fs=1000, lags=(-0.1, 0.1), valid=(-0.075, 0.075), noise=(-0.075, -0.02), n_null=100, min_shift=1.0,
@@ -50,6 +52,13 @@ TIERS = {
 # plausible median channel std after a 1 Hz high-pass, in SI units (V, T, T/m)
 UNIT_RANGES = {"eeg": (1e-6, 2e-4), "mag": (1e-14, 1e-11), "grad": (1e-12, 1e-9)}
 ALL_TIERS = ("low", "mlr", "brainstem")
+# 30-60 / 30-250 Hz responses at 0 ms are stimulus pickup or implant artefacts (armeni2022, gwilliams2023 MEG;
+# jehn2025_ci): the brainstem tier is flagged when the subject-mean GFP (re its null median) peaks higher within +-2 ms
+# of 0 than in the latency window, and that peak is at least min_peak x the null median
+# min_peak x the null median; or when the GFP before the stimulus (pre, -10..-2 ms) already reaches min_peak (a
+# response cannot precede the sound; jehn2025_ci's implant artefact starts before 0 ms). The mlr tier is not
+# checked: the zero-phase 30-60 Hz filter legitimately smears a strong early response to 0 ms and before
+ARTEFACT = dict(window=(-0.002, 0.002), pre=(-0.010, -0.002), ratio=1.0, min_peak=2.0)
 CHECKS = ALL_TIERS + ("coherence", "coherence_hf")  # alongside the tiers, not part of the tier ladder
 DURATION_TOL = 1.0
 ALPHA = 0.05
@@ -139,6 +148,19 @@ def low_tier(neural, stims, names, fs, rng):
         trial_offsets_s=_none_for_nan(offsets[:, 0] / fs),
         drift_ppm=_none_for_nan((offsets[:, 2] - offsets[:, 1]) / fs / half_s * 1e6),
     )
+
+
+def segments(x, s, name, fs, cfg=LOW):
+    """
+    A single trial cut into up to cfg n_folds contiguous segments of at least cfg min_segment s (lists of neural
+    arrays, stimuli and names), so its low tier can be cross-validated; unchanged if too short for two.
+    """
+    n = min(cfg["n_folds"], int(x.shape[-1] / (cfg["min_segment"] * fs)))
+    if n < 2:
+        return [x], [s], [name]
+    edges = np.linspace(0, x.shape[-1], n + 1).astype(int)
+    return ([x[:, a:b] for a, b in zip(edges[:-1], edges[1:])], [s[a:b] for a, b in zip(edges[:-1], edges[1:])],
+            [name] * n)
 
 
 def _none_for_nan(x):
@@ -252,8 +274,13 @@ def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_
 
     out = dict(subject=records[0].subject, trials=trials, modality=modality)
     arrays = dict(channels=np.array(channels or []))
+    n_segments = 0
+    if "low" in tiers and len(neural) == 1:
+        neural, stims, names = segments(neural[0], stims[0], names[0], fs_low)
+        n_segments = len(neural) if len(neural) > 1 else 0
     if "low" in tiers and len(neural) >= 2:
         arrays["low"], out["low"] = low_tier(neural, stims, names, fs_low, rng_low)
+        out["low"]["n_segments"] = n_segments  # > 0: one trial cut into segments for cross-validation
         arrays["low_lags_s"] = np.array(out["low"]["lags_s"])
         out["_low_trf"] = dict(channels=channels, trf=arrays["low"])  # for the grand-average butterfly
         for i, t in enumerate(trials):
@@ -328,17 +355,7 @@ def group_summary(subjects, tiers=ALL_TIERS, coh_cfg=COH, coh_hf_cfg=COH_HF):
         )
         summary["low"]["pass"] = bool(
             summary["low"]["p_circ"] < ALPHA and (null_m is None or summary["low"]["p_mismatch"] < ALPHA))
-    for tier in TIERS:
-        res = [s[tier] for s in subjects if tier in s]
-        if not res:
-            continue
-        true = np.mean([s["snr"] for s in res])
-        null = np.array([s["null_snr"] for s in res]).mean(0)
-        summary[tier] = dict(
-            n_subjects=len(res), mean_snr=float(true), p=p_value(true, null),
-            frac_subjects_sig=float(np.mean([s["p"] < ALPHA for s in res])),
-        )
-        summary[tier]["pass"] = bool(summary[tier]["p"] < ALPHA)
+    summary.update(tier_summaries(subjects))
     for key, cfg in (("coherence", coh_cfg), ("coherence_hf", coh_hf_cfg)):
         coh = [s[key] for s in subjects if key in s]
         if not coh or len({len(s["freqs"]) for s in coh}) != 1:
@@ -356,15 +373,83 @@ def group_summary(subjects, tiers=ALL_TIERS, coh_cfg=COH, coh_hf_cfg=COH_HF):
         summary[key]["pass"] = bool(summary[key]["p_band"] < ALPHA)
     summary["offset"] = offset_mod.offsets(subjects)
     summary["drift"] = offset_mod.drift(subjects)
-    # tiers are cumulative: a higher tier only counts if every lower one that was run passed
-    tier = "none"
-    for t in (t for t in ALL_TIERS if t in tiers):
-        if not summary.get(t, {}).get("pass"):
-            break
-        tier = t
-    summary["validation_tier"] = tier
+    summary["validation_tier"] = ladder(summary, tiers)
     summary["tiers_run"] = list(tiers)
     return summary
+
+
+def ladder(summary, tiers=ALL_TIERS):
+    """
+    Highest tier passed: tiers are cumulative (a higher tier only counts if every lower one that was run passed), and
+    a tier flagged as a stimulus artefact does not count.
+    """
+    tier = "none"
+    for t in (t for t in ALL_TIERS if t in tiers):
+        if not summary.get(t, {}).get("pass") or summary.get(t, {}).get("artefact"):
+            break
+        tier = t
+    return tier
+
+
+def artefact_ratio(res, window, zero=ARTEFACT["window"], pre=ARTEFACT["pre"]):
+    """
+    Peaks of the subject-mean TRF GFP (relative to each subject's median null GFP): within zero (s) around 0 ms
+    divided by the peak in the latency window (> 1: the response at 0 ms dominates), the peak at 0 ms, and the peak
+    before the stimulus (pre).
+    """
+    lags = np.array(max((s["lags_s"] for s in res), key=len))
+    rel = np.mean([np.interp(lags, s["lags_s"], np.array(s["gfp"]) / np.array(s["null_gfp_50"])) for s in res], 0)
+    sel = [(lags >= a - 1e-9) & (lags <= b + 1e-9) for a, b in (zero, window, pre)]
+    if not all(m.any() for m in sel):
+        return np.nan, np.nan, np.nan
+    z, w, b = (float(rel[m].max()) for m in sel)
+    return z / w, z, b
+
+
+def tier_summaries(subjects):
+    """
+    Population statistics of the mlr / brainstem tiers: subjects whose high-frequency rate is below HF min_fs are
+    left out (nominal at those rates), a NaN SNR never passes, and a tier whose response at 0 ms (stimulus pickup,
+    implant artefact) dominates its latency window is flagged as an artefact (ARTEFACT).
+    """
+    out = {}
+    for tier, cfg in TIERS.items():
+        subs = [s for s in subjects if tier in s and s.get("fs_hf", HF["min_fs"]) >= HF["min_fs"]]
+        res = [s[tier] for s in subs]
+        if not res:
+            continue
+        true = np.mean([s["snr"] for s in res])
+        null = np.array([s["null_snr"] for s in res]).mean(0)
+        out[tier] = dict(
+            n_subjects=len(res), mean_snr=float(true), p=p_value(true, null),
+            frac_subjects_sig=float(np.mean([s["p"] < ALPHA for s in res])),
+        )
+        out[tier]["pass"] = bool(np.isfinite(true) and out[tier]["p"] < ALPHA)
+        ratio, peak0, pre = artefact_ratio(res, cfg["window"][subs[0].get("modality", "eeg")])
+        f = lambda x: float(x) if np.isfinite(x) else None  # noqa: E731 (valid JSON)
+        out[tier].update(zero_ms_ratio=f(ratio), zero_ms_peak=f(peak0), pre_stimulus_peak=f(pre), artefact=bool(
+            tier == "brainstem" and ((np.isfinite(ratio) and ratio >= ARTEFACT["ratio"]
+                                      and peak0 >= ARTEFACT["min_peak"])
+                                     or (np.isfinite(pre) and pre >= ARTEFACT["min_peak"]))))
+    return out
+
+
+def retier(result):
+    """
+    Recompute the mlr / brainstem summaries and the tier of an existing result with the current rules (min_fs, NaN,
+    artefact) from its per-subject statistics; the earlier labels are kept under summary['pre_retier'].
+    """
+    summary = result["summary"]
+    tiers = summary.get("tiers_run") or result["config"].get("tiers") or ALL_TIERS
+    old = {k: summary.get(k) for k in ("validation_tier", *TIERS)}
+    for tier in TIERS:
+        summary.pop(tier, None)
+    summary.update(tier_summaries(result["subjects"]))
+    summary["validation_tier"] = ladder(summary, tiers)
+    summary.setdefault("pre_retier", old)
+    summary["retiered"] = dict(rules="HF min_fs, NaN SNR fails, 0-ms artefact check", HF_min_fs=HF["min_fs"],
+                               ARTEFACT=ARTEFACT, commit=_commit())
+    return result
 
 
 class PooledCoherence:

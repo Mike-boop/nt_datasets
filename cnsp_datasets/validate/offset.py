@@ -229,8 +229,13 @@ def main(argv=None):
     p.add_argument("--templates", default=str(TEMPLATES))
     p.add_argument("--write", action="store_true", help="write the keys back into the json")
     p.add_argument("--fig-dir", help="also redraw the validation figure into this directory")
+    p.add_argument("--retier", action="store_true",
+                   help="also recompute the mlr/brainstem summaries and the tier with the current rules (checks.retier)")
     args = p.parse_args(argv)
     result = json.loads(Path(args.json).read_text())
+    if args.retier:
+        from cnsp_datasets.validate.checks import retier
+        retier(result)
     summary = result["summary"]
     summary["offset"] = offsets(result["subjects"], load_templates(args.templates))
     summary["drift"] = drift(result["subjects"])

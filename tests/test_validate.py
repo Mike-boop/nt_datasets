@@ -417,3 +417,53 @@ def test_empty_dataset_is_refused():
     import pytest
     with pytest.raises(ValueError, match="no trials"):
         validate({}, picks="eeg")
+
+
+def test_nan_statistic_never_passes():
+    from cnsp_datasets.validate.models import p_value
+    assert p_value(float("nan"), [0.1, 0.2, 0.3]) == 1.0
+
+
+def _tier(peak_lag_s, pre=1.0):
+    lags = np.arange(-0.075, 0.0751, 0.001)
+    gfp = np.ones_like(lags) + 4 * np.exp(-0.5 * ((lags - peak_lag_s) / 0.0015) ** 2)
+    gfp[(lags >= -0.010) & (lags <= -0.002)] = np.maximum(gfp[(lags >= -0.010) & (lags <= -0.002)], pre)
+    return dict(snr=2.0, null_snr=[1.0] * 20, p=0.01, lags_s=lags.tolist(), gfp=gfp.tolist(),
+                null_gfp_50=[1.0] * len(lags), null_gfp_95=[1.5] * len(lags))
+
+
+def _tier_subject(peak_lag_s, pre=1.0, fs_hf=1000, modality="eeg"):
+    """Synthetic per-subject tier results: brainstem peaking at peak_lag_s, a clean mlr peak at 30 ms."""
+    return dict(subject=0, modality=modality, fs_hf=fs_hf, brainstem=_tier(peak_lag_s, pre), mlr=_tier(0.030))
+
+
+def test_tier_artefact_flags_zero_ms_and_pre_stimulus_responses():
+    from cnsp_datasets.validate.checks import tier_summaries
+    assert not tier_summaries([_tier_subject(0.006)])["brainstem"]["artefact"]  # wave V-like, 6 ms
+    assert tier_summaries([_tier_subject(0.0)])["brainstem"]["artefact"]  # stimulus pickup at 0 ms
+    assert tier_summaries([_tier_subject(0.006, pre=3.0)])["brainstem"]["artefact"]  # response before the sound
+
+
+def test_retier_drops_low_rate_nan_and_artefact_tiers():
+    from cnsp_datasets.validate.checks import retier
+    for subject, expected in ((_tier_subject(0.006, fs_hf=100), "low"), (_tier_subject(0.0), "mlr"),
+                              (_tier_subject(0.006), "brainstem")):
+        result = dict(config=dict(tiers=["low", "mlr", "brainstem"]), subjects=[subject],
+                      summary=dict(validation_tier="brainstem", low={"pass": True},
+                                   tiers_run=["low", "mlr", "brainstem"]))
+        assert retier(result)["summary"]["validation_tier"] == expected, subject
+        assert result["summary"]["pre_retier"]["validation_tier"] == "brainstem"
+    nan = _tier_subject(0.006)
+    nan["brainstem"]["snr"] = float("nan")
+    result = dict(config={}, subjects=[nan], summary=dict(low={"pass": True}, tiers_run=["low", "mlr", "brainstem"]))
+    assert retier(result)["summary"]["validation_tier"] == "mlr"
+
+
+def test_single_long_trial_is_cut_into_cv_segments():
+    records = [r for r in _records(n_subjects=1, n_trials=1)]
+    res = validate(group_by_subject(records), picks="eeg", n_jobs=1, tiers=["low"])
+    assert "low" not in res["subjects"][0]  # 40 s: too short for two 60 s segments, no cross-validation
+    from cnsp_datasets.validate.checks import LOW, segments
+    x, s = np.zeros((2, 64 * 300)), np.zeros(64 * 300)
+    xs, ss, names = segments(x, s, "a", 64)
+    assert len(xs) == LOW["n_folds"] and sum(v.shape[1] for v in xs) == 64 * 300 and names == ["a"] * 5

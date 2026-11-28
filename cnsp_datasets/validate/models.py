@@ -23,7 +23,9 @@ AUTO_PCG_LAGS = 5000
 
 
 def p_value(true, null):
-    """One-sided permutation p-value of true against null samples."""
+    """One-sided permutation p-value of true against null samples; 1 for a NaN statistic (never a pass)."""
+    if not np.isfinite(true):  # harshaiyahav2025 (2026-11-28): a NaN SNR counted as p 0.0099, a pass
+        return 1.0
     return float((1 + np.sum(np.asarray(null) >= true)) / (1 + len(null)))
 
 

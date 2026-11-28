@@ -100,6 +100,19 @@ bottom right, two stacked panels with a shared log frequency axis: the 128 Hz en
 data rate allows, the 500 Hz high-frequency coherence, each with its null band. The title gives the tier, the
 offsets (pooled, 95 % CI; `*` = other-modality template) and the drift.
 
+**Tier rules (2026-11-28, after a review of the run-2 figures).** A NaN statistic never passes (p = 1). The
+mlr/brainstem summaries leave out subjects below 500 Hz. The brainstem tier is flagged `artefact` (and does not count
+in the ladder) when the subject-mean 30-250 Hz GFP (relative to its null median) peaks higher within ±2 ms of 0 than in
+the latency window with a peak ≥ 2, or already reaches 2 before the stimulus (−10..−2 ms): stimulus pickup (armeni2022,
+gwilliams2023 MEG) and the cochlear-implant artefact (jehn2025_ci). The mlr tier is not checked this way (the
+zero-phase 30-60 Hz filter smears a strong early response to 0 ms). `summary.<tier>` reports `zero_ms_ratio`,
+`zero_ms_peak`, `pre_stimulus_peak` and `artefact`. `python -m cnsp_datasets.validate.offset validation.json --retier
+--write` applies these rules to an existing result from its per-subject statistics (the earlier labels are kept under
+`summary.pre_retier`, the rules under `summary.retiered`).
+
+**Single long trials.** A subject with one trial (li2025: one ~25 min recording) is cut into up to 5 contiguous
+segments of ≥ 60 s for the low tier's cross-validation (`LOW['min_segment']`; `low.n_segments` in the result).
+
 **Selections and bad channels (CLI, 2026-11-28).** `--ns-type` validates one neural-signal type (two montages of a
 subject in separate files, e.g. geirnaert2025 / nguyen2025 / fuglsang2020 scalp `eeg` vs `ear-eeg`), `--sessions` and
 `--conditions` restrict the trials (e.g. armeni2022 `--sessions 1,2,3 --conditions story`, memory-bound). Bad channels
