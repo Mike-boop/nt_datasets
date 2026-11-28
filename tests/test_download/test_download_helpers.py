@@ -593,3 +593,37 @@ class TestRadboudRdr:
         mock_get.return_value = MagicMock(status_code=200, text="abc f.wav\n")
         [f] = download_helpers.id_to_downloadables_radboud_rdr("corpus_v1")
         assert f["url"] == "https://webdav.data.ru.nl/cls/corpus_v1/f.wav" and f["headers"] is None
+
+
+class TestSdr:
+    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    def test_world_files_with_md5(self, mock_get):
+        def entry(name, download="world"):
+            return {"filename": name, "size": 7, "access": {"download": download},
+                    "hasMessageDigests": [{"type": "sha1", "digest": "s"}, {"type": "md5", "digest": "m"}]}
+        cocina = {"structural": {"contains": [
+            {"structural": {"contains": [entry("RawEEG_S01.mat"), entry("a b.pdf")]}},
+            {"structural": {"contains": [entry("private.mat", download="none")]}},
+        ]}}
+        mock_get.return_value = MagicMock(status_code=200, json=MagicMock(return_value=cocina))
+
+        files = download_helpers.id_to_downloadables_sdr("druid:jn859kj8079")
+
+        assert mock_get.call_args.args[0] == "https://purl.stanford.edu/jn859kj8079.json"
+        assert files == [
+            {"name": "RawEEG_S01.mat", "url": "https://stacks.stanford.edu/file/druid:jn859kj8079/RawEEG_S01.mat",
+             "size": 7, "checksum": "md5:m"},
+            {"name": "a b.pdf", "url": "https://stacks.stanford.edu/file/druid:jn859kj8079/a%20b.pdf",
+             "size": 7, "checksum": "md5:m"},
+        ]
+
+
+class TestGithub:
+    def test_pinned_raw_file(self):
+        assert download_helpers.id_to_downloadables_github("own/rep@abc123:a b/env.mat") == [
+            {"name": "rep/a b/env.mat", "url": "https://raw.githubusercontent.com/own/rep/abc123/a%20b/env.mat",
+             "checksum": None}]
+
+    def test_rejects_unpinned(self):
+        with pytest.raises(ValueError):
+            download_helpers.id_to_downloadables_github("own/rep:env.mat")

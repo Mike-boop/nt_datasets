@@ -1,0 +1,31 @@
+{
+  "name": "kaneshiro2024",
+  "title": "Kaneshiro et al. (2024, EJN) NMED-E: EEG (EGI GES 300, 128-ch HydroCel, 1 kHz raw) + ECG/respiration, 24 listeners, Elgar Cello Concerto 1st movement (du Pre) and a phase-scrambled control, each after 60 s of pink noise; no stimulus audio",
+  "visibility": "public",
+  "downloads": {
+    "kaneshiro2024": {
+      "source": "sdr",
+      "identifiers": [
+        "pp371jh5722"
+      ],
+      "description": "NMED-E (Stanford Digital Repository, CC BY): raw and cleaned EEG, behaviour, README; no stimulus audio",
+      "url": "https://purl.stanford.edu/pp371jh5722",
+      "exclude": [
+        "CleanEEG*"
+      ]
+    }
+  },
+  "paper": {
+    "url": "https://doi.org/10.1111/ejn.16324"
+  },
+  "licence": "CC-BY",
+  "modality": "EEG",
+  "system": "EGI GES 300, 128-channel HydroCel GSN (vertex reference) + physiology box (ECG, 2 respiration belts)",
+  "participants": 24,
+  "stimuli": "music",
+  "task": "music_listening",
+  "alignment_quality": "none",
+  "validation_tier": "none (no stimulus audio published)",
+  "notes": "EEG only (user 2026-11-28, straetmans2021 precedent): trials (stimuli and pink-noise baselines) from the click-derived audio onset (hardware click on the second audio channel), click drift (~-37 ppm) corrected; commercial audio not published (see README.md, notes.md).",
+  "listening_hours": 7.2
+}

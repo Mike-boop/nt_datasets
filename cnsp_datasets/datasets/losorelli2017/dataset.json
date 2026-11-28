@@ -1,0 +1,30 @@
+{
+  "name": "losorelli2017",
+  "title": "Losorelli et al. (2017, ISMIR) NMED-T: EEG (EGI GES 300, 125 ch, 1 kHz raw), 20 listeners, 10 full-length electronic songs with steady beats (audio not published)",
+  "visibility": "public",
+  "downloads": {
+    "losorelli2017": {
+      "source": "sdr",
+      "identifiers": [
+        "jn859kj8079"
+      ],
+      "description": "NMED-T (Stanford Digital Repository, CC BY): raw and cleaned EEG, behaviour, README; no stimulus audio",
+      "url": "https://purl.stanford.edu/jn859kj8079",
+      "exclude": [
+        "*_Imputed.mat"
+      ]
+    }
+  },
+  "paper": {
+    "citation": "Losorelli S, Nguyen DT, Dmochowski JP, Kaneshiro B (2017). NMED-T: A tempo-focused dataset of cortical and behavioral responses to naturalistic music. Proc. ISMIR 2017, Suzhou"
+  },
+  "licence": "CC-BY",
+  "modality": "EEG",
+  "system": "EGI GES 300 (128-ch HydroCel, 125 published)",
+  "participants": 20,
+  "stimuli": "music",
+  "task": "music_listening",
+  "alignment_quality": "none",
+  "validation_tier": "none (no stimulus audio; not standardised)",
+  "notes": "Explored from the listing and README only (2026-11-28); no adaptor yet: stimulus audio is commercial and not published (see notes.md)."
+}

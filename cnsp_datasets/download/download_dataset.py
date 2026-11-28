@@ -79,8 +79,14 @@ class Dataset:
         if self.source == "radboud_rdr":
             getter = download_helpers.id_to_downloadables_radboud_rdr
             return _gather(getter, self.identifiers)
+        if self.source == "sdr":
+            getter = download_helpers.id_to_downloadables_sdr
+            return _gather(getter, self.identifiers)
         if self.source == "gitlab_lfs":
             getter = download_helpers.id_to_downloadables_gitlab_lfs
+            return _gather(getter, self.identifiers)
+        if self.source == "github":
+            getter = download_helpers.id_to_downloadables_github
             return _gather(getter, self.identifiers)
 
         raise ValueError(f"[{self.key}] Unknown source '{self.source}'")

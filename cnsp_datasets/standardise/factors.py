@@ -28,6 +28,8 @@ FACTORS: Dict[str, tuple] = {
     "reverb": ("str", "acoustics: dry / reverberant / a T60 description"),
     "language": ("str", "language relative to the listener: native / foreign / a language code"),
     "spatialisation": ("str", "how talkers were spatialised: diotic / dichotic / hrtf / free_field"),
+    "attend_instrument": ("str", "instrument the listener attends to in music: guitar / piano / cello / ..."),
+    "ensemble": ("str", "music played together: solo / duo / trio"),
 }
 
 # stimulus roles: role in the trial as a whole; switches within a trial are events (trial_type attention_switch)
@@ -37,6 +39,7 @@ ROLES = {
     "attended_initially": "attended at the start of a trial with attention switches",
     "ignored_initially": "ignored at the start of a trial with attention switches",
     "background": "background noise or another non-speech masker",
+    "mixture": "the sum of the trial's streams as played, its parts listed with their own roles",
 }
 
 _PY_TYPES = {"str": (str,), "int": (int,), "float": (int, float), "bool": (bool,)}

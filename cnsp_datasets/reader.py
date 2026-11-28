@@ -182,7 +182,7 @@ def _trials(root: Path) -> tuple[List[Dict[str, Any]], dict]:
 
 
 def _slot_names(stimuli: List[Dict[str, Any]]) -> List[str]:
-    """One slot per stimulus, named by its role (attended, ignored_2, background, ...; stimulus without one)."""
+    """One slot per stimulus, named by its role (attended, ignored_2, mixture, ...; stimulus without one)."""
     counts: Dict[str, int] = {}
     names = []
     for s in stimuli:
@@ -192,7 +192,7 @@ def _slot_names(stimuli: List[Dict[str, Any]]) -> List[str]:
     return names
 
 
-SLOT_ORDER = ("attended", "attended_initially", "ignored", "ignored_initially", "background", "stimulus")
+SLOT_ORDER = ("attended", "attended_initially", "ignored", "ignored_initially", "background", "mixture", "stimulus")
 
 
 def _slot_base(slot: str) -> tuple[str, int]:
