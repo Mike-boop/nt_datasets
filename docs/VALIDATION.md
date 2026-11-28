@@ -2,6 +2,12 @@
 
 Run on a pilot of ~20 subjects (or all subjects, if fewer) before committing to the full job.
 
+**Bad channels are interpolated** before referencing (default since 2026-11-28, user: `validate/load.py`
+`INTERPOLATE_BADS`; spherical splines for EEG, field mapping for MEG), so every trial of a subject keeps the same
+channel set even when its bads differ (per-run bads, sessions with extra unstable sensors). Bads without sensor
+positions (e.g. ear-EEG) or of other types stay left out, as before. The standardised data are not changed: bads
+stay marked there.
+
 1. **Sanity:** neural trial duration ≈ stimulus duration (after drift correction) for every trial; per-modality
    amplitude in a plausible range after a high-pass (catches unit/scaling errors); no all-flat or all-NaN channels.
 2. **Low-frequency tier (`low`): forward model, 0.5–8 Hz** (envelope → every channel). Cross-validated
