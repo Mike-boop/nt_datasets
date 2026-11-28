@@ -33,7 +33,8 @@ from scipy.stats import zscore
 
 from cnsp_datasets.validate import offset as offset_mod
 from cnsp_datasets.validate.coherence import COH, COH_HF, pool_trials, rejection_summary, spectrum_stats, trial_coherency
-from cnsp_datasets.validate.load import INTERPOLATE_BADS, bandpass, load_neural, pick_stimulus, resampled, stimulus_feature
+from cnsp_datasets.validate.load import (INTERPOLATE_BADS, NoGoodChannels, bandpass, load_neural, pick_stimulus,
+                                         resampled, stimulus_feature)
 from cnsp_datasets.validate.models import autocorr, convolve, forward_trf, p_value, peak_shift, score, xcorr
 
 # TRFs are fitted over `lags` but only `valid` is plotted and scored: the edges of the fitted window are unreliable
@@ -268,6 +269,8 @@ def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_
                 hf[tier]["acorr"] = hf[tier]["acorr"] + autocorr(sb, len(lags))
                 xb = bandpass(x[:, :n], cfg["band"], fs_hf)
                 hf[tier]["xcorr"] = hf[tier]["xcorr"] + xcorr(xb, sb, lags, shifts)
+        except NoGoodChannels as e:  # e.g. every ear channel bad: nothing to validate, not a failure
+            info["skipped"] = f"skipped: {e}"
         except Exception as e:
             info["error"] = f"{type(e).__name__}: {e}"
             info["traceback"] = traceback.format_exc(limit=3)
@@ -319,8 +322,10 @@ def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_
     if save_trfs:
         out["arrays"] = arrays
     n_err = sum("error" in t for t in trials)
+    skips = [t["skipped"] for t in trials if "skipped" in t]
     r = out.get("low", {}).get("r", np.nan)
-    print(f"subject {out['subject']}: {len(trials)} trials ({n_err} failed), r={r:.3f}",
+    skipped = f", {len(skips)} {skips[0]}" if skips else ""  # e.g. "3 skipped: all 12 channels ... are bad"
+    print(f"subject {out['subject']}: {len(trials)} trials ({n_err} failed{skipped}), r={r:.3f}",
           flush=True)
     return out
 

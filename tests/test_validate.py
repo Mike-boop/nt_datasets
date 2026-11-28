@@ -467,3 +467,24 @@ def test_single_long_trial_is_cut_into_cv_segments():
     x, s = np.zeros((2, 64 * 300)), np.zeros(64 * 300)
     xs, ss, names = segments(x, s, "a", 64)
     assert len(xs) == LOW["n_folds"] and sum(v.shape[1] for v in xs) == 64 * 300 and names == ["a"] * 5
+
+
+def test_trials_with_every_channel_bad_are_skipped_with_a_message(capsys):
+    """A montage whose channels are all bad (nguyen2025 / geirnaert2025 ear-EEG) is skipped, not an MNE pick error."""
+    import pytest
+    from cnsp_datasets.validate.load import NoGoodChannels, load_neural
+    with pytest.raises(NoGoodChannels, match="all 10 channels picked by 'eeg' are bad"):
+        load_neural(_Rec(lambda: _smooth_eeg(_smooth_eeg([]).ch_names, positions=False)), "eeg")
+    records = _records(n_subjects=2)
+    bad = records[0]
+    bad.neural_data_fn = lambda f=bad.neural_data_fn: _all_bad(f())
+    res = validate(group_by_subject(records), picks="eeg", n_jobs=1, tiers=("low",))
+    trials = [t for sub in res["subjects"] for t in sub["trials"]]
+    assert not any("error" in t for t in trials)
+    assert sum("skipped" in t for t in trials) == 1 and "are bad" in next(t["skipped"] for t in trials if "skipped" in t)
+    assert "1 skipped: all" in capsys.readouterr().out
+
+
+def _all_bad(raw):
+    raw.info["bads"] = list(raw.copy().pick("eeg").ch_names)
+    return raw
