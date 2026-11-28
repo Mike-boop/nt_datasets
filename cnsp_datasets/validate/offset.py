@@ -4,7 +4,8 @@ Offset and drift estimates from a validation result (docs/VALIDATION.md, "Offset
 Offset relative to a reference dataset. Each subject's TRF is collapsed over channels into a curve of lag:
 - 'low': the 0.5-8 Hz envelope TRF's GFP (RMS over channels) divided by the subject's median null GFP;
 - 'brainstem': the 30-250 Hz TRF's Hilbert-envelope GFP (RMS over channels of the analytic-signal magnitude)
-  divided by its median null; smooth enough to cross-correlate at sub-ms precision (data at >= ~500 Hz).
+  divided by its median null; smooth enough to cross-correlate at sub-ms precision (only subjects whose
+  high-frequency rate is >= MIN_FS_HF = 500 Hz).
 The lag d that maximises the Pearson correlation between the template (over its window) and the curve read at
 template lag + d (cubic spline, band-limited enough for smooth GFP curves) is the offset: d > 0 means the
 dataset's response comes d s later than the reference's (same sign as the validator's trial offsets). Peaks at the
@@ -41,6 +42,7 @@ OFFSET = dict(
     brainstem=dict(window=(-0.005, 0.045), max_shift=0.02, step=0.0001),
     n_boot=1000, seed=0,
 )
+MIN_FS_HF = 500  # 'brainstem' offsets only from data at >= this rate (lower rates cannot resolve the response)
 DRIFT = dict(min_trials=3, min_trend_trials=4, min_span_s=300.0, n_boot=1000, seed=0)
 CURVES = {"low": ("gfp", "null_gfp_50"), "brainstem": ("env", "null_env_50")}
 
@@ -116,7 +118,8 @@ def offsets(subjects, templates=None, cfg=OFFSET):
                 if tier not in tpl:
                     continue
                 t_lags, template = np.asarray(tpl[tier]["lags_s"]), np.asarray(tpl[tier]["curve"])
-                curves = {s["subject"]: subject_curve(s[tier], tier) for s in subs if tier in s}
+                curves = {s["subject"]: subject_curve(s[tier], tier) for s in subs if tier in s
+                          and (tier == "low" or s.get("fs_hf", 0) >= MIN_FS_HF)}
                 curves = {k: v for k, v in curves.items() if v is not None}
                 if not curves:
                     continue

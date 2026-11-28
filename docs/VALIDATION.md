@@ -49,7 +49,8 @@ Run on a pilot of ~20 subjects (or all subjects, if fewer) before committing to 
    collapsed over channels into a curve of lag, relative to that subject's median null:
    - `low`: the 0.5–8 Hz envelope TRF's GFP;
    - `brainstem`: the 30–250 Hz TRF's Hilbert-envelope GFP (RMS over channels of the analytic-signal magnitude,
-     stored per subject as `env` / `null_env_50`), smooth enough for sub-ms precision at ≥ ~500 Hz.
+     stored per subject as `env` / `null_env_50`), smooth enough for sub-ms precision; estimated only for
+     subjects whose high-frequency rate is ≥ 500 Hz.
 
    The offset is the lag d maximising the Pearson correlation between a template curve (over its window) and the
    dataset's curve read at template lag + d (cubic spline; parabolic peak refinement; NaN at the search edge):

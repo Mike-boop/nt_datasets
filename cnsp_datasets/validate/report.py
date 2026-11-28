@@ -76,7 +76,7 @@ def _hf_gfp_panel(ax, subjects):
     _style(ax, "Forward TRF GFP, 30-60 Hz and 30-250 Hz", "lag (ms)", "GFP / median null GFP")
 
 
-def _coherence_panel(ax, spectrum, title, band, xlabel=True):
+def _coherence_panel(ax, spectrum, title, band, xlabel=True, legend=True):
     """Mean over subjects of the channel-mean |coherency| (and the complex mean over subjects) against nulls."""
     if spectrum:
         f = np.array(spectrum["freqs"])
@@ -90,7 +90,8 @@ def _coherence_panel(ax, spectrum, title, band, xlabel=True):
             ax.plot(f, p["null_95"], color=INK, linewidth=0.8, linestyle=":", label="pooled null 95th percentile")
             ax.plot(f, p["coh"], color=INK, linewidth=1.0, label="complex mean over subjects")
         ax.set_yscale("log")
-        ax.legend(frameon=False, fontsize=6, loc="upper right")
+        if legend:
+            ax.legend(frameon=False, fontsize=6, loc="lower left", ncol=2)
     else:
         ax.text(0.5, 0.5, "not available (data rate or stimulus)", transform=ax.transAxes, ha="center", color=INK)
     _style(ax, title, "frequency (Hz)" if xlabel else "", "|coherency|")
@@ -162,7 +163,7 @@ def plot(result, path):
                      xlabel=False)
     _coherence_panel(ax_hi, summary.get("coherence_hf", {}).get("spectrum"),
                      f"High-frequency coherence (rectified waveform, {hi_cfg['fs']} Hz, {hi_cfg['window']:g} s)",
-                     hi_cfg["band"])
+                     hi_cfg["band"], legend=summary.get("coherence", {}).get("spectrum") is None)
     ax_lo.set_xscale("log")
     ax_lo.set_xlim(0.2, hi_cfg["fs"] / 2)
     plt.setp(ax_lo.get_xticklabels(), visible=False)
