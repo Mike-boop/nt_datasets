@@ -123,8 +123,14 @@ def extract_archives(download_dir, recursive=False, keep=False):
                     _extract_bsdtar(parts + [file_path], dirpath)
                     done += parts
                 else:
-                    with zipfile.ZipFile(file_path, 'r') as zip_ref:
-                        zip_ref.extractall(dirpath, members=[m for m in zip_ref.namelist() if not is_macos_metadata(m)])
+                    try:
+                        with zipfile.ZipFile(file_path, 'r') as zip_ref:
+                            zip_ref.extractall(dirpath,
+                                               members=[m for m in zip_ref.namelist() if not is_macos_metadata(m)])
+                    except NotImplementedError:
+                        # compression Python cannot read (Deflate64 from Windows/macOS zippers; vanheusden2020
+                        # 2026-11-28): libarchive reads it
+                        _extract_bsdtar([file_path], dirpath)
                 print(f"Extracted {filename} to {dirpath}")
                 extracted_dir = os.path.join(dirpath, os.path.splitext(filename)[0])
 
