@@ -1,0 +1,27 @@
+{
+  "name": "kaneshiro2020",
+  "title": "Kaneshiro et al. (2020, NeuroImage) NMED-H: EEG (EGI GES 300, 125 Hz minimally preprocessed), 48 listeners, 4 Hindi pop songs x 4 conditions (intact, measure-shuffled, reversed, phase-scrambled), two listens (audio not published)",
+  "visibility": "public",
+  "downloads": {
+    "kaneshiro2020": {
+      "source": "sdr",
+      "identifiers": [
+        "sd922db3535"
+      ],
+      "description": "NMED-H (Stanford Digital Repository, CC BY): raw and cleaned EEG, behaviour, README; no stimulus audio",
+      "url": "https://purl.stanford.edu/sd922db3535"
+    }
+  },
+  "paper": {
+    "url": "https://doi.org/10.1016/j.neuroimage.2020.116559"
+  },
+  "licence": "CC-BY",
+  "modality": "EEG",
+  "system": "EGI GES 300 (128-ch HydroCel, 125 published)",
+  "participants": 48,
+  "stimuli": "music",
+  "task": "music_listening",
+  "alignment_quality": "none",
+  "validation_tier": "none (no stimulus audio; not standardised)",
+  "notes": "Explored from the listing and README only (2026-11-28); no adaptor yet: stimulus audio is commercial and not published (see notes.md)."
+}

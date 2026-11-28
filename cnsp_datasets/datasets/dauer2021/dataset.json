@@ -1,0 +1,27 @@
+{
+  "name": "dauer2021",
+  "title": "Dauer et al. (2021, Front Neurosci) NMED-M: EEG (EGI GES 300, 125 ch, 1 kHz raw), 30 listeners, five 5-min versions of Reich's Piano Phase (only the synthesised Tremolo stimulus published)",
+  "visibility": "public",
+  "downloads": {
+    "dauer2021": {
+      "source": "sdr",
+      "identifiers": [
+        "kt396gb0630"
+      ],
+      "description": "NMED-M (Stanford Digital Repository, CC BY): raw and cleaned EEG, behaviour, README; no stimulus audio",
+      "url": "https://purl.stanford.edu/kt396gb0630"
+    }
+  },
+  "paper": {
+    "url": "https://doi.org/10.3389/fnins.2021.702067"
+  },
+  "licence": "CC-BY",
+  "modality": "EEG",
+  "system": "EGI GES 300 (128-ch HydroCel, 125 published)",
+  "participants": 30,
+  "stimuli": "music",
+  "task": "music_listening",
+  "alignment_quality": "none",
+  "validation_tier": "none (no stimulus audio; not standardised)",
+  "notes": "Explored from the listing and README only (2026-11-28); no adaptor yet: stimulus audio is commercial and not published (see notes.md)."
+}

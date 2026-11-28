@@ -1,0 +1,27 @@
+{
+  "name": "kaneshiro2024",
+  "title": "Kaneshiro et al. (2024, EJN) NMED-E: EEG (EGI GES 300, 125 ch, 1 kHz raw), 24 listeners, Elgar Cello Concerto 1st movement (du Pre) and a phase-scrambled control, once each (audio not published)",
+  "visibility": "public",
+  "downloads": {
+    "kaneshiro2024": {
+      "source": "sdr",
+      "identifiers": [
+        "pp371jh5722"
+      ],
+      "description": "NMED-E (Stanford Digital Repository, CC BY): raw and cleaned EEG, behaviour, README; no stimulus audio",
+      "url": "https://purl.stanford.edu/pp371jh5722"
+    }
+  },
+  "paper": {
+    "url": "https://doi.org/10.1111/ejn.16324"
+  },
+  "licence": "CC-BY",
+  "modality": "EEG",
+  "system": "EGI GES 300 (128-ch HydroCel, 125 published)",
+  "participants": 24,
+  "stimuli": "music",
+  "task": "music_listening",
+  "alignment_quality": "none",
+  "validation_tier": "none (no stimulus audio; not standardised)",
+  "notes": "Explored from the listing and README only (2026-11-28); no adaptor yet: stimulus audio is commercial and not published (see notes.md)."
+}
