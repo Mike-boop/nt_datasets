@@ -226,3 +226,7 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
 
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - BaseAdaptor only (no other change).
+
+## dataset.json listening_hours (2026-11-28)
+- 8.4 -> 6.6 h: the summed trial durations of the standardisation (939 trials, 6.62 h, section on data size; run-2
+  completeness check 6.6 h). 8.4 was not backed by the data.

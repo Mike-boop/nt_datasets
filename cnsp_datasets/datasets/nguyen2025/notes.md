@@ -185,3 +185,8 @@ sweeps (scalp and in-ear) peak at 0 ms; inter-amplifier steps of ~10-16 ms in 8 
   (reference channel + bads.json) set with iohelpers.mark_bads (strict). TextGrids now written by iohelpers.textgrid:
   long format, xmin 0 s (was the first word onset), gaps between words filled with empty intervals, quotes escaped;
   overlapping words would now raise (none expected, not checked on data).
+
+## dataset.json listening_hours (2026-11-28)
+- 11.3 -> 12.0 h: listening_hours counts the summed trial durations once (one montage), as for the other datasets
+  (scalp and ear files are the same listening time). 11.3 h was the attended speech alone; the trials (blocks) are
+  12.0 h (section 8; run-2 files 24.1 h = 2 montages x 12.05 h).
