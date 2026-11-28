@@ -1,6 +1,6 @@
 {
   "name": "kaneshiro2020",
-  "title": "Kaneshiro et al. (2020, NeuroImage) NMED-H: EEG (EGI GES 300, 125 Hz minimally preprocessed), 48 listeners, 4 Hindi pop songs x 4 conditions (intact, measure-shuffled, reversed, phase-scrambled), two listens (audio not published)",
+  "title": "Kaneshiro et al. (2020, NeuroImage) NMED-H: EEG (EGI GES 300, 128-ch HydroCel, shipped 0.3-50 Hz at 125 Hz), 48 listeners, 4 Hindi pop songs x 4 versions (intact, reversed, phase-scrambled, measure-shuffled), two listens; no stimulus audio",
   "visibility": "public",
   "downloads": {
     "kaneshiro2020": {
@@ -24,11 +24,12 @@
   },
   "licence": "CC-BY",
   "modality": "EEG",
-  "system": "EGI GES 300 (128-ch HydroCel, 125 published)",
+  "system": "EGI GES 300, 128-channel HydroCel GSN (vertex reference)",
   "participants": 48,
   "stimuli": "music",
   "task": "music_listening",
   "alignment_quality": "none",
-  "validation_tier": "none (no stimulus audio; not standardised)",
-  "notes": "Explored from the listing and README only (2026-11-28); no adaptor yet: stimulus audio is commercial and not published (see notes.md)."
+  "validation_tier": "none (no stimulus audio published)",
+  "notes": "EEG only (user 2026-11-28, straetmans2021 precedent): trials from the click-derived audio onset (hardware click on the second audio channel), click drift (~-37 ppm) corrected; commercial audio not published (see README.md, notes.md).",
+  "listening_hours": 28.4
 }

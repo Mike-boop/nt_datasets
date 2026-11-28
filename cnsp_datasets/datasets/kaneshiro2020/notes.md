@@ -1,55 +1,100 @@
-# kaneshiro2020: NMED-H (Naturalistic Music EEG Dataset), Stanford Digital Repository
+# kaneshiro2020: NMED-H (Naturalistic Music EEG Dataset - Hindi), Stanford Digital Repository
 
-Explored on 2026-11-28 from the repository listing (`https://purl.stanford.edu/sd922db3535.json`, read with the
-new `sdr` download source) and the README PDF; **no data downloaded, no adaptor** (open question 1). Status: waiting
-for the user's decision.
+Explored 2026-11-28 from the listing and README, downloaded and standardised 2026-11-28 (EEG **without stimuli**,
+user decision 2026-11-28, straetmans2021 precedent). Shared code with the other NMED datasets (losorelli2017 NMED-T,
+dauer2021 NMED-M, kaneshiro2024 NMED-E): `cnsp_datasets/datasets/nmed_base/`.
 
 ## 1. Source
-- Stanford Digital Repository, druid `sd922db3535` (https://purl.stanford.edu/sd922db3535), CC BY (README).
-  Download entry `kaneshiro2020` in `dataset.json` (source `sdr`: public cocina JSON listing, files from
-  `stacks.stanford.edu`, md5 checksums).
-- Kaneshiro B, Nguyen DT, Norcia AM, Dmochowski JP, Berger J (2020). Natural music evokes correlated EEG responses reflecting temporal structure and beat. NeuroImage 214:116559 (`data_campaign/papers/kaneshiro2020.pdf`). Dataset: NMED-H v2.3.0, Stanford Digital Repository.
-- Same lab and recording setup as the other NMED datasets (Kaneshiro; losorelli2017 NMED-T, kaneshiro2020 NMED-H,
-  dauer2021 NMED-M, kaneshiro2024 NMED-E): one adaptor base would serve all four.
+- Stanford Digital Repository, druid `sd922db3535` (https://purl.stanford.edu/sd922db3535), CC BY (README
+  v2.3.0). Download entry `kaneshiro2020` (source `sdr`, md5-checked), excluding the aggregated cleaned EEG
+  (`CleanEEG*`), the RCA outputs (`RCA*`, `rcaOut*`) and the separately listed example files (`*_Imputed.mat`,
+  `S1_1_raw.mat`, which is also in zip 1).
+- Kaneshiro B, Nguyen DT, Norcia AM, Dmochowski JP, Berger J (2020). Natural music evokes correlated EEG responses
+  reflecting temporal structure and beat. NeuroImage 214:116559 (`data_campaign/papers/kaneshiro2020.pdf`).
+- No code in this release (the README refers to `parseDIN.m`, which only splits the DIN cell array; the logic is
+  ported in `nmed_base/clicks.py`).
 
 ## 2. Layout
-- 16 files, 21.9 GB: `RawEEG_individualRecordings_{1..4}.zip` (2.1 GB each, 12 participants each, 97 recordings), `CleanEEG_aggregatedByStimulus_{orig,meas,rev,phase}.zip` (3.1 GB each), `RCA_output.zip`, `rcaOut_orig.mat`, `S1_1_raw.mat`, `song21_a_Imputed.mat` (examples), `behaveStruct_{a,b}.mat`, `stimAssignment.mat`, README.
+- `RawEEG_individualRecordings_{1..4}.zip` (2.1 GB each; with macOS metadata `__MACOSX/`, `.DS_Store`): 97 files
+  `S<n>_<1|2|2a|2b>_raw.mat` (MATLAB v5: `X` 129 x T double, `fs` = 125, `DIN_1` 4 x n cell). The downloader does not
+  extract (`extract_archives=False`); each zip was extracted into its own empty folder (`download/unzip_<i>/`,
+  without `__MACOSX` and `.DS_Store`). The adaptor finds the files recursively under the download folder.
+- `stimAssignment.mat` (16 stimuli x 12 participants), `behaveStruct_{a,b}.mat` (ratings per listen).
 
 ## 3. Stimulus <-> trial mapping
-- 48 participants; 16 stimuli = 4 Hindi pop songs x 4 versions (intact, measure-shuffled, reversed, phase-scrambled), ~4.5 min each; 12 participants per stimulus, each participant heard their assigned stimuli twice (listens a/b): 24 trials per stimulus, 384 trials, ~28.8 h. `stimAssignment.mat` gives the assignment. Songs (iTunes album id; trims at 44.1 kHz, inclusive, mono = mean of the two channels): 1 "Ainvayi Ainvayi" (Salim Merchant & Sunidhi Chauhan) 23814-11761542; 2 "Daaru Desi" (Benny Dayal & Shalmali Kholgade) 43394-11754291; 3 "Haule Haule" (Sukhwinder Singh) 3528-11602710; 4 "Malang" (Siddharth Mahadevan & Shilpa Rao) 15579-12004236. The scrambled versions are derived from the trimmed intact versions (algorithms in the paper; not shipped).
+- 48 participants (S1..S58 with gaps: participants excluded by the authors are absent), 16 stimuli = 4 Hindi pop
+  songs x 4 versions; each participant heard 4 assigned stimuli (`stimAssignment.mat`) in two listens: recording 1 =
+  listen a, recording 2 = listen b, 4 trials each, order varying. 384 trials.
+- Trigger codes: 21-24 intact song 1-4, 25-28 reversed, 29-32 phase-scrambled, 33-36 measure-shuffled (README
+  table). Other codes: 126 (start of each file, no click), 10 space bar, 11 start of ratings, 1-9 ratings.
+- Verified independently: (a) every recording's trial codes are among the participant's assigned stimuli
+  (`stimAssignment.mat`, checked by the adaptor); (b) listen a = recording 1: the four ratings after code 11 in
+  recording 1 equal `behaveStruct_a` (stimulus 21: S1 [9 9 9 8], S4 [7 8 7 5], S6 [9 9 7 7]).
+- S15: recordings 1, 2a and 2b (README). 2a holds a complete first trial (22) and a cut second trial (25, 4 clicks,
+  the recording ends ~3 min in); 2b repeats 25 complete. The cut 25 of 2a is skipped (`KNOWN_INCOMPLETE`); any
+  other trial that does not fit in its recording makes the adaptor raise.
+- Trial length: the README gives the iTunes trim points of the intact songs (44.1 kHz samples, inclusive):
+  11737729, 11710898, 11599183, 11988658 samples = 266.161, 265.553, 263.020, 271.852 s. The derived versions are
+  "derived from the original (trimmed) versions" and taken to have the same length: the interval from the audio
+  onset to the next event (code 11, start of ratings) is the same per song across versions and participants
+  (song 1: 267.97 s for 21/25/29/33, SD 4-6 ms; song 2 266.96; song 3 264.96; song 4 272.97 s), i.e. the
+  presentation software waited a fixed time per song whatever the version.
 
 ## 4. Stimulus features
-- **No audio.** Purchased from iTunes; the README gives album ids and exact trim points, so the intact stimuli could be rebuilt exactly from purchased files; the reversed version trivially; measure-shuffled and phase-scrambled need the authors' measure boundaries / random seeds (ask the authors).
+- **None included.** The audio is commercial (iTunes) and not published. The intact and reversed versions could be
+  rebuilt exactly from purchased files with the README's trim points (mono = mean of the two channels; reversed =
+  time-reversed); measure-shuffled and phase-scrambled need the authors' measure boundaries / random phases (ask
+  Blair Kaneshiro). Hook: adaptor option `audio_dir` (must stay None for now; not implemented).
 
 ## 5. Neural data
-- EGI GES 300, 128-channel HydroCel net, raw files 129 rows incl. the zero vertex reference (check), cleaned 125. **Raw files are not raw**: filtered 0.3-50 Hz (Net Station zero-phase) and downsampled to 125 Hz (README); DIN onsets are still in 1 kHz samples (divide by 8). Vertex reference.
+- EGI GES 300, 128-channel HydroCel GSN, vertex (Cz) reference; `X` row 129 = the all-zero reference (checked on
+  every file by the adaptor; kept as channel `VREF`). **Not raw**: filtered 0.3-50 Hz (Net Station, zero-phase) and
+  downsampled to 125 Hz by the authors (README); kept at 125 Hz as shipped. Large DC offsets remain (README):
+  high-pass before use.
+- Units: uV (1-40 Hz SD per channel, median ~7-10 uV), read into V. Channels E1..E128 + VREF, positions
+  GSN-HydroCel-129 template (MNE; Cz renamed VREF). No peripherals in this release.
+- Bad channels per recording: 1-40 Hz SD > 5x or < 1/5 of the median over E1..E128 (whole recording), listed in
+  `info['bads']`, kept in the data.
 
-## 6. Alignment (from the README; not yet checked on data)
-- Raw files store the EGI digital inputs in `DIN_1` (row 1 trigger codes, row 2 onset in samples at 1 kHz; the
-  authors' `parseDIN.m` (Code.zip / README) only splits the cell array: port, don't run).
-- Trigger 21-3x = trial onset sent by Presentation (software). Trigger **128 = a click on the second audio channel**
-  routed to the EGI DIN, delivered 1 s into the audio and every 60 s after: a hardware time stamp of the sound card's
-  output. Onset = first 128 after the trial trigger minus 1 s; the following 128s give the sound-card-vs-EEG drift
-  over each trial (4-8 points per trial). This is the documented method (README).
-- Proposed: onsets and drift from the 128 clicks (hardware, on by default, folded into one resample if the drift is
-  measurable), grade `good` once checked against the audio (a TRF lag sweep, since no stimtrack of the music
-  itself is recorded) — only if audio can be obtained.
-- Insert-earphone/loudspeaker latency: see the paper (not in the README).
+## 6. Alignment
+- Trigger 128 = a click on the second audio channel (not played; paper: precise time-stamping by sending clicks
+  from the second audio channel to the amplifier), 1 s into the audio and every 60 s after: a hardware time stamp
+  of the sound card's output. Onset = first 128 after the trial trigger - 1 s (README), on the audio clock (the 1 s
+  is scaled by the measured drift). DIN onsets are in ms of the 1 kHz acquisition; EEG sample k at 125 Hz is taken
+  to be at 8k ms (README: `round(onset / 8)`); a possible 0/1-based index offset of the DIN is <= 1 ms.
+- Clicks are collected up to the next trial trigger (key presses can occur in between: S35_1 has a space bar press
+  during trial 29). A click > 3 ms off the line through the others is dropped as a DIN glitch (S51_2 trial 26:
+  last click 12 ms late; listed in `dropped_clicks_ms`).
+- Drift (`R/kaneshiro2020/click_timing.{png,tsv}`, `tmp/review/scripts/newds/nmed/click_timing.py`): 5 clicks per
+  trial (4 in two trials), click residual SD median 0.48 ms (max 0.73; 1 ms DIN resolution). Per recording (common
+  slope of all its clicks): median -37.1 ppm (IQR -37.5..-36.3, range -39.2..-34.6); per subject mean -36.9 ppm
+  (SD 0.7, range -39.2..-35.8). Per-trial fits: median -36.7, SD 1.75 ppm (quantisation). **Applied by default**
+  (hardware; `drift="clicks"`): each recording's slope, in the single resample (`clock.crop_on_audio_clock`, native
+  125 Hz, spline); ~10 ms over a 270 s trial. `drift="none"` turns it off.
+- Software trigger lead (audio onset - trial trigger): median 67 ms (56-80 ms); the trial triggers are not used for
+  timing.
+- Loudspeakers (Genelec 1030A) 120 cm from the listener: ~3.5 ms acoustic delay, not corrected.
+- Neural-only check (`R/kaneshiro2020/onset_erp.{png,json}`, `scripts/newds/nmed/onset_erp.py`): the ERP at the
+  click-derived audio onset (average reference over good channels, 1-20 Hz, frontocentral cluster, 48 subjects)
+  shows an auditory onset response, N1 136 ms (-2.2 uV), P2 200 ms (+3.6 uV); at the software trigger the same
+  response is ~67 ms later, as expected from the lead.
 
 ## 7. Cross-subject duration check
-- Not done (no data downloaded).
+- No end trigger; trial length from the README trim points (section 3). The fixed onset-to-ratings interval per
+  song (SD 4-6 ms over 24 trials) is consistent with equal lengths of the four versions.
 
 ## 8. Open questions (user)
-1. **Stimulus audio is not published** (commercial recordings). Options: (a) the user buys the tracks and the
-   adaptor reads them from a local path (`get_path("CNSP_NMEDH_AUDIO_DIR")`, like CNSP_CGN_DIR), rebuilding the
-   played stimuli from the documented trims/manipulations where possible; (b) include the EEG with `stimulus=[]`
-   (straetmans2021 precedent; tier `none`, useless for stimulus-response models); (c) keep it as `results_only` /
-   `discarded` (lin2024 precedent). **Recommended: (c) for now, (a) if the user wants music data and can buy the
-   audio** (the click triggers make the timing potentially `good`).
-2. Download only after the decision (size above); nothing was downloaded on 2026-11-28 except the README.
-3. Which EEG: raw continuous 1 kHz (vertex reference, unfiltered) rather than the cleaned, 125 Hz, aggregated
-   files. [Raw.]
+1. Stimulus audio: buy the four songs and rebuild intact/reversed (exact), ask the authors for the scrambled
+   versions? [Not now; hook `audio_dir` left for it.]
+2. Only the authors' 0.3-50 Hz / 125 Hz version exists (no 1 kHz raw in the release). [Kept as shipped.]
+
+## Standardisation (2026-11-28)
+- `R/kaneshiro2020/run2/standardised` (6.2 GB): 384 trials, 48 subjects, check_counts OK (records 384, table 384,
+  files 384), 28.4 h (0.59 h per subject, 8 trials).
+- Validation: **none possible** (no stimulus; the validator needs one): `validation_tier` none.
+- Stimulus-free sanity (`scripts/newds/nmed/sanity.py`, `R/kaneshiro2020/sanity.{json,tsv}`): SANITY_PLACEHOLDER
 
 ## Alignment grade
-- `none` for now: no stimulus audio, so the alignment cannot be assessed. Expected `good` if the audio is obtained
-  and the 128 clicks check out (hardware time stamps of the audio output).
+- `none`: no stimulus, so the alignment cannot be checked with a model. Onsets and drift are hardware (click from
+  the audio output to the EEG DIN, 0.5 ms residuals) and an onset ERP is present; with the audio the grade would be
+  `good` once checked.
