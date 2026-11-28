@@ -333,3 +333,40 @@ def test_hf_coherence_grand_trf_and_four_panel_figure(tmp_path):
     report.save(result, tmp_path / "validation.json", tmp_path)
     assert (tmp_path / "validation.png").exists()
     assert not any(k.startswith("_") for sub in result["subjects"] for k in sub)
+
+
+class _Rec:
+    def __init__(self, fn):
+        self.neural_data_fn = fn
+
+
+def _smooth_eeg(bads, positions=True):
+    import mne
+    names = ["Fz", "Cz", "Pz", "C3", "C4", "F3", "F4", "P3", "P4", "Oz"]
+    info = mne.create_info(names, 128.0, "eeg")
+    raw = mne.io.RawArray(np.zeros((len(names), 256)), info, verbose="ERROR")
+    if positions:
+        raw.set_montage("standard_1020", verbose="ERROR")
+        pos = np.array([ch["loc"][:3] for ch in raw.info["chs"]])
+        t = np.arange(256) / 128
+        raw._data = (pos[:, 2:3] * 10) * np.sin(2 * np.pi * 3 * t)  # smooth over the scalp (varies with height)
+    raw.info["bads"] = list(bads)
+    return raw
+
+
+def test_bads_are_interpolated_so_trials_keep_the_same_channels():
+    from cnsp_datasets.validate.load import load_neural
+    a = load_neural(_Rec(lambda: _smooth_eeg(["Cz"])), "eeg")
+    b = load_neural(_Rec(lambda: _smooth_eeg(["P3", "F4"])), "eeg")
+    assert a.ch_names == b.ch_names and len(a.ch_names) == 10 and not a.info["bads"]
+    truth = _smooth_eeg([]).get_data(picks="Cz")[0]
+    est = a.get_data(picks="Cz")[0]
+    assert np.corrcoef(truth, est)[0, 1] > 0.99
+
+
+def test_bads_without_positions_are_left_out_as_before():
+    from cnsp_datasets.validate.load import load_neural
+    raw = load_neural(_Rec(lambda: _smooth_eeg(["Cz"], positions=False)), "eeg")
+    assert "Cz" not in raw.ch_names and len(raw.ch_names) == 9
+    off = load_neural(_Rec(lambda: _smooth_eeg(["Cz"])), "eeg", interpolate=False)
+    assert "Cz" not in off.ch_names
