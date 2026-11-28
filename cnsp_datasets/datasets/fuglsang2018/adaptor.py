@@ -11,8 +11,9 @@ from mne.channels import make_standard_montage
 from mne.io import BaseRaw, RawArray
 from pymatreader import read_mat
 
+from cnsp_datasets.datasets.fuglsang2018.expinfo import read_table
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
-from cnsp_datasets.standardise.iohelpers import audio_loader
+from cnsp_datasets.standardise.iohelpers import audio_loader, unique_index
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 
@@ -30,9 +31,8 @@ class Fuglsang2018Adapter(BaseAdaptor):
 
     Expected layout:
       <root>/
-        ├─ S*.mat     (per-subject EEG + events, BioSemi 512 Hz, microvolts)
+        ├─ S*.mat     (per-subject EEG + events, BioSemi 512 Hz, microvolts, and the `expinfo` table)
         └─ *.wav      (stimuli; also accepted under AUDIO/)
-      expinfo_S<sub>.mat (per-subject experiment info) ship with this adaptor (expinfos/).
 
     Behaviour:
       - Trials start at their onset trigger (code == expinfo.trigger) and last exactly as long as the stimulus
@@ -60,7 +60,7 @@ class Fuglsang2018Adapter(BaseAdaptor):
     def parse(self) -> Iterable[TrialRecord]:
         for subj_mat in self._eeg_files:
             sub_id = self._subject_id(subj_mat)
-            exp = read_mat(os.path.join(os.path.dirname(__file__), "expinfos", f"expinfo_S{sub_id}.mat"))["data"]
+            exp = read_table(subj_mat, "expinfo")  # the MATLAB table next to the FieldTrip struct
             onsets = self._onsets(subj_mat, np.asarray(exp["trigger"], dtype=int))
 
             for i, onset in enumerate(onsets):
@@ -147,13 +147,8 @@ class Fuglsang2018Adapter(BaseAdaptor):
 
     def _build_audio_index(self) -> Dict[str, str]:
         """Basename -> path of the wavs in the download and in AUDIO/; a basename found twice raises."""
-        index: Dict[str, str] = {}
-        for p in self.sorted_glob(self.root, "*.wav") + self.sorted_glob(self.root, "AUDIO/*.wav"):
-            name = os.path.basename(p)
-            if name in index:
-                raise ValueError(f"two stimulus files named {name}: {index[name]} and {p}")
-            index[name] = p
-        return index
+        return unique_index(self.sorted_glob(self.root, "*.wav") + self.sorted_glob(self.root, "AUDIO/*.wav"),
+                            message="two stimulus files named {name}: {first} and {second}")
 
     @lru_cache(maxsize=2)  # each subject file is ~1 GB; trials are read subject by subject
     def _read_subject(self, mat_path: str):

@@ -355,17 +355,33 @@ def load_neural(path: str | Path, preload: bool = False) -> mne.io.BaseRaw:
 
 
 def _restore_positions(raw: mne.io.BaseRaw, path: Path) -> None:
+    """Positions from electrodes.tsv (the `reference` row as the EEG reference position), fiducials from
+    coordsystem.json, in MNE head coordinates."""
     m = ENTITY.match(path.name.rsplit(".", 1)[0])
     stem = f"sub-{m['sub']}_ses-{m['ses']}" + (f"_acq-{m['acq']}" if m["acq"] else "")
     electrodes = path.parent / f"{stem}_electrodes.tsv"
     if not electrodes.exists():
         return
     pos = _read_tsv(electrodes, floats=("x", "y", "z"))
-    ch_pos = {r["name"]: np.array([r["x"], r["y"], r["z"]]) for r in pos.to_dict("records")
-              if r["name"] in raw.ch_names and np.isfinite([r["x"], r["y"], r["z"]]).all()}
-    if ch_pos:
-        raw.set_montage(mne.channels.make_dig_montage(ch_pos=ch_pos, coord_frame="head"), on_missing="ignore",
-                        verbose="ERROR")
+    ch_pos = {}
+    for r in pos.to_dict("records"):
+        xyz = np.array([r["x"], r["y"], r["z"]], float)
+        if not np.isfinite(xyz).all():
+            continue
+        if r.get("cnsp_role") == "reference" and r["name"] not in raw.ch_names:
+            ch_pos["REF"] = xyz  # MNE: the reference position (loc[3:6] of every EEG channel)
+        elif r["name"] in raw.ch_names:
+            ch_pos[r["name"]] = xyz
+    if not ch_pos:
+        return
+    coordsystem = path.parent / f"{stem}_coordsystem.json"
+    landmarks = {}
+    if coordsystem.exists():
+        landmarks = json.loads(coordsystem.read_text(encoding="utf-8")).get("AnatomicalLandmarkCoordinates") or {}
+    fiducials = {k: np.asarray(landmarks[b], float) for k, b in (("nasion", "NAS"), ("lpa", "LPA"), ("rpa", "RPA"))
+                 if b in landmarks}
+    raw.set_montage(mne.channels.make_dig_montage(ch_pos=ch_pos, coord_frame="head", **fiducials),
+                    on_missing="ignore", verbose="ERROR")
 
 
 def load_feature(path: str | Path):

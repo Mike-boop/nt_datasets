@@ -4,6 +4,7 @@ import csv
 import glob
 import logging
 import os
+from functools import partial
 from typing import Callable, Iterable
 
 import numpy as np
@@ -15,7 +16,7 @@ from mne.io import BaseRaw, RawArray
 from scipy.io import loadmat
 
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
-from cnsp_datasets.standardise.iohelpers import mark_bads, read_wav, textgrid
+from cnsp_datasets.standardise.iohelpers import mark_bads, read_wav, textgrid, trim_overlaps
 from cnsp_datasets.standardise.provenance import provenance
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
@@ -230,18 +231,9 @@ def _eeg_loader(fdt: str, labels: list, i0: int, n: int, n_present: int, bads: l
     return _loader
 
 
-def _trim(intervals: list) -> list:
-    """
-    Intervals in order without overlaps, as the TextGrid writer of the first pass: one that ends before the
-    previous one is dropped, one that starts inside it starts at its end.
-    """
-    out, t = [], 0.0
-    for a, b, text in intervals:
-        if b <= t:
-            continue
-        out.append((max(a, t), b, text))
-        t = b
-    return out
+# intervals in order without overlaps, as the TextGrid writer of the first pass: one that ends before the
+# previous one is dropped, one that starts inside it starts at its end (no sorting, clipped at 0)
+_trim = partial(trim_overlaps, sort=False, start=0.0, keep_reversed=False)
 
 
 ADAPTOR = Momenian2024Adaptor

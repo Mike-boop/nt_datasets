@@ -7,7 +7,8 @@ readme = "README.md"
 license = "MIT"
 packages = [{ include = "cnsp_datasets" }]
 include = ["cnsp_datasets/datasets/*/dataset.json", "cnsp_datasets/datasets/*/*.csv", "cnsp_datasets/datasets/*/*.json",
-           "cnsp_datasets/datasets/*/*.tsv", "cnsp_datasets/datasets/*/alignment/*"]
+           "cnsp_datasets/datasets/*/*.tsv", "cnsp_datasets/datasets/*/alignment/*",
+           "cnsp_datasets/datasets/*/montage/*"]
 
 [tool.poetry.dependencies]
 python = ">=3.10.12"  # tarfile filter="data"

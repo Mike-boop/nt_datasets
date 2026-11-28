@@ -372,3 +372,7 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
   times at full precision instead of 6 decimals, quotes escaped.
 - Audio through `iohelpers.read_wav` ((L + R) / 2, float32 / 32768: unchanged values); bad channels with
   `iohelpers.mark_bads` (strict); skipped Parts are logged (were printed).
+
+## Shared helpers (2026-11-28, no output change)
+- `_trim` is `iohelpers.trim_overlaps(sort=False, start=0.0, keep_reversed=False)`: same intervals as the
+  old local function (checked on random input), still silent.

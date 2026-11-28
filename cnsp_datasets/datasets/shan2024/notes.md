@@ -32,6 +32,8 @@
   cortical analysis re-references to P7/P8) + `EP1`, `EP2` (EP-PreAmp: FCz minus each earlobe; "ABR reference
   placed on FCz"; ground Fpz). Amplitudes plausible (EP 8-13 µV, scalp 11-25 µV at 1-1000 Hz): no gain problem.
 - All 34 channels kept as recorded, type `eeg`.
+- 2026-11-28: template positions MNE `standard_1020` for the 32 scalp channels (names from the authors' code;
+  EP1/EP2 none), user-approved convention (docs/DEFERRED.md "Montages"); takes effect on next standardisation.
 
 ## 6. Alignment
 - Sound-card triggers (expyfun, RME Babyface Pro, ER-2): S 1 start, S 2 20 ms before the end. events.tsv

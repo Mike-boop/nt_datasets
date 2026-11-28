@@ -41,7 +41,8 @@ Explorer and standardiser notes (2026-11-24). Evidence, logs and figures: `/data
   record calls it "unprocessed"; it is otherwise unfiltered (broadband spectrum, small 50 Hz peak; L/R correlation
   ~0.86 because of the common FT7 reference). No physical units can be recovered. Stored as `eeg` with the
   z-scores x 1e-6 (so 1 SD reads as 1 uV); `units_as_shipped` in the provenance says so.
-- No positions (ear-canal electrodes), no EOG, no bads marked (two channels, both carry signal).
+- No digitised positions (ear-canal electrodes); template positions since 2026-11-28 (section 11). No EOG, no bads
+  marked (two channels, both carry signal).
 
 ## 6. Alignment
 - The ear modules contain microphones that recorded the headphone sound; the authors cross-correlated those
@@ -103,3 +104,21 @@ re-verified from the release; the low tier passes with a plausible TRF latency a
   `cnsp_datasets.reader`: EEG equal to the adaptor's output to float32 precision (max rel. diff 3e-8), audio
   identical; low tier via DefaultSource: mean r 0.0210730 (identical to the earlier flat-format run), TRF peak
   172 ms; per-subject significance 7/19 vs 10/19 earlier from the validator's null sampling, not the data.
+
+## 11. Template positions, factors, ns_type (2026-11-28, user decision)
+- The user (author of the dataset) has no digitised positions: template positions are baked into the
+  standardised data. Construction (adaptor `template_positions`), in MNE head coordinates of `standard_1005`
+  (fsaverage fiducials: LPA (-82.5, 0, 0), RPA (82.5, 0, 0), nasion (0, 114.0, 0) mm): each in-ear electrode sits in
+  the outer ear canal, i.e. the preauricular point moved 10 mm posterior (-y), 5 mm inferior (-z) and 8 mm medial
+  (towards x = 0). The external canal opens about 1 cm behind and slightly below the tragus/preauricular point, and
+  the dry in-ear earpiece sits in its outer part. In this template T9/T10 are at (-87.7, 12.9, -7.7) /
+  (83.7, 11.7, -7.7) mm, i.e. anterior-inferior of LPA/RPA; the canal points lie between them and the tragus in
+  height and behind both. Result: `left_ear` (-74.5, -10.0, -5.0) mm, `right_ear` (74.5, -10.0, -5.0) mm; the
+  reference FT7 at its standard_1005 position (-82.5, 44.8, 27.7) mm, set as MNE's EEG reference position
+  (`loc[3:6]`, montage entry `REF`). Ground (right earlobe) not stored (MNE has no ground position).
+- Written by the sink: BrainVision `[Coordinates]`, `electrodes.tsv` (FT7 as a row with `cnsp_role` reference),
+  `coordsystem.json` with the fiducials and `CnspPositionSource` "template" (provenance `positions` says
+  "approximate in-ear positions").
+- Condition facts moved from the provenance into `TrialRecord.factors`: `attend_talker` (male/female), `story`
+  (1-4), `n_talkers` 2, `spatialisation` "diotic" (reader: `condition` columns). Condition labels unchanged.
+- `ns_type` `in-ear-eeg` (files `acq-inEar`), naming the montage as for the other ear-EEG datasets.

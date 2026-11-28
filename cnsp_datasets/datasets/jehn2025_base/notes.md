@@ -55,3 +55,12 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
   kern2022 are in `alignment/xcorr.py`. The adaptor reads the table only.
 - A subject code whose first digit is not 1/2/3 raises (was silently `nh`); variants are subclasses.
 - jehn2024 is now a subclass of this adaptor.
+
+## Montage file 2026-11-28
+- Positions: `montage/CACS-32_NO_REF.json` (31 channels in archive order, MNE head coordinates in m, fiducials),
+  replacing the repository's `info_1000.fif` / `info_125.fif` (written from them by
+  `tmp/review/scripts/jehn_montage_from_fif.py`). They are a **template**: the BrainVision `CACS-32_NO_REF.bvef`
+  shipped in `raw_nh` (95 mm sphere; equal to float32 precision), not digitised; the fiducials come from the fif.
+  Channel names, order, types, locs and dig are bitwise identical to the fif-based Info.
+- The EEG now carries a provenance (`onset_only`, or `stimtrack_xcorr` with the drift correction; aux drift estimate
+  in `drift_ppm`; `positions="template (...)"`, so coordsystem.json gets `CnspPositionSource: template`).

@@ -18,7 +18,7 @@ from cnsp_datasets.config import get_path
 from cnsp_datasets.datasets.bentum2023.drift import estimate_drift_from_xml, file_starts_ms, wav_duration_ms, wav_index
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
 from cnsp_datasets.standardise.clock import to_audio_clock
-from cnsp_datasets.standardise.iohelpers import mark_bads, read_wav, textgrid
+from cnsp_datasets.standardise.iohelpers import mark_bads, read_wav, textgrid, trim_overlaps
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 log = logging.getLogger(__name__)
@@ -282,7 +282,7 @@ class Bentum2023Adapter(BaseAdaptor):
                                                    w_on + (int(ph.findtext("et_sample")) - w_st_sample) / 1000,
                                                    ph.findtext("ipa")))
 
-            return textgrid({name: trim_overlaps(ivs, f"{block['name']} {name}")
+            return textgrid({name: trim_overlaps(ivs, f"{block['name']} {name}", warn_s=OVERLAP_WARN_S)
                              for name, ivs in sorted(tiers.items())})
         return _loader
 
@@ -327,24 +327,6 @@ class Bentum2023Adapter(BaseAdaptor):
         durations = [wav_duration_ms(index[f]) for f in self._split(block["fids"])]
         return file_starts_ms(durations, [int(v) for v in self._split(block["fid_st"])],
                               [int(v) for v in self._split(block["fid_et"])])
-
-
-def trim_overlaps(intervals: List[Tuple[float, float, str]], label: str = "tier") -> List[Tuple[float, float, str]]:
-    """
-    Intervals sorted by onset; one that starts before the previous one ends starts at that end instead (dropped
-    if nothing is left), as a TextGrid tier cannot overlap. Overlaps above OVERLAP_WARN_S are logged as warnings.
-    """
-    out: List[Tuple[float, float, str]] = []
-    for a, b, text in sorted(intervals, key=lambda iv: (iv[0], iv[1])):
-        if out and a < out[-1][1]:
-            overlap = out[-1][1] - a
-            (log.warning if overlap > OVERLAP_WARN_S else log.debug)(
-                "%s: %r overlaps the previous interval by %.3f s; trimmed", label, text, overlap)
-            a = out[-1][1]
-            if a >= b:
-                continue
-        out.append((a, b, text))
-    return out
 
 
 @lru_cache(maxsize=4)

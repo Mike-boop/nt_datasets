@@ -11,7 +11,7 @@ from mne.io import BaseRaw, RawArray
 from pymatreader import read_mat
 
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
-from cnsp_datasets.standardise.iohelpers import audio_loader
+from cnsp_datasets.standardise.iohelpers import audio_loader, unique_index
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 
@@ -174,13 +174,8 @@ class Das2019Adapter(BaseAdaptor):
 
     def _build_audio_index(self) -> Dict[str, str]:
         """Basename -> path of every wav under stimuli/ (any depth); a basename found twice raises."""
-        index: Dict[str, str] = {}
-        for p in self.sorted_glob(os.path.join(self.root, "stimuli"), "**/*.wav"):
-            name = os.path.basename(p)
-            if name in index:
-                raise ValueError(f"two stimulus files named {name}: {index[name]} and {p}")
-            index[name] = p
-        return index
+        return unique_index(self.sorted_glob(os.path.join(self.root, "stimuli"), "**/*.wav"),
+                            message="two stimulus files named {name}: {first} and {second}")
 
 
 ADAPTOR = Das2019Adapter

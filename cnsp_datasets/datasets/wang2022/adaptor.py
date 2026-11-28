@@ -13,7 +13,7 @@ from scipy.io import loadmat
 
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
 from cnsp_datasets.standardise.clock import crop_on_audio_clock
-from cnsp_datasets.standardise.iohelpers import audio_loader, textgrid
+from cnsp_datasets.standardise.iohelpers import audio_loader, textgrid, unique_index
 from cnsp_datasets.standardise.provenance import provenance
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
@@ -109,13 +109,7 @@ class Wang2022Adaptor(BaseAdaptor):
 
 def annotation_files(root: str) -> dict:
     """{file name: path} of the story_*_time.mat files anywhere under root (misplaced upstream); duplicates raise."""
-    out: dict = {}
-    for p in sorted(glob.glob(os.path.join(glob.escape(root), "**", "story_*_time.mat"), recursive=True)):
-        name = os.path.basename(p)
-        if name in out:
-            raise ValueError(f"{name} found twice: {out[name]}, {p}")
-        out[name] = p
-    return out
+    return unique_index(sorted(glob.glob(os.path.join(glob.escape(root), "**", "story_*_time.mat"), recursive=True)))
 
 
 def merged_intervals(start, end, labels) -> list:

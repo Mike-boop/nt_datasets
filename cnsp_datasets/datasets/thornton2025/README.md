@@ -18,13 +18,22 @@ every four trials (male in trials 1-4 and 9-12, female in 5-8 and 13-16; the sam
 
 ## What is provided
 - **EEG:** 2 channels, `left_ear` and `right_ear` (dry in-ear electrodes), each referenced to an electrode at
-  **FT7** (lower left forehead), ground on the right earlobe; 256 Hz (stored unchanged). No positions, no EOG.
+  **FT7** (lower left forehead), ground on the right earlobe; 256 Hz (stored unchanged). No EOG. Files are named
+  `acq-inEar` (`ns_type` `in-ear-eeg`).
+- **Positions: template, approximate.** No positions were digitised. The electrodes are placed in the ear canals of
+  MNE's `standard_1005` head (fsaverage fiducials): the preauricular point (LPA/RPA) moved 10 mm back, 5 mm down
+  and 8 mm inwards, i.e. `left_ear` (-74.5, -10, -5) mm and `right_ear` (74.5, -10, -5) mm in MNE head
+  coordinates; the reference FT7 at its 10-05 position (-82.5, 44.8, 27.7) mm, stored as the EEG reference
+  position. They are in the BrainVision `[Coordinates]` section, `electrodes.tsv` (FT7 as the `reference` row) and
+  `coordsystem.json` (`CnspPositionSource` "template", fiducials). Good enough for plotting and rough source
+  geometry, not for anything that needs real electrode positions.
 - **Units:** the release's EEG is **z-scored per trial and channel** (mean 0, SD 1), so physical units are lost.
   It is stored as `eeg` with the z-scores multiplied by 1e-6 (1 SD reads as 1 uV). Do not compare amplitudes with
   other datasets.
 - **Stimuli** per trial: `trial_TT_attended` and `trial_TT_ignored` (`audio`, 44.1 kHz float32, as shipped;
   RMS-normalised by the authors). `is_attended` marks the attended stream. No transcripts.
-- Conditions `attend-male` / `attend-female`. The provenance sidecar also gives the story (1-4) and the reference.
+- Conditions `attend-male` / `attend-female`, with the factors `attend_talker` (male/female), `story` (1-4),
+  `n_talkers` (2) and `spatialisation` (diotic) as condition columns. The provenance sidecar gives the reference.
 
 ## Alignment
 - The authors recorded the headphone sound with microphones in the ear modules, cross-correlated these

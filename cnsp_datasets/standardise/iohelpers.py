@@ -7,12 +7,37 @@ sinks). Neural data stays in SI units; bad channels are kept in the data and lis
 from __future__ import annotations
 
 import logging
+import os
 from typing import Callable, Dict, Iterable, List, Mapping, Sequence, Tuple
 
 import mne
 import numpy as np
 
 log = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# files
+# ---------------------------------------------------------------------------------------------------------------
+
+def unique_index(paths: Iterable[str], key: Callable[[str], str] = os.path.basename,
+                 message: str = "{name} found twice: {first}, {second}", **fields) -> Dict[str, str]:
+    """
+    {key(path): path} of paths, in their order; a key found twice raises ValueError(message), formatted with name,
+    first, second and any extra `fields`.
+    """
+    index: Dict[str, str] = {}
+    for p in paths:
+        name = key(p)
+        if name in index:
+            raise ValueError(message.format(name=name, first=index[name], second=p, **fields))
+        index[name] = p
+    return index
+
+
+def path_stem(path: str) -> str:
+    """File name without directory and extension."""
+    return os.path.splitext(os.path.basename(path))[0]
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -174,6 +199,20 @@ def rename_channels(raw: mne.io.BaseRaw, mapping: Mapping[str, str],
     return raw
 
 
+def template_montage(raw: mne.io.BaseRaw, name: str) -> str:
+    """
+    Set the MNE built-in montage `name` (e.g. "standard_1020", "biosemi64") on raw: template positions in head
+    coordinates, with fiducials. Only EEG-type channels get positions; those not in the montage keep none (logged).
+    Returns the provenance `positions` value, e.g. "template (MNE standard_1020; none for EP1, EP2)".
+    """
+    raw.set_montage(mne.channels.make_standard_montage(name), on_missing="ignore", verbose="ERROR")
+    missing = [raw.ch_names[i] for i in mne.pick_types(raw.info, eeg=True, exclude=[])
+               if not (np.isfinite(raw.info["chs"][i]["loc"][:3]).all() and np.any(raw.info["chs"][i]["loc"][:3]))]
+    if missing:
+        log.info("%s: no template position for %s", name, missing)
+    return f"template (MNE {name}" + (f"; none for {', '.join(missing)})" if missing else ")")
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # TextGrid
 # ---------------------------------------------------------------------------------------------------------------
@@ -223,3 +262,31 @@ def textgrid(tiers: Mapping[str, Sequence[Tuple[float, float, str]]], xmax: floa
             lines += [f"        intervals [{j}]:", f"            xmin = {a}", f"            xmax = {b}",
                       f"            text = {_quote(label)}"]
     return "\n".join(lines) + "\n"
+
+
+def trim_overlaps(intervals: Iterable[Tuple[float, float, str]], label: str = "tier", sort: bool = True,
+                  start: float | None = None, keep_reversed: bool = True,
+                  warn_s: float | None = None) -> List[Tuple[float, float, str]]:
+    """
+    Intervals without overlaps (a TextGrid tier cannot overlap): one that starts before the previous one ends
+    starts at that end instead, and is dropped if nothing is left.
+    sort: sort by (onset, offset) first. start: also clip at this time (intervals ending by then are dropped).
+    keep_reversed: keep a reversed interval (offset before onset) that starts after the previous one ends
+    but ends before that; False drops it.
+    warn_s: log overlaps longer than this as warnings, shorter ones at debug level (None: no logging).
+    """
+    out: List[Tuple[float, float, str]] = []
+    t = start
+    for a, b, text in (sorted(intervals, key=lambda iv: (iv[0], iv[1])) if sort else intervals):
+        if t is not None and a < t:
+            if warn_s is not None:
+                (log.warning if t - a > warn_s else log.debug)(
+                    "%s: %r overlaps the previous interval by %.3f s; trimmed", label, text, t - a)
+            a = t
+            if a >= b:
+                continue
+        elif not keep_reversed and t is not None and b <= t:
+            continue
+        out.append((a, b, text))
+        t = b
+    return out
