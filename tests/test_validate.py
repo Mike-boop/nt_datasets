@@ -370,3 +370,14 @@ def test_bads_without_positions_are_left_out_as_before():
     assert "Cz" not in raw.ch_names and len(raw.ch_names) == 9
     off = load_neural(_Rec(lambda: _smooth_eeg(["Cz"])), "eeg", interpolate=False)
     assert "Cz" not in off.ch_names
+
+
+def test_hf_tiers_not_run_below_min_rate():
+    """At 64 Hz the 30-60 / 30-250 Hz tiers are not run (no trial errors), so the tier ladder stops at low."""
+    records = _records(n_subjects=2)
+    for r in records:
+        r.neural_data_fn = lambda f=r.neural_data_fn: f().resample(64, verbose="ERROR")
+    res = validate(group_by_subject(records), picks="eeg", n_jobs=2)
+    s = res["summary"]
+    assert s["validation_tier"] == "low" and "mlr" not in s and "brainstem" not in s, s
+    assert not any("error" in t for sub in res["subjects"] for t in sub["trials"])

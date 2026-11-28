@@ -21,6 +21,8 @@ stay marked there.
    - comparable with hand-aligned reference datasets (`data_campaign/PLAN.md`, "Order of work").
    - all of the above reported per condition as well as pooled (see `ALIGNMENT.md`, "Per condition").
 3. **Middle-latency tier (`mlr`): forward TRF, 30–60 Hz, window 18–45 ms** (TODO: confirm window).
+   The `mlr` and `brainstem` tiers run only on data at ≥ 500 Hz (`HF['min_fs']`, 2026-11-28); below it they are
+   not run and the tier ladder stops at `low` (lower rates gave nominal passes, e.g. zhang2023 at 128 Hz).
    Rather than judging the shape by eye: SNR of the TRF in the latency window against the RMS at negative lags
    (noise floor), with a bootstrap or permutation test across subjects. Pass = significant.
 4. **Brainstem tier (`brainstem`): forward TRF, 30–250 Hz** (half-wave-rectified feature, sufficient sample rate).

@@ -39,8 +39,10 @@ from cnsp_datasets.validate.models import autocorr, convolve, forward_trf, p_val
 # TRFs are fitted over `lags` but only `valid` is plotted and scored: the edges of the fitted window are unreliable
 LOW = dict(fs=64, band=(0.5, 8.0), lags=(-0.2, 0.6), valid=(-0.15, 0.5), alpha=1.0, n_folds=5, n_circ=50,
            n_mismatch=20, min_shift=5.0, offset_range=0.5)
+# min_fs: the mlr / brainstem tiers run only on data recorded (or shipped) at >= this rate; below it they are not
+# run (lower rates gave nominal passes, e.g. zhang2023 at 128 Hz, and band edges above Nyquist at 64 Hz)
 HF = dict(fs=1000, lags=(-0.1, 0.1), valid=(-0.075, 0.075), noise=(-0.075, -0.02), n_null=100, min_shift=1.0,
-          alpha=1.0)
+          alpha=1.0, min_fs=500)
 TIERS = {
     "mlr": dict(band=(30, 60), window={"eeg": (0.018, 0.045), "meg": (0.018, 0.045)}),
     "brainstem": dict(band=(30, 250), window={"eeg": (0.004, 0.009), "meg": (0.028, 0.045)}),
@@ -215,7 +217,7 @@ def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_
                         raise ValueError("hf coherence frequencies differ from this subject's earlier trials")
                     coh_hf.append(c)
 
-            if not set(TIERS) & set(tiers):
+            if not set(TIERS) & set(tiers) or raw.info["sfreq"] < HF["min_fs"]:
                 continue
             x, fs_hf = resampled(raw, HF["fs"])
             s = stimulus_feature(stim, "hf", fs_hf, cache)
