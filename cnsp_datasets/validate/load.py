@@ -19,6 +19,10 @@ INTERPOLATE_BADS = True
 log = logging.getLogger(__name__)
 
 
+class NoGoodChannels(ValueError):
+    """Every picked channel of a trial is bad (e.g. a whole ear-EEG montage): the trial is skipped, not failed."""
+
+
 def group_by_subject(records, n_subjects=None, seed=0):
     """Group records by subject; keep a random subset of n_subjects (all if None)."""
     subjects = defaultdict(list)
@@ -91,6 +95,10 @@ def load_neural(record, picks, reference=None, interpolate=None, subject_bads=()
     picked = set(raw.copy().pick(picks, exclude=[]).ch_names)
     if picked & set(raw.info["bads"]):  # picked bads left (not interpolable): use the subject's merged bads
         raw.info["bads"] = sorted((set(raw.info["bads"]) | set(subject_bads)) & set(raw.ch_names))
+    if not picked - set(raw.info["bads"]):
+        raise NoGoodChannels(f"all {len(picked)} channels picked by {picks!r} are bad"
+                             + (f" ({sorted(picked)})" if len(picked) <= 12 else "") if picked
+                             else f"no channels picked by {picks!r}")
     ref = None
     if reference == "average":
         ref = raw.copy().pick(picks, exclude="bads").get_data().mean(0)
