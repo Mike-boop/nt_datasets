@@ -44,3 +44,10 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
   offsets of the summed streams, in 1 kHz samples), e.g. `sin_highSNR_part_1_story_at1000ms`.
 - Audio through `iohelpers.read_wav` (the float32 wavs of the BIDS version are unchanged); the summed stimulus is
   float32 (was float64); mono and one rate per sum are checked.
+
+## Trial numbers (2026-11-28)
+The adaptor used the BIDS run as the trial number, which repeats across the six tasks of a session (clean, lb, mb, hb,
+fM, fW). The default sink names files by subject/session/task/run, so 540 of 672 trials were silently skipped as
+"already written" in run 2 (only 132 files, 5.5 h instead of 31.4 h). Trial = 10 * task position + run now (english
+clean 11-14, lb 21-24, mb 31-34, hb 41-44, fM 51-54, fW 61-64; dutch likewise); the presentation order is not in
+the release. The sink now refuses two trials mapping to one file name instead of skipping the second.
