@@ -1,0 +1,44 @@
+{
+  "name": "yan2024",
+  "title": "Yan et al. (2024, Interspeech) four-talker spatial auditory attention (Mandarin, loudspeakers at +-30/+-90 deg, block design), 16 listeners x 40 trials of 60 s, Neuracle 64-channel scalp EEG at 1 kHz, with the simultaneous two-cEEGrid around-ear EEG (TMSi SAGA, 500 Hz) of Zhu et al. (2025, ICASSP)",
+  "visibility": "public",
+  "downloads": {
+    "yan2024": {
+      "source": "zenodo",
+      "identifiers": [
+        "10.5281/zenodo.10803229"
+      ],
+      "description": "Four-speaker EEG dataset (Yan et al. 2024, Interspeech): EEG_raw.zip (8.78 GB), raw Neuracle data.bdf + evt.bdf (start/end trigger per trial) + recordInformation.json per subject; no stimuli (envelopes on GitHub, yan2024_envelopes; audio on request from the authors); CC BY 4.0",
+      "url": "https://zenodo.org/records/10803229"
+    },
+    "yan2024_ear": {
+      "source": "zenodo",
+      "identifiers": [
+        "10.5281/zenodo.10803261"
+      ],
+      "description": "ear-EEG dataset for AAD task in multiple-speaker environment (Zhu et al. 2025, ICASSP): ear_raw.zip (2.46 GB), raw TMSi SAGA Poly5 (two cEEGrids on UNI 01-20, TRIGGERS channel) + Record.xses per subject; recorded simultaneously with yan2024 (same trigger sequence, start times within seconds); CC BY 4.0",
+      "url": "https://zenodo.org/records/10803261"
+    },
+    "yan2024_envelopes": {
+      "source": "github",
+      "identifiers": [
+        "xuxiran/AAD_4direction_code@8264199ad976cd6d1bd3f7a5c12e08cd53865bde:AAD/analysis/matlab/code_env/space_envall.mat",
+        "xuxiran/AAD_4direction_code@8264199ad976cd6d1bd3f7a5c12e08cd53865bde:AAD/analysis/matlab/code_env/space_num.mat"
+      ],
+      "description": "The authors' 64 Hz envelopes of the 80 talker segments (space_envall.mat, 80 x 3840) and the trial -> (attended, 3 ignored) table (space_num.mat, 40 x 4), raw files from the code repository at a pinned commit; identical copies in github.com/zhl486/Ear_EEG_code (ear.zip) and the yan2025 repository",
+      "url": "https://github.com/xuxiran/AAD_4direction_code"
+    }
+  },
+  "paper": {
+    "citation": "Yan Y, Xu X, Zhu H, Tian P, Ge Z, Wu X, Chen J (2024). Auditory Attention Decoding in Four-Talker Environment with EEG. Interspeech 2024, 432-436. Ear-EEG: Zhu H, Yan Y, Xu X, et al. (2025). Using Ear-EEG to Decode Auditory Attention in Multiple-speaker Environment. ICASSP 2025",
+    "doi": "10.21437/Interspeech.2024-739",
+    "url": "https://doi.org/10.21437/Interspeech.2024-739"
+  },
+  "licence": "CC BY 4.0",
+  "modality": "EEG",
+  "system": "Neuracle NeuSen W 64 (scalp, 1 kHz) + TMSi SAGA with two cEEGrids (around-ear, 20 ch, 500 Hz)",
+  "stimuli": "competing speakers",
+  "participants": 16,
+  "listening_hours": 10.7,
+  "task": "competing_speakers"
+}

@@ -1,0 +1,36 @@
+{
+  "name": "yan2025",
+  "title": "Yan et al. (2025, Interspeech) four-talker spatial auditory attention, non-block design (Mandarin, loudspeakers at +-30/+-90 deg), 16 listeners x 40 trials of 60 s, simultaneous Neuracle 64-channel scalp EEG (1 kHz) and two-cEEGrid around-ear EEG (TMSi SAGA, 500 Hz)",
+  "visibility": "public",
+  "downloads": {
+    "yan2025": {
+      "source": "zenodo",
+      "identifiers": [
+        "10.5281/zenodo.14887886"
+      ],
+      "description": "Non-block design scalp-EEG and ear-EEG joint dataset (Yan et al. 2025, Interspeech): scalpeeg.zip (9.14 GB; Neuracle data.bdf + evt.bdf + recordInformation.json per subject sub001-016) and eareeg.zip (2.59 GB; TMSi SAGA subNNN.DATA.Poly5 + Record.xses); no stimuli (envelopes: yan2024_envelopes, identical in the yan2025 code repository; audio on request from the authors); CC BY 4.0",
+      "url": "https://zenodo.org/records/14887886"
+    },
+    "yan2025_envelopes": {
+      "source": "github",
+      "identifiers": [
+        "shirleyyan0120/BDandNBDcode-IS25@7d12d94356242136c1296e82001b5430906b7532:interspeech/Scalp-EEG/analysis/matlab/code_env/space_envall.mat",
+        "shirleyyan0120/BDandNBDcode-IS25@7d12d94356242136c1296e82001b5430906b7532:interspeech/Scalp-EEG/analysis/matlab/code_env/space_num.mat"
+      ],
+      "description": "The authors' 64 Hz envelopes of the 80 talker segments (space_envall.mat, 80 x 3840) and the trial -> (attended, 3 ignored) table (space_num.mat, 40 x 4), from the yan2025 code repository at a pinned commit (identical to yan2024_envelopes)",
+      "url": "https://github.com/shirleyyan0120/BDandNBDcode-IS25"
+    }
+  },
+  "paper": {
+    "citation": "Yan Y, Xu X, Zhu H, Li S, Wang B, Wu X, Chen J (2025). Overestimated performance of auditory attention decoding caused by experimental design in EEG recordings. Interspeech 2025, 1053-1057",
+    "doi": "10.21437/Interspeech.2025-85",
+    "url": "https://doi.org/10.21437/Interspeech.2025-85"
+  },
+  "licence": "CC BY 4.0",
+  "modality": "EEG",
+  "system": "Neuracle NeuSen W 64 (scalp, 1 kHz) + TMSi SAGA with two cEEGrids (around-ear, 20 ch, 500 Hz)",
+  "stimuli": "competing speakers",
+  "participants": 16,
+  "listening_hours": 10.7,
+  "task": "competing_speakers"
+}

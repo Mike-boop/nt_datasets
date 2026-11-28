@@ -616,3 +616,14 @@ class TestSdr:
             {"name": "a b.pdf", "url": "https://stacks.stanford.edu/file/druid:jn859kj8079/a%20b.pdf",
              "size": 7, "checksum": "md5:m"},
         ]
+
+
+class TestGithub:
+    def test_pinned_raw_file(self):
+        assert download_helpers.id_to_downloadables_github("own/rep@abc123:a b/env.mat") == [
+            {"name": "rep/a b/env.mat", "url": "https://raw.githubusercontent.com/own/rep/abc123/a%20b/env.mat",
+             "checksum": None}]
+
+    def test_rejects_unpinned(self):
+        with pytest.raises(ValueError):
+            download_helpers.id_to_downloadables_github("own/rep:env.mat")

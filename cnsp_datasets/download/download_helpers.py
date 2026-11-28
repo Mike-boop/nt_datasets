@@ -793,3 +793,16 @@ def id_to_downloadables_gitlab_lfs(project):
                 entry.update(size=int(fields["size"]), checksum=fields["oid"])
         files.append(entry)
     return files
+
+
+def id_to_downloadables_github(spec):
+    """
+    One file of a public GitHub repository at a pinned commit, given as "<owner>/<repo>@<commit>:<path>", served from
+    raw.githubusercontent.com and saved as "<repo>/<path>". No checksum: the commit pins the content.
+    """
+    repo, _, rest = spec.partition("@")
+    commit, _, path = rest.partition(":")
+    if repo.count("/") != 1 or not commit or not path:
+        raise ValueError(f"github identifier {spec!r}: expected '<owner>/<repo>@<commit>:<path>'")
+    return [{"name": f"{repo.split('/')[1]}/{path}",
+             "url": f"https://raw.githubusercontent.com/{repo}/{commit}/{quote(path)}", "checksum": None}]
