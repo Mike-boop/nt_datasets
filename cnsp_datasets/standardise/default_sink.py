@@ -62,6 +62,8 @@ STIMULUS = "stimulus"  # trial_type of stimulus rows in events.tsv (identified b
 DERIVATIVES = "cnsp_features"  # the BIDS derivatives pipeline holding stimulus features
 DERIVATIVES_DIR = f"derivatives/{DERIVATIVES}"
 # scans.tsv columns (and the reader's condition label) that condition factors must not use
+# fiducial dig identifiers -> BIDS landmark names (coordsystem.json)
+FIDUCIALS = {1: "LPA", 2: "NAS", 3: "RPA"}
 RESERVED_FACTORS = {"filename", "trial", "condition", "task", "ns_type", "label"}
 
 
@@ -493,7 +495,13 @@ class DefaultSink:
 
     @staticmethod
     def _electrodes(raw, out_dir: Path, sub: str, ses: str, acq: Optional[str], datatype: str) -> None:
-        """EEG positions per session (and montage), in the datatype folder as BIDS has them; written once."""
+        """
+        EEG positions per session (and montage), in the datatype folder as BIDS has them; written once. A common
+        reference position (MNE `loc[3:6]`, set from a montage's `REF` entry) is an extra row with cnsp_role
+        `reference`, named after the provenance `reference`. The coordsystem carries the fiducials (if in
+        `info["dig"]`) and the position source: the first word of the provenance `positions` (e.g.
+        "template (...)"), with the full text as CnspPositionNote.
+        """
         stem = f"sub-{sub}_ses-{ses}" + (f"_acq-{acq}" if acq else "")
         path = out_dir / f"{stem}_electrodes.tsv"
         picks = mne.pick_types(raw.info, eeg=True, seeg=True, ecog=True, dbs=True, exclude=[])
@@ -502,13 +510,31 @@ class DefaultSink:
         if path.exists() or not known.any():
             return
         pos[~known] = np.nan  # written as n/a
-        _write_tsv(path, pd.DataFrame({"name": [raw.ch_names[i] for i in picks],
-                                       "x": pos[:, 0], "y": pos[:, 1], "z": pos[:, 2]}))
+        rows = pd.DataFrame({"name": [raw.ch_names[i] for i in picks], "x": pos[:, 0], "y": pos[:, 1],
+                             "z": pos[:, 2]})
+        provenance = _provenance(raw)
+        ref = np.array([raw.info["chs"][i]["loc"][3:6] for i in picks]).reshape(-1, 3)
+        if len(ref) and np.isfinite(ref).all() and np.any(ref[0] != 0) and (ref == ref[0]).all():
+            name = str(provenance.get("reference") or "REF")
+            rows["cnsp_role"] = "recording"
+            rows.loc[len(rows)] = {"name": name, "x": ref[0, 0], "y": ref[0, 1], "z": ref[0, 2],
+                                   "cnsp_role": "reference"}
+        _write_tsv(path, rows)
         key = "EEG" if datatype == "eeg" else "iEEG"
-        _write_json(out_dir / f"{stem}_coordsystem.json", {
-            f"{key}CoordinateSystem": "Other", f"{key}CoordinateUnits": "m",
-            f"{key}CoordinateSystemDescription": "MNE head coordinates (template positions unless the release "
-                                                 "shipped digitised ones; see the dataset's notes)"})
+        coords = {f"{key}CoordinateSystem": "Other", f"{key}CoordinateUnits": "m",
+                  f"{key}CoordinateSystemDescription": "MNE head coordinates (template positions unless the release "
+                                                       "shipped digitised ones; see the dataset's notes)"}
+        fiducials = {FIDUCIALS[d["ident"]]: [float(v) for v in d["r"]] for d in raw.info.get("dig") or []
+                     if d["kind"] == mne.io.constants.FIFF.FIFFV_POINT_CARDINAL and d["ident"] in FIDUCIALS
+                     and d["coord_frame"] == mne.io.constants.FIFF.FIFFV_COORD_HEAD}
+        if fiducials:
+            coords.update(AnatomicalLandmarkCoordinates=fiducials, AnatomicalLandmarkCoordinateSystem="Other",
+                          AnatomicalLandmarkCoordinateUnits="m")
+        source = provenance.get("positions")
+        if isinstance(source, str) and source.strip():
+            coords["CnspPositionSource"] = source.split()[0].strip(",;:")
+            coords["CnspPositionNote"] = source
+        _write_json(out_dir / f"{stem}_coordsystem.json", coords)
 
     # -- stimuli ---------------------------------------------------------------------------------------------------
 

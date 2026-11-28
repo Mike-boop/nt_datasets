@@ -425,3 +425,34 @@ def test_two_trials_with_the_same_file_name_fail_instead_of_being_skipped(tmp_pa
     assert not resumed.save_record(b) and len(resumed.failed) == 1  # on resume too
     assert resumed.save_record(a) and len(resumed.failed) == 1  # the trial already written is skipped, no error
     assert resumed.n_skipped == 1
+
+
+def test_template_positions_reference_and_fiducials(tmp_path):
+    """A montage with a REF entry and fiducials: electrodes.tsv gets the reference row, coordsystem.json the
+    fiducials and the position source, and the reader restores all three (2026-11-28, thornton2025)."""
+    def raw_fn():
+        info = mne.create_info(["left_ear", "right_ear"], FS, "eeg")
+        raw = mne.io.RawArray(np.random.default_rng(3).standard_normal((2, 500)) * 1e-6, info, verbose="ERROR")
+        fid = dict(nasion=[0, 0.11, 0], lpa=[-0.08, 0, 0], rpa=[0.08, 0, 0])
+        raw.set_montage(mne.channels.make_dig_montage(
+            ch_pos={"left_ear": [-0.07, -0.01, -0.005], "right_ear": [0.07, -0.01, -0.005],
+                    "REF": [-0.08, 0.045, 0.028]}, coord_frame="head", **fid), verbose="ERROR")
+        raw.info["description"] = provenance("hw_trigger", "hardware", "t", reference="FT7",
+                                             positions="template (in-ear; approximate)")
+        return raw
+    _write(tmp_path, [_rec(raw_fn)])
+    eeg = tmp_path / "sub-001/ses-001/eeg"
+    tsv = pd.read_csv(next(eeg.glob("*_electrodes.tsv")), sep="\t")
+    assert tsv.name.tolist() == ["left_ear", "right_ear", "FT7"]
+    assert tsv.cnsp_role.tolist() == ["recording", "recording", "reference"]
+    coords = json.loads(next(eeg.glob("*_coordsystem.json")).read_text())
+    assert coords["CnspPositionSource"] == "template" and "approximate" in coords["CnspPositionNote"]
+    assert np.allclose(coords["AnatomicalLandmarkCoordinates"]["NAS"], [0, 0.11, 0])
+    raw = reader.load_neural(next(eeg.glob("*.vhdr")))
+    assert np.allclose(raw.info["chs"][0]["loc"][:3], [-0.07, -0.01, -0.005], atol=1e-6)
+    assert np.allclose(raw.info["chs"][1]["loc"][3:6], [-0.08, 0.045, 0.028], atol=1e-6)
+    lpa = [d for d in raw.info["dig"] if d["kind"] == mne.io.constants.FIFF.FIFFV_POINT_CARDINAL
+           and d["ident"] == mne.io.constants.FIFF.FIFFV_POINT_LPA]
+    assert np.allclose(lpa[0]["r"], [-0.08, 0, 0])
+    plain = mne.io.read_raw_brainvision(next(eeg.glob("*.vhdr")), verbose="ERROR")  # [Coordinates] alone
+    assert np.allclose(plain.info["chs"][0]["loc"][:3], [-0.07, -0.01, -0.005], atol=1e-5)
