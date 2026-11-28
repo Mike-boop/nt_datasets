@@ -101,4 +101,22 @@ Scripts of this exploration: `tmp/review/scripts/newds/simon2024/` (R = `/data_s
 4. Bad channels: interpolated upstream, not listed. Recommended: none marked.
 
 ## 9. Validation and grade
-(filled in below after the run)
+Run-2 validator (average reference, all 18 subjects, bads interpolated), 2026-11-28; results in
+`tmp/review/simon2024/run2/validation{,/cond_<c>}` (shipped envelope) and `validation_zero_phase{,/music,/speech}`.
+- **Shipped envelope (default):** low tier passes (mean r 0.0201, 15/18 subjects above the circular-shift null,
+  coherence 17/18), grand-TRF GFP peak 109 ms, **but with a second lobe at about -50 ms**, and per condition the
+  TRF peak sits at negative lags for MC (-141 ms), SD (-125 ms) and SF (-109 ms) (MD/MF +94 ms). Offset vs the
+  accou2023 template at 0.5-8 Hz: -68.7 ms [-82.8, +12.9]. This is what the causal 0.5-8 Hz filter on the
+  envelope (section 6: ~0.1 s group delay) predicts.
+- **`envelope_phase="zero_phase"`:** mean r 0.0228, 17/18 subjects, coherence 17/18; grand TRF with peaks at ~90
+  and ~260 ms and nothing large at negative lags; music peak 266 ms, speech 172 ms (both 17/18 and 16/18
+  subjects). Offset vs accou2023 -72.7 ms [-83.2, -7.7] (the 0.5-8 Hz offset is coarse and template-sensitive,
+  LESSONS; read the TRF shapes rather than this number).
+- No mlr/brainstem tiers (512 Hz EEG but envelope-only, 128 Hz).
+- **Grade: `medium`** with `zero_phase` (authors' epochs, trigger source unknown, a documented processing delay of
+  the shipped envelope removed by running the authors' own filter backwards; no brain-based estimate). With the
+  shipped envelope as default the negative-lag peaks would argue for flagging it; **recommendation to the user:
+  make `zero_phase` the default** (decision pending; the standardised copy with the shipped default is in
+  `run2/standardised`, the zero-phase copy in `run2/standardised_zero_phase`).
+- Figures: `tmp/review/simon2024/run2/validation/validation.png`,
+  `tmp/review/simon2024/run2/validation_zero_phase/validation.png` (+ per-condition folders).
