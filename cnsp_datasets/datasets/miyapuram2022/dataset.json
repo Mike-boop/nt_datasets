@@ -1,0 +1,26 @@
+{
+  "name": "miyapuram2022",
+  "title": "Miyapuram et al. (2022, Data in Brief) MUSIN-G: EEG (EGI 128 ch), 20 listeners, 12 songs of different genres",
+  "visibility": "public",
+  "downloads": {
+    "miyapuram2022": {
+      "source": "openneuro",
+      "identifiers": [
+        "10.18112/openneuro.ds003774.v1.0.2"
+      ],
+      "description": "MUSIN-G (OpenNeuro ds003774 v1.0.2): continuous raw NetStation recordings (sourcedata; used by the adaptor), per-song 250 Hz runs, the 12 song wavs (Code/ESongs, 8 kHz), song descriptions and behavioural ratings; CC0",
+      "url": "https://openneuro.org/datasets/ds003774"
+    }
+  },
+  "modality": "EEG",
+  "system": "EGI HydroCel GSN 128",
+  "stimuli": "music",
+  "task": "music_listening",
+  "licence": "CC0",
+  "paper": {
+    "citation": "Miyapuram KP, Ahmad N, Pandey P, Shiraguppi BR, Sharma E, Lawhatre P, Sonawane D, Lomas D (2022). Music Listening-Genre EEG dataset (MUSIN-G). Data in Brief 45:108663",
+    "url": "https://doi.org/10.1016/j.dib.2022.108663"
+  },
+  "participants": 20,
+  "listening_hours": 7.96
+}
