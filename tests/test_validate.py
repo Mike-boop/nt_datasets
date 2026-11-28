@@ -381,3 +381,33 @@ def test_hf_tiers_not_run_below_min_rate():
     s = res["summary"]
     assert s["validation_tier"] == "low" and "mlr" not in s and "brainstem" not in s, s
     assert not any("error" in t for sub in res["subjects"] for t in sub["trials"])
+
+
+def test_unpositioned_bads_fall_back_to_the_subject_union():
+    """Bads that cannot be interpolated (no positions) are merged over the subject, so trials keep one channel set."""
+    import mne
+    from types import SimpleNamespace
+    from cnsp_datasets.validate.load import load_neural
+    info = mne.create_info(["A", "B", "C", "D"], 100.0, "eeg")  # no positions: no interpolation
+    rng = np.random.default_rng(0)
+    trials = []
+    for bad in ("B", "C"):
+        raw = mne.io.RawArray(rng.standard_normal((4, 100)), info, verbose=False)
+        raw.info["bads"] = [bad]
+        trials.append(SimpleNamespace(neural_data_fn=lambda r=raw: r.copy()))
+    out = [load_neural(t, "eeg", "average", subject_bads=["B", "C"]).ch_names for t in trials]
+    assert out == [["A", "D"], ["A", "D"]]
+
+
+def test_cli_selection_by_ns_type_session_and_condition():
+    from cnsp_datasets.validate.__main__ import select
+    from types import SimpleNamespace as N
+    recs = [N(ns_type=t, session=s, condition=c) for t in ("eeg", "ear-eeg") for s in (1, 2, 4) for c in ("story", "rep")]
+    assert len(list(select(recs, "ear-eeg"))) == 6
+    assert len(list(select(recs, None, "1,2", "story"))) == 4
+    assert len(list(select(recs))) == 12
+
+
+def test_config_records_commit_and_interpolation():
+    res = validate(group_by_subject(_records(n_subjects=1)), picks="eeg", n_jobs=1, tiers=["low"])
+    assert res["config"]["interpolate_bads"] is True and "commit" in res["config"]

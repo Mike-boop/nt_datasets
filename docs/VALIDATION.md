@@ -100,6 +100,14 @@ bottom right, two stacked panels with a shared log frequency axis: the 128 Hz en
 data rate allows, the 500 Hz high-frequency coherence, each with its null band. The title gives the tier, the
 offsets (pooled, 95 % CI; `*` = other-modality template) and the drift.
 
+**Selections and bad channels (CLI, 2026-11-28).** `--ns-type` validates one neural-signal type (two montages of a
+subject in separate files, e.g. geirnaert2025 / nguyen2025 / fuglsang2020 scalp `eeg` vs `ear-eeg`), `--sessions` and
+`--conditions` restrict the trials (e.g. armeni2022 `--sessions 1,2,3 --conditions story`, memory-bound). Bad channels
+are interpolated (`validate/load.py` `INTERPOLATE_BADS`); bads that cannot be interpolated (no positions, e.g. KIT MEG
+shipped without geometry) are left out together with the subject's other bads (union over its trials), so every
+trial of a subject keeps one channel set. `validation.json` records `config.commit`, `config.interpolate_bads` and the
+selection.
+
 Latency windows are parameters of the validation scripts, not hard-coded. TRFs are solved from circular
 correlations, with held-out scores computed from the same statistics (no predictions); `--save-trfs` writes each
 subject's TRFs (channels × lags) and coherency (both bands) to `validation_trfs.npz` next to `validation.json`.

@@ -33,7 +33,7 @@ from scipy.stats import zscore
 
 from cnsp_datasets.validate import offset as offset_mod
 from cnsp_datasets.validate.coherence import COH, COH_HF, pool_trials, rejection_summary, spectrum_stats, trial_coherency
-from cnsp_datasets.validate.load import bandpass, load_neural, pick_stimulus, resampled, stimulus_feature
+from cnsp_datasets.validate.load import INTERPOLATE_BADS, bandpass, load_neural, pick_stimulus, resampled, stimulus_feature
 from cnsp_datasets.validate.models import autocorr, convolve, forward_trf, p_value, peak_shift, score, xcorr
 
 # TRFs are fitted over `lags` but only `valid` is plotted and scored: the edges of the fitted window are unreliable
@@ -160,6 +160,17 @@ def _subject_seed(seed, subject):
     return seed + zlib.crc32(str(subject).encode())
 
 
+def _subject_bads(records):
+    """Union of the bads of a subject's trials (headers only), the fallback for bads that cannot be interpolated."""
+    bads = set()
+    for record in records:
+        try:
+            bads.update(record.neural_data_fn().info["bads"])
+        except Exception:  # noqa: BLE001 - the trial fails (and is reported) when it is loaded
+            pass
+    return sorted(bads)
+
+
 def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_trfs=False, coh_cfg=COH,
                      coh_hf_cfg=COH_HF):
     """
@@ -171,6 +182,7 @@ def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_
     # spawn(4)[:3] equals spawn(3): adding the hf-coherence stream left the other checks' nulls unchanged
     rng_low, rng_hf, rng_coh, rng_coh_hf = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(4))
     neural, stims, names, trials, coh, coh_hf = [], [], [], [], [], []
+    subject_bads = _subject_bads(records)
     hf = {tier: dict(acorr=0, xcorr=0) for tier in TIERS}
     fs_hf, fs_low, modality, channels = None, None, "eeg", None
     for record in records:
@@ -181,7 +193,7 @@ def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_
             if stim is None:
                 info["error"] = "no speech audio or envelope stimulus"
                 continue
-            raw = load_neural(record, picks, reference)
+            raw = load_neural(record, picks, reference, subject_bads=subject_bads)
             modality = "meg" if {"mag", "grad"} & set(raw.get_channel_types()) else "eeg"
             if channels not in (None, raw.ch_names):
                 raise ValueError("channels differ from this subject's earlier trials")
@@ -402,6 +414,20 @@ class PooledCoherence:
         return out
 
 
+def _commit():
+    """Git commit of the validator code (with '+dirty' for local changes), or None outside a checkout."""
+    import subprocess
+    root = __import__("os").path.dirname(__file__)
+    try:
+        rev = subprocess.run(["git", "-C", root, "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                             check=True).stdout.strip()
+        dirty = subprocess.run(["git", "-C", root, "status", "--porcelain", "--", "."], capture_output=True,
+                               text=True).stdout.strip()
+        return rev + ("+dirty" if dirty else "")
+    except Exception:  # noqa: BLE001
+        return None
+
+
 class PooledTRF:
     """Grand-average 0.5-8 Hz TRF (channels x lags) over subjects, on the channels every subject has."""
 
@@ -453,7 +479,8 @@ def validate(subjects, picks="data", reference=None, n_jobs=4, seed=0, tiers=CHE
                 p.add(res)  # drops the subject's null coherency once accumulated
             grand.add(res)
             results.append(res)
-    config = dict(LOW=LOW, HF=HF, TIERS=TIERS, COH=coh_cfg, COH_HF=coh_hf_cfg, UNIT_RANGES=UNIT_RANGES, picks=picks,
+    config = dict(LOW=LOW, HF=HF, TIERS=TIERS, COH=coh_cfg, COH_HF=coh_hf_cfg, UNIT_RANGES=UNIT_RANGES,
+                  interpolate_bads=INTERPOLATE_BADS, commit=_commit(), picks=picks,
                   reference=reference, seed=seed, tiers=list(tiers), OFFSET=offset_mod.OFFSET)
     summary = group_summary(results, tiers, coh_cfg, coh_hf_cfg)
     for key, p in pooled.items():
