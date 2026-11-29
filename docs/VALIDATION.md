@@ -53,31 +53,54 @@ stay marked there.
    rejected as in item 5, with the neural power measured from 30 Hz (slow drifts would otherwise decide it);
    `--coh-reject-*` set both checks. Added 2026-11-28 (run 2).
 
-7. **Offset relative to a reference dataset (summary `offset`; `validate/offset.py`).** Each subject's TRF is
-   collapsed over channels into a curve of lag, relative to that subject's median null:
-   - `low`: the 0.5–8 Hz envelope TRF's GFP;
-   - `brainstem`: the 30–250 Hz TRF's Hilbert-envelope GFP (RMS over channels of the analytic-signal magnitude,
-     stored per subject as `env` / `null_env_50`), smooth enough for sub-ms precision; estimated only for
-     subjects whose high-frequency rate is ≥ 500 Hz.
+7. **Offset relative to a reference dataset (summary `offset`; `validate/offset.py`).**
+   - **`trf` (EEG; replaces the 0.5-8 Hz GFP offset, 2026-11-29).** Check `offset` (on by default): per subject, a
+     1-15 Hz forward TRF of the envelope at 128 Hz (zero-phase Butterworth on EEG and envelope, z-scored, ridge
+     alpha 1 relative, lags -0.5..0.9 s fitted, -0.4..0.75 s stored), its channels mapped onto the 64 BioSemi 10-20
+     names (by name, else the nearest electrode within 15 deg after a sphere fit; >= 8 channels needed), stored per
+     subject as `offset_trf` in validation.json. The offset is the shift d maximising the Pearson correlation between
+     the multichannel template (channels x lags, -50..350 ms) and the subject's TRF at lags + d, over the channels
+     both have (cubic spline onto a 2 ms grid, |d| <= 300 ms, parabolic peak; NaN at the search edge). Reported per
+     subject (`subjects_ms`, `subjects_r`, `subjects_secondary` = height of the next match peak >= 60 ms away
+     relative to the main one), on the subject-mean TRF (`pooled_ms`) with a 95 % bootstrap CI over subjects
+     (`ci95_ms`) and the fraction of resamples > 50 ms from the pooled value (`frac_boot_jump`: cycle jumps), and as
+     the median of the subject lags. d > 0: the response comes d later than the reference's (the stated onset is
+     early: the sound starts later). Template **`eeg_hw`**: the unit-RMS subject-mean TRFs of three hardware-aligned
+     datasets, averaged: accou2023 (20-subject pilot, Flemish stories), fuglsang2018 (18, Danish, two talkers,
+     attended) and etard2019 (20, English/Dutch, noise levels) (`make_templates --trf eeg_hw`; sources and commits
+     in templates.json).
+     Why (study in `tmp/review/phase_offsets/report.md`): the 0.5-8 Hz TRF rings at ~5 Hz, so a GFP-curve match is
+     cycle-ambiguous (das2019: +97 ms at the old search edge). On the hardware-aligned datasets (truth 0), the
+     multichannel 1-15 Hz match had a median |error| of 7.5 ms within a dataset (leave one subject out; 5 % of
+     subjects > 50 ms off) and 10 ms across datasets (template from the other datasets; 12 %), per-subject bootstrap
+     CIs of 14 ms and pooled dataset offsets within 7 ms; the 0.5-8 Hz GFP match had 30-52 ms, 40-52 % and ~200 ms.
+     Phase-only (spectrally whitened) regressors were not more reliable (the template generalised worse to
+     etard2019), so the envelope is kept (`offset.TRF['regressor']`; 'phase' / 'psd' implemented for comparison).
+     Hardware-aligned datasets still differ by ~10 ms in latency (template pairs: 2-12 ms), the resolution of an
+     absolute offset; real latency differences (noise, children, attention, other stimuli) shift it too.
+     An existing result gets the `trf` offset without re-validation from the data: `python -m cnsp_datasets.validate
+     <dataset> --standardised-dir DIR --picks eeg --reference average --json <validation.json> --update-offset`
+     (computes only the offset TRFs of the result's subjects, merges them, recomputes `summary.offset`; the previous
+     offsets stay under `summary.pre_offset_update`).
+   - `low` (**MEG only**): the 0.5-8 Hz envelope TRF's GFP relative to the subject's median null GFP, matched
+     against the schueller2024 MEG template (MEG magnetometers; hardware-verified onsets including the stated 6 ms
+     tube delay), window -40..250 ms, |d| <= 100 ms, 1 ms grid. Coarse and cycle-ambiguous (tens of ms); kept until
+     a MEG `trf` template exists (`offset.LOW_GFP_MODALITIES`).
+   - `brainstem`: the 30-250 Hz TRF's Hilbert-envelope GFP (RMS over channels of the analytic-signal magnitude,
+     stored per subject as `env` / `null_env_50`), smooth enough for sub-ms precision; estimated only for subjects
+     whose high-frequency rate is >= 500 Hz; window -5..45 ms, |d| <= 20 ms, 0.1 ms grid (`OFFSET`), templates
+     accou2023 (EEG, average reference; onsets and drift from hardware, grade `good`) and schueller2024 (MEG). A
+     template of the other modality is marked `indicative` (MEG and EEG see different generators). Use the 30-250
+     Hz estimate for timing where it exists, and compare within a modality.
 
-   The offset is the lag d maximising the Pearson correlation between a template curve (over its window) and the
-   dataset's curve read at template lag + d (cubic spline; parabolic peak refinement; NaN at the search edge):
-   `low` window −40..250 ms, |d| ≤ 100 ms, 1 ms grid; `brainstem` window −5..45 ms, |d| ≤ 20 ms, 0.1 ms grid
-   (`OFFSET`). d > 0: the dataset's response comes d later than the reference's (the stimulus onset is early, or
-   the response is slower). Reported per subject (`subjects_ms`, `subjects_r`), on the subject-mean curve
-   (`pooled_ms`) with a 95 % bootstrap CI over subjects (1000 resamples, `ci95_ms`), and as the median of the
-   subject lags, separately per modality and per template.
-
-   Templates (`validate/templates.json`, built by `python -m cnsp_datasets.validate.make_templates
-   name=validation.json ...` from run-2 validations): **accou2023** (EEG, average reference; onsets and drift from
-   hardware, grade `good`; the user's alignment reference) and **schueller2024** (MEG magnetometers;
-   hardware-verified onsets including the stated 6 ms tube delay). Every dataset is compared with both; a template
-   of the other modality is marked `indicative` (MEG and EEG see different generators with different latencies,
-   so the curve shapes differ). The offset measures response latency against the reference, not only timing
-   error: speech in noise, children, music, attention and different stimulus features shift it too, and the
-   0.5–8 Hz estimate is coarse (broad GFP curves; tens of ms). Use the 30–250 Hz estimate for timing where it
-   exists, and compare within a modality. `python -m cnsp_datasets.validate.offset validation.json [--write]
-   [--fig-dir DIR]` recomputes it (and the drift) for an existing result.
+   Curve offsets (`low`, `brainstem`): the lag d maximising the Pearson correlation between the template curve and
+   the dataset's curve read at template lag + d (cubic spline; parabolic peak refinement; NaN at the search edge),
+   per subject (`subjects_ms`, `subjects_r`), on the subject-mean curve (`pooled_ms`) with a 95 % bootstrap CI over
+   subjects (1000 resamples, `ci95_ms`), and as the median of the subject lags, per modality and template. Templates
+   are in `validate/templates.json` (`python -m cnsp_datasets.validate.make_templates name=validation.json ...`).
+   `python -m cnsp_datasets.validate.offset validation.json [--write] [--fig-dir DIR]` recomputes all offsets (and
+   the drift) from a result's stored per-subject statistics; results without `offset_trf` get a note to run
+   `--update-offset`.
 
 8. **Drift (summary `drift`).** Per subject, from the low tier's per-trial offsets:
    - `within`: the median over trials of the per-trial drift (second-half minus first-half offset over half the
@@ -125,7 +148,8 @@ Latency windows are parameters of the validation scripts, not hard-coded. TRFs a
 correlations, with held-out scores computed from the same statistics (no predictions); `--save-trfs` writes each
 subject's TRFs (channels × lags) and coherency (both bands) to `validation_trfs.npz` next to `validation.json`.
 `validation.json` keeps its earlier keys; run 2 adds `coherence_hf`, per-tier `env` / `null_env_50`,
-`summary.low.grand_trf`, `summary.offset`, `summary.drift` and `config.COH_HF` / `config.OFFSET`.
+`summary.low.grand_trf`, `summary.offset`, `summary.drift` and `config.COH_HF` / `config.OFFSET`; 2026-11-29
+adds per-subject `offset_trf`, `summary.offset.<modality>.eeg_hw.trf` and `config.OFFSET_TRF`.
 
 Per trial, the highest tier passed goes into `validation_tier`. The validator reports numbers, null
 distributions and figures for the human; it does not decide alignment quality from TRF shapes.

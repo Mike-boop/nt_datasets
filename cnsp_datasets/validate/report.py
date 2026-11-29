@@ -98,12 +98,12 @@ def _coherence_panel(ax, spectrum, title, band, xlabel=True, legend=True):
 
 
 def _fmt_offset(summary):
-    """One line per modality: offset vs each template (pooled, 95% CI), low and brainstem."""
+    """One line per modality: offset vs each template (pooled, 95% CI): trf (1-15 Hz), low (MEG) and brainstem."""
     lines = []
     for modality, by_tpl in summary.get("offset", {}).items():
         for name, res in by_tpl.items():
             parts = []
-            for tier in ("low", "brainstem"):
+            for tier in ("trf", "low", "brainstem"):
                 r = res.get(tier)
                 if r and r.get("pooled_ms") is not None:
                     ci = r.get("ci95_ms") or [None, None]
