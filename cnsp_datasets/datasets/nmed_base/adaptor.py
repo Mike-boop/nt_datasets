@@ -7,8 +7,9 @@ Trial = one stimulus presentation, cut from the audio onset for the stimulus' do
 come from the click triggers (clicks.py): onset = first click after the trial trigger - 1 s; the recording's
 audio-vs-EEG drift (common slope of all its clicks) is corrected by default in the single resample
 (clock.crop_on_audio_clock; at the native rate). Subclasses give the recordings, the trial codes and their
-stimuli. Bad channels: 1-40 Hz SD > BAD_RATIO x or < 1/BAD_RATIO of the median, over each whole recording,
-listed in info["bads"] (kept in the data); peripheral channels (physio hook) flat below PERIPHERAL_FLAT_V.
+stimuli. Bad channels: 1-40 Hz SD (median over 10 s windows of each whole recording) > BAD_RATIO x or
+< 1/BAD_RATIO of the median channel's, listed in info["bads"] (kept in the data); peripheral channels (physio hook)
+flat below PERIPHERAL_FLAT_V.
 """
 from __future__ import annotations
 
@@ -37,6 +38,7 @@ N_EEG = 128
 REF = "VREF"  # electrode 129 (Cz position), the recording reference: an all-zero row in X
 UV = 1e-6
 BAD_RATIO = 5.0
+BAD_WINDOW_S = 10.0
 PERIPHERAL_FLAT_V = 10e-6  # 0.1-40 Hz SD below this: a disconnected peripheral channel
 DRIFT = ("clicks", "none")
 GAPS = ("cut", "keep")
@@ -224,9 +226,13 @@ def _add_physio(raw: mne.io.RawArray, eeg_path: str, path: str, channels: tuple)
 
 
 def _bads(data: np.ndarray, names: list[str], fs: float) -> list[str]:
-    """Channels whose 1-40 Hz SD is > BAD_RATIO x or < 1/BAD_RATIO of the median SD (flat ones included)."""
+    """
+    Channels whose typical 1-40 Hz SD (median over BAD_WINDOW_S windows, so that a channel flat for most of the
+    recording is caught even if it carries a burst) is > BAD_RATIO x or < 1/BAD_RATIO of the median channel's.
+    """
     sos = butter(4, [1, 40], "bandpass", fs=fs, output="sos")
-    sd = np.array([sosfiltfilt(sos, ch).std() for ch in data])
+    w = int(BAD_WINDOW_S * fs)
+    sd = np.array([np.median(sosfiltfilt(sos, ch)[:len(ch) // w * w].reshape(-1, w).std(1)) for ch in data])
     ratio = sd / np.median(sd)
     return [n for n, q in zip(names, ratio) if q > BAD_RATIO or q < 1 / BAD_RATIO]
 

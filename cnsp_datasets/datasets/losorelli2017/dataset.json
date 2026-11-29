@@ -1,6 +1,6 @@
 {
   "name": "losorelli2017",
-  "title": "Losorelli et al. (2017, ISMIR) NMED-T: EEG (EGI GES 300, 125 ch, 1 kHz raw), 20 listeners, 10 full-length electronic songs with steady beats (audio not published)",
+  "title": "Losorelli et al. (2017, ISMIR) NMED-T: EEG (EGI GES 300, 128-ch HydroCel, 1 kHz raw), 20 listeners, 10 full-length electronic songs with steady beats; no stimulus audio",
   "visibility": "public",
   "downloads": {
     "losorelli2017": {
@@ -20,11 +20,12 @@
   },
   "licence": "CC-BY",
   "modality": "EEG",
-  "system": "EGI GES 300 (128-ch HydroCel, 125 published)",
+  "system": "EGI GES 300, 128-channel HydroCel GSN (vertex reference)",
   "participants": 20,
   "stimuli": "music",
   "task": "music_listening",
   "alignment_quality": "none",
-  "validation_tier": "none (no stimulus audio; not standardised)",
-  "notes": "Explored from the listing and README only (2026-11-28); no adaptor yet: stimulus audio is commercial and not published (see notes.md)."
+  "validation_tier": "none (no stimulus audio published)",
+  "notes": "EEG only (user 2026-11-28, straetmans2021 precedent): trials from the click-derived audio onset (hardware click on the second audio channel), click drift (~-37 ppm) corrected; one trial cut at a playback stall; commercial audio not published (see README.md, notes.md).",
+  "listening_hours": 15.8
 }
