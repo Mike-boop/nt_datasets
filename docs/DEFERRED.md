@@ -58,4 +58,8 @@ Engineering work agreed with the user but not done yet (from `data_campaign/ENGI
 - Downloader: `skip_existing` checks for the archive, but `extract_archives` deletes archives after extracting, so a
   repeated fetch downloads every archive again (chen2026 2026-11-29: ~47 GB re-download at 1.2 MB/s from scidb of
   data that were already extracted). Leave an `.extracted_<archive>` marker with size/hash and skip on it.
+  Also: `download_dataset` runs `extract_archives(download_dir, recursive=True)` over the whole folder, so one
+  partial archive (an interrupted download) aborts extraction of every other archive, and complete archives
+  left from earlier fetches are extracted again (chen2026: two partial EEG zips stopped the audio.zip extraction).
+  Extract only the files this fetch downloaded, and skip/log archives that fail.
 - Keep for now: `datasets.tsv`, `urls.txt`, README to-do list.
