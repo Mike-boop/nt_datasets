@@ -32,3 +32,11 @@ Scratch scripts (deleted with tmp): `tmp/review/scripts/lin2024/inspect_fif.py`,
 
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - No adaptor (dropped). dataset.json: title and a `notes` entry saying it is not incorporated.
+
+## Inter-subject alignment check (2026-11-29; `investigation/report.md`)
+User question: can the subjects be aligned with each other without audio? Leave-one-out CorrCA cross-correlation per
+trial (1-8 Hz), calibrated on etard2019. **19 of 20 subjects are mutually aligned as tightly as hardware-timed data**
+(offset SD 6.6 ms vs etard2019 5.3 ms; range -6..+20 ms, S014 the only outlier). **S002 has no shared response**
+(random lags per trial): exclude it from cross-subject timing work. A latency shared by all subjects (likely, cf.
+li2022's +0.216 s) cannot be seen. Usable for stimulus-free cross-subject analyses; incorporation as EEG-only is the
+user's call. Woody copy fetched to `tmp/review/lin2024/isc/` (deletable).
