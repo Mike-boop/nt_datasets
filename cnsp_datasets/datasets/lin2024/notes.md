@@ -82,8 +82,9 @@ User question: can the subjects be aligned with each other without audio? Leave-
 trial (1-8 Hz), calibrated on etard2019. **19 of 20 subjects are mutually aligned as tightly as hardware-timed data**
 (offset SD 6.6 ms vs etard2019 5.3 ms; range -6..+20 ms, S014 +19.9 ms the only outlier). **S002 has no shared
 response** (random lags per trial): exclude it from cross-subject timing work. A latency shared by all subjects
-cannot be seen. Per-subject offsets are in the adaptor (`ISC_OFFSET_MS`, from `lin_1-8.json` `offset_rel_ms`) and
-in each sidecar as `inter_subject_offset_ms` (S002: null, `shared_response` false); **not applied**. S002 is kept
+cannot be seen. Per-subject offsets (with 95% CIs and z) are in `alignment/isc_offsets.csv`, built by
+`python -m cnsp_datasets.datasets.lin2024.alignment.isc_offsets lin_1-8.json` from the investigation result
+(`offset_rel_ms`; commands in the script's docstring; z < 3 = no shared response), and in each sidecar as `inter_subject_offset_ms` (S002: null, `shared_response` false); **not applied**. S002 is kept
 by default (no rule drops subjects; it is flagged instead). S002 also has the bad CPz and TP9 (section 5) and the
 weakest ECG. Figures: `investigation/isc_*.png`.
 
@@ -95,7 +96,10 @@ weakest ECG. Figures: `investigation/isc_*.png`.
 ## 9. Adaptor (2026-11-29)
 - `Lin2024Adaptor(download_dir)`, no options. One TrialRecord per subject x trial: subject int (sub-001 = S001),
   session 1, trial = k, `stimulus=[]`, condition/factors as in section 3. Loader: fif as shipped, last sample
-  dropped, annotations dropped, ECG -> `ecg`, `standard_1020` positions, bads (section 5), sidecar.
+  dropped, annotations dropped, ECG -> `ecg`, `standard_1020` positions (`iohelpers.template_montage`; all 63 EEG names are
+  in the template), bads (section 5), sidecar. Files indexed with `iohelpers.unique_index`; the marker check
+  requires exactly `STIM/trail<k>S` and `STIM/trail<k>E` (duplicates fail) within 1 sample of the first and last
+  sample. The adaptor reads `alignment/isc_offsets.csv`.
 - Sidecar: `sw_trigger`; trigger type software (paper); `drift_ppm` null; `jitter_ms` 11; `validation_tier` null
   (untestable); `participant`; `trial_file`; `inter_subject_offset_ms`; `shared_response`; `stimulus_unavailable`;
   `attend_side_source`; `reference`; `units_as_shipped`; `preprocessing_as_shipped`; `positions`.
@@ -110,8 +114,10 @@ weakest ECG. Figures: `investigation/isc_*.png`.
   1-40 Hz channel SD 6.0-16.5 µV per trial (EEG unit range); trial length vs the trial's cross-subject median
   -40..+40 ms (median |d| 0.1 ms). No flags. The BrainVision files read back with `highpass` 0 (the reader does not
   restore it); the 1 Hz is in the sidecar `CnspInfoFilters` and `preprocessing_as_shipped`.
-- The run-2 sidecars carry an older wording of `reference` ("... the one 10-10 site of the cap missing"), fixed in
-  the adaptor after the run; data identical.
+- The run-2 sidecars carry older wordings, changed in the adaptor after the run (review, 2026-11-29): `reference`
+  ("... the one 10-10 site of the cap missing"), `positions` ("template (MNE standard_1020 by channel name)", now
+  "template (MNE standard_1020)") and the `notes` text (now names `alignment/isc_offsets.csv`). Data, bads and
+  positions identical (checked on 3 trials: max difference 4e-10 V, float32 rounding).
 
 ## Alignment grade
 **none**: no stimulus shipped; software markers with an unknown (probably ~0.2 s, shared) sound latency; subjects
