@@ -7,8 +7,8 @@ from typing import Iterable
 import numpy as np
 import pandas as pd
 
-from cnsp_datasets.datasets.maddox_base.common import (TUBE_DELAY, expyfun_loader, load_trial, pulse_loader,
-                                                       read_recording)
+from cnsp_datasets.datasets.maddox_base.common import (TUBE_DELAY, expyfun_loader, pulse_loader, read_recording,
+                                                       recording_loader, recording_ref, run_drift, trial_loader)
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
@@ -31,6 +31,9 @@ class Polonenko2024Adaptor(BaseAdaptor):
     Stimuli per file `<narrator>_<f0>_NNN`: `audio` (48 kHz, as played, diotic), `pulses` (glottal pulse train
     from `pinds`, 48 kHz) and, with save_anm=True, `anm` (the authors' auditory-nerve-model regressor, two
     polarities, already shifted by 1 ms in their pipeline).
+
+    Every trial also carries a RecordingRef (the subject's recording, exact onset and drift) for the continuous
+    layout (`--layout continuous`), which stores each recording whole at `sfreq` without drift correction.
     """
 
     def __init__(self, download_dir: str, sfreq: float | None = 1000, drift_correction: bool = True,
@@ -47,7 +50,8 @@ class Polonenko2024Adaptor(BaseAdaptor):
             starts = np.array([t.start for t in rec.trials])
             if len(starts) != len(events) or not np.all(events["sample"].values - starts == 8):
                 raise ValueError(f"{vhdr}: events.tsv does not match the S 1 markers")
-            drift = rec.drift((DURATION - END_MARKER) * FS_EEG) if self.drift_correction else 0.0
+            measured, drift, prov = run_drift(rec, (DURATION - END_MARKER) * FS_EEG, self.drift_correction, "recording")
+            whole = recording_loader(vhdr, self.sfreq, tuple(rec.boundaries))
             subject = int(os.path.basename(vhdr).split("_")[0][4:])
             for row, start in zip(events.itertuples(), starts):
                 if row.trial_type.startswith("clicks"):
@@ -59,7 +63,8 @@ class Polonenko2024Adaptor(BaseAdaptor):
                     condition=row.trial_type.replace("_", "-f0"),
                     ns_type="eeg",
                     stimulus=self._stimuli(row.stim_file),
-                    neural_data_fn=self._eeg_loader(vhdr, start + TUBE_DELAY * FS_EEG, drift),
+                    neural_data_fn=trial_loader(vhdr, start + TUBE_DELAY * FS_EEG, DURATION, self.sfreq, drift, prov),
+                    recording=recording_ref(vhdr, start, DURATION, measured, whole, FS_EEG, per="recording"),
                 )
 
     def _stimuli(self, stim_file: str) -> list:
@@ -75,14 +80,6 @@ class Polonenko2024Adaptor(BaseAdaptor):
             stimuli.append(StimulusRecord(modality="audio", name=name, is_attended=True, feature_name="anm",
                                           data_fn=expyfun_loader(path, "anm")))
         return stimuli
-
-    def _eeg_loader(self, vhdr: str, onset: float, drift: float):
-        sfreq = self.sfreq
-
-        def _loader():
-            return load_trial(vhdr, onset, DURATION, sfreq, drift)
-
-        return _loader
 
 
 ADAPTOR = Polonenko2024Adaptor

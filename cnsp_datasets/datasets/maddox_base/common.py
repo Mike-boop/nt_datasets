@@ -12,18 +12,26 @@ Timing used here:
 - trials are skipped when a recording pause (New Segment) falls inside them or the recording ends before them;
 - one resample per trial: zero-phase anti-alias FIR at the native rate, then one quintic-spline evaluation on the
   drift-corrected output grid (plain decimation for integer factors without drift).
+
+Continuous layout (docs/FORMAT.md): `recording_ref` gives a trial its RecordingRef and `recording_loader` the whole
+recording (`load_recording`); `trigger_provenance` is the provenance both layouts record.
 """
 from __future__ import annotations
 
+import json
+import os
+import re
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Dict, List, Sequence, Tuple
+from typing import Callable, Dict, List, Sequence, Tuple
 
 import h5py
 import mne
 import numpy as np
 
 from cnsp_datasets.standardise.clock import resample_on_audio_clock
+from cnsp_datasets.standardise.provenance import provenance
+from cnsp_datasets.standardise.trial_record import RecordingRef
 
 TUBE_DELAY = 11 * 25.4e-3 / 343.0  # s, 11-inch ER-2 tubes (authors' code: 0.81 ms)
 PAD = 0.05  # s of EEG kept on both sides of a trial while filtering (filter edges)
@@ -160,6 +168,76 @@ def load_recording(vhdr: str, sfreq_out: float | None = None, boundaries: Sequen
         np.r_[ann.onset - raw.first_time, b, b], np.r_[ann.duration, np.zeros(2 * len(b))],
         np.r_[ann.description, ["BAD boundary"] * len(b), ["EDGE boundary"] * len(b)]), verbose="ERROR")
     return out
+
+
+# raw -> extra provenance fields (or None), applied in place to every trial and recording (gain, positions)
+Transform = Callable[[mne.io.BaseRaw], Dict | None]
+
+
+def trigger_provenance(drift: float, applied: bool, per: str = "run", onset_note: str = "") -> dict:
+    """
+    Provenance of a trial (docs/FORMAT.md): sound-card triggers, the recording's drift (per `per`, e.g. "run") and
+    whether it is applied. onset_note: appended to the onset note (e.g. how the tube delay was checked).
+    """
+    onset_note = f" ({onset_note})" if onset_note else ""
+    return json.loads(provenance(
+        "hw_trigger", "hardware (expyfun sound-card triggers; paper and authors' code)",
+        f"onset = S 1 marker + 0.81 ms ER-2 tube delay{onset_note}; drift per {per} from S 2 - S 1 "
+        + ("(applied)" if applied else "(not applied)"), drift_ppm=round(drift * 1e6, 3), jitter_ms=0.0))
+
+
+def run_drift(rec: Recording, nominal: float, apply: bool, per: str = "run", onset_note: str = ""):
+    """
+    (measured drift, drift to apply: measured or 0, the trials' provenance) of one recording, from the start/end
+    pairs spanning `nominal` samples (Recording.drift).
+    """
+    measured = rec.drift(nominal)
+    return measured, measured if apply else 0.0, trigger_provenance(measured, apply, per, onset_note)
+
+
+def _transformed(raw: mne.io.BaseRaw, prov: dict, transform: Transform | None) -> mne.io.BaseRaw:
+    """raw with the transform applied; info['description'] = prov plus the fields the transform returns."""
+    extra = transform(raw) if transform is not None else None
+    prov = {**prov, **(extra or {})}
+    raw.info["description"] = json.dumps(prov) if prov else None
+    return raw
+
+
+def trial_loader(vhdr: str, onset: float, duration: float, sfreq_out: float | None, drift: float, prov: dict,
+                 transform: Transform | None = None):
+    """neural_data_fn of one trial (load_trial), its provenance (plus the transform's fields) in info['description']."""
+
+    def _loader():
+        return _transformed(load_trial(vhdr, onset, duration, sfreq_out, drift), prov, transform)
+
+    return _loader
+
+
+def recording_loader(vhdr: str, sfreq_out: float | None, boundaries: Sequence[int] = (),
+                     transform: Transform | None = None):
+    """RecordingRef.data_fn: the whole recording (load_recording), the transform's fields in info['description']."""
+
+    def _loader():
+        return _transformed(load_recording(vhdr, sfreq_out, boundaries), {}, transform)
+
+    return _loader
+
+
+def bids_run(vhdr: str) -> int:
+    """The BIDS run of a recording's file name (1 if it has none)."""
+    found = re.search(r"_run-(\d+)_", os.path.basename(vhdr))
+    return int(found.group(1)) if found else 1
+
+
+def recording_ref(vhdr: str, start: float, duration: float, drift: float, data_fn: Callable[[], mne.io.BaseRaw],
+                  sfreq: float, per: str = "run", onset_note: str = "") -> RecordingRef:
+    """
+    RecordingRef of the trial whose S 1 marker is native sample `start` (continuous layout): onset = start + tube
+    delay in s, the recording's drift estimate (recorded, not applied). per, onset_note: as trigger_provenance.
+    """
+    return RecordingRef(key=os.path.basename(vhdr), run=bids_run(vhdr), data_fn=data_fn,
+                        onset=(start + TUBE_DELAY * sfreq) / sfreq, duration=duration, drift=drift,
+                        provenance=trigger_provenance(drift, False, per, onset_note))
 
 
 def expyfun_loader(path: str, key: str, fs_key: str | None = "fs", fs: int | None = None, invert: bool = False):
