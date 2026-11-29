@@ -534,3 +534,11 @@ mapping above stays.
 - Bad channels from bads.json are added with `iohelpers.mark_bads` (strict: a name missing from the recording raises).
 - Audio through `iohelpers.read_wav` (first channel, float32 / 32768: unchanged values); the "absent from the
   release" message is logged instead of printed.
+
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). t0 (playback request) comes from a fit of the replayed ROWS/ROWE triggers (residual
+SD 1.9-4.4 ms); the sound starts ~0.5 s later, listener-specific (503-583 ms) and in 8 chapters 0.1-1.0 s later,
+estimated from the EEG (decoder, DNN). Default option B: the listener median unless the chapter deviates > max(40 ms,
+3 SE) (39/281 chapters; `alignment/onsets_optionB.csv`), best on held-out halves (r 0.113 vs 0.107 median, -0.008
+trigger only). Drift +16 ppm logged (`alignment/drift.csv`), not applied (CIs include 0). Grade poor.
