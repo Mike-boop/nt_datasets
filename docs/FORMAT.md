@@ -86,7 +86,9 @@ and filter edge artefacts would dominate each trial.
 - Opt in with dataset.json `"layout": "continuous"` (or `--layout continuous`); adaptors without a `RecordingRef`
   are refused.
 - A failed trial fails its recording, and resuming works per recording.
-- Implemented for polonenko2025 only. The other three need the same few lines in their adaptors.
+- Implemented for polonenko2024, polonenko2025, polonenko2026 and shan2024 (`maddox_base.recording_ref`,
+  `recording_loader`, `trigger_provenance`). polonenko2025 and polonenko2026 opt in; polonenko2024 and shan2024 are
+  piloted first with `--layout continuous`.
 
 **Reading.** `read_dataset` returns the per-trial table, plus `("trial", "onset_s")`, `("trial", "start")` and
 `("trial", "recording_run")`. `DefaultSource`, `load_trial(row)` and `load_neural(path, trial=n)` slice the trial at

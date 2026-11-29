@@ -12,7 +12,7 @@ export OMP_NUM_THREADS=${OMP_NUM_THREADS:-2} OPENBLAS_NUM_THREADS=${OPENBLAS_NUM
 [ -f "$SPEC" ] || { echo "usage: stdq.sh <spec file> [pid]" >&2; exit 2; }
 if [ -n "$2" ]; then while kill -0 "$2" 2>/dev/null; do sleep 30; done; fi
 tail_fail() { tail -n 40 "$1" > "$2"; }  # tail_fail <log> <marker>
-while IFS=$'\x1f' read -r d src fetch std vonly <&3; do
+while IFS=$'\x1f' read -r d src fetch std vonly stdargs <&3; do
   stop_requested && { echo "=== STOP_QUEUES present: stopping before $d"; break; }
   [ "$vonly" = 1 ] && continue
   run=$R/$d/run2; mkdir -p "$run"
@@ -49,7 +49,9 @@ while IFS=$'\x1f' read -r d src fetch std vonly <&3; do
     fi
   fi
   echo "=== $d standardise start $(date)"
-  run_module "$CNSP_REPO" cnsp_datasets.standardise.format_dataset "$d" "$src" "$run/standardised" >> "$run/standardise.log" 2>&1
+  read -r -a std_extra <<< "$stdargs"  # spec option std_args (e.g. --layout continuous), split on whitespace
+  run_module "$CNSP_REPO" cnsp_datasets.standardise.format_dataset "$d" "$src" "$run/standardised" "${std_extra[@]}" \
+    >> "$run/standardise.log" 2>&1
   rc=$?
   SZ record "$d" > /dev/null
   echo "=== $d standardise exit $rc $(date)"

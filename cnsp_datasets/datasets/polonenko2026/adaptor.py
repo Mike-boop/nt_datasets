@@ -6,11 +6,12 @@ import re
 from typing import Iterable
 
 import h5py
+import mne
 import numpy as np
 import pandas as pd
 
-from cnsp_datasets.datasets.maddox_base.common import (TUBE_DELAY, bits_to_ints, load_trial, read_expyfun,
-                                                       read_recording)
+from cnsp_datasets.datasets.maddox_base.common import (TUBE_DELAY, bits_to_ints, read_expyfun, read_recording,
+                                                       recording_loader, recording_ref, run_drift, trial_loader)
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
@@ -64,6 +65,9 @@ class Polonenko2026Adaptor(BaseAdaptor):
     Stimuli per file (`<stem>_NNNN`, exp1 `..._zero` / `..._chirp`): `audio` (2 x 48 kHz, left/right ear, as
     played: exp2/exp3 scaled to std 0.01 like the experiment), `pulses` (10 trains, row 2 * band + ear) and
     `pulses_fake` (5 trains for the common component), 48 kHz.
+
+    Every trial also carries a RecordingRef (its run, exact onset and the run's drift) for the continuous layout
+    (dataset.json `layout`), which stores each run whole at `sfreq` (gain divided out) without drift correction.
     """
 
     def __init__(self, download_dir: str, sfreq: float | None = 1000, drift_correction: bool = True):
@@ -83,7 +87,8 @@ class Polonenko2026Adaptor(BaseAdaptor):
                 rec = read_recording(vhdr)
                 if len(rec.trials) != len(events):
                     raise ValueError(f"{vhdr}: {len(rec.trials)} start markers, {len(events)} events")
-                drift = rec.drift((DURATION - END_MARKER) * FS_EEG) if self.drift_correction else 0.0
+                measured, drift, prov = run_drift(rec, (DURATION - END_MARKER) * FS_EEG, self.drift_correction)
+                whole = recording_loader(vhdr, self.sfreq, tuple(rec.boundaries), _gain)
                 for marked, row in zip(rec.trials, events.itertuples()):
                     trial += 1
                     if len(marked.bits) != sum(spec["bits"]) or not rec.usable(marked, int(DURATION * FS_EEG)):
@@ -102,7 +107,9 @@ class Polonenko2026Adaptor(BaseAdaptor):
                         condition=f"{task}-{label}",
                         ns_type="eeg",
                         stimulus=self._stimuli(path, key, task, label),
-                        neural_data_fn=self._eeg_loader(vhdr, marked.start + TUBE_DELAY * FS_EEG, drift),
+                        neural_data_fn=trial_loader(vhdr, marked.start + TUBE_DELAY * FS_EEG, DURATION, self.sfreq,
+                                                    drift, prov, _gain),
+                        recording=recording_ref(vhdr, marked.start, DURATION, measured, whole, FS_EEG),
                     )
 
     def _stimuli(self, path: str, key: str, task: str, label: str) -> list:
@@ -117,15 +124,10 @@ class Polonenko2026Adaptor(BaseAdaptor):
                            data_fn=_pulse_loader(path, fake_key)),
         ]
 
-    def _eeg_loader(self, vhdr: str, onset: float, drift: float):
-        sfreq = self.sfreq
 
-        def _loader():
-            raw = load_trial(vhdr, onset, DURATION, sfreq, drift)
-            raw._data /= EP_PREAMP_GAIN
-            return raw
-
-        return _loader
+def _gain(raw: mne.io.BaseRaw) -> None:
+    """Divide out the EP-PreAmp gain the headers omit (in place)."""
+    raw._data /= EP_PREAMP_GAIN
 
 
 def _audio_loader(path: str, key: str, scale: bool):

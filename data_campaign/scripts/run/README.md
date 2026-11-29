@@ -40,14 +40,18 @@ line; blank lines are ignored. The same file drives all three tools.
   - `ns_types=eeg,around-ear-eeg`: one validation per montage, each with `--ns-type <t>`. The first goes to
     `validation/`, the others to `validation_<t>/`. `args.<t>=<more args>` adds arguments for one montage.
   - `std=<dir>`: standardised dir (default `<review>/<dataset>/run2/standardised`).
+  - `std_args=<args>`: extra arguments for `format_dataset` (split on whitespace), e.g. `std_args=--layout continuous`
+    for a pilot in the continuous layout without the dataset.json opt-in.
   - `validate_only=1`: stdq.sh skips the line; valq.py validates `std` if it exists.
-- Placeholders in download dir, args, fetch and std: `{review}`, `{here}` (this folder), `{dataset}`, `{download}`.
+- Placeholders in download dir, args, fetch, std, std_args: `{review}`, `{here}` (this folder), `{dataset}`,
+  `{download}`.
   An unknown option key is an error (typos do not pass silently).
 
 Examples:
 
     holtze2021||--reference average --n-subjects 0|{here}/fetch_reg_check.sh {download} holtze2021 holtze2021_audio holtze2021_ceegrid|ns_types=eeg,around-ear-eeg; args.around-ear-eeg=--tiers low
     zhang2025||--reference average --n-subjects 0 --n-jobs 2|PER_ZIP=1 {here}/fetch_woody.sh zhang2025 17393865 big.zip
+    shan2024||--picks eeg --n-subjects 0 --align drift|INCLUDE="sub-01/* sub-03/* stimuli/*" {here}/fetch_reg_check.sh {download} shan2024|std_args=--layout continuous
     vanheusden2020||--picks eeg|FLATTEN=1 {here}/fetch_usercopy.sh /data_storage/gu08wuvu/datasets/vanheusden2020/download {download}
     broderick2019_natural|/data/shared/dl|--n-subjects 0|{here}/fetch_reg_check.sh {download} broderick2019_natural broderick2019_natural_audio
     broderick2019_reverse|/data/shared/dl|--n-subjects 0       # same download dir: shares the fetch above

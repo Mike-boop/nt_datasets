@@ -22,5 +22,6 @@
   "validation_tier": "brainstem",
   "participants": 25,
   "listening_hours": 50.0,
-  "task": "competing_speakers"
+  "task": "competing_speakers",
+  "layout": "continuous"
 }

@@ -23,5 +23,6 @@
   "validation_tier": "brainstem",
   "participants": 62,
   "listening_hours": 129.5,
-  "task": "speech_in_quiet"
+  "task": "speech_in_quiet",
+  "layout": "continuous"
 }

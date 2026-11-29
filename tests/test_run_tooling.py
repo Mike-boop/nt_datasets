@@ -47,6 +47,8 @@ def test_spec_placeholders_and_options(R):
     e = entry("b|x|--picks eeg|{here}/fetch_woody.sh {dataset} 123 -- {download}|std={review}/b/s; validate_only=1", R)
     assert e.fetch == f"{runlib.HERE}/fetch_woody.sh b 123 -- {R}/b/run2/download"
     assert e.std == R / "b/s" and e.validate_only
+    e = entry("c||x||std_args=--layout continuous --adaptor-opt sfreq=1000", R)  # '=' inside the value is kept
+    assert e.std_args == "--layout continuous --adaptor-opt sfreq=1000"
 
 
 def test_spec_montages_one_job_each(R):
@@ -367,7 +369,8 @@ def fake(R, tmp_path):
     (pkg / "__init__.py").write_text("")
     (pkg / "format_dataset.py").write_text(
         "import sys, pathlib\nd, src, out = sys.argv[1:4]\nif 'crash' in d: sys.exit(3)\n"
-        "pathlib.Path(out).mkdir(parents=True, exist_ok=True)\n(pathlib.Path(out) / 'ok').write_text(d)\n")
+        "pathlib.Path(out).mkdir(parents=True, exist_ok=True)\n(pathlib.Path(out) / 'ok').write_text(d)\n"
+        "(pathlib.Path(out) / 'args').write_text(repr(sys.argv[4:]))\n")
     counts = tmp_path / "counts.sh"
     counts.write_text('#!/bin/bash\nif [[ $1 == short* ]]; then echo "$1: -> SHORTFALL"; else echo "$1: -> OK"; fi\n')
     counts.chmod(0o755)
@@ -405,6 +408,14 @@ def test_stdq_markers_and_shared_download(fake, R, tmp_path):
     # rerun: finished datasets are skipped, the failed ones retried (their markers cleared first)
     res2 = run_stdq(spec, fake, tmp_path)
     assert "good already standardised" in res2.stdout and (R / "fetch_seen").read_text().count("fetched") == 1
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash")
+def test_stdq_passes_std_args(fake, R, tmp_path):
+    res = run_stdq("plain||x\ncont||x||std_args=--layout continuous\n", fake, tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert (R / "plain/run2/standardised/args").read_text() == "[]"
+    assert (R / "cont/run2/standardised/args").read_text() == "['--layout', 'continuous']"
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="bash")

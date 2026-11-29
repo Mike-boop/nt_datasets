@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import glob
-import json
 import os
 from typing import Iterable
 
+import mne
 import pandas as pd
 
-from cnsp_datasets.datasets.maddox_base.common import TUBE_DELAY, bits_to_ints, load_trial, read_recording
+from cnsp_datasets.datasets.maddox_base.common import (TUBE_DELAY, bits_to_ints, read_recording, recording_loader,
+                                                       recording_ref, run_drift, trial_loader)
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
 from cnsp_datasets.standardise.iohelpers import audio_loader, template_montage
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
@@ -18,6 +19,7 @@ TYPES = ["click", "acoustic", "classical", "hiphop", "jazz", "metal", "pop",
          "chn_aud", "eng_aud", "interview", "lecture", "news", "talk"]
 MUSIC = {"acoustic", "classical", "hiphop", "jazz", "metal", "pop"}
 MONTAGE = "standard_1020"  # 32 actiCAP 10-20 channels; EP1/EP2 (bipolar FCz-earlobe) get no position
+ONSET_NOTE = "no ER-2 artefact here; supported by the ANM wave V latency, notes.md"
 
 
 class Shan2024Adaptor(BaseAdaptor):
@@ -33,6 +35,10 @@ class Shan2024Adaptor(BaseAdaptor):
     fixed 10000.25 Hz). sfreq=1000 by default (None keeps 10 kHz). Channels as recorded (types eeg); template
     positions (MNE standard_1020) for the 32 scalp channels, none for EP1/EP2. Stimuli
     `<type><NNN>` (audio, 48 kHz mono, rms 0.01), condition `music-<genre>` / `speech-<type>`.
+
+    Every trial also carries a RecordingRef (its recording, exact onset and drift) for the continuous layout
+    (`--layout continuous`), which stores each recording whole (clicks and the 7-bit trials included) at `sfreq`
+    without drift correction, with the same template positions.
     """
 
     def __init__(self, download_dir: str, sfreq: float | None = 1000, drift_correction: bool = True):
@@ -48,7 +54,9 @@ class Shan2024Adaptor(BaseAdaptor):
                 events = pd.read_csv(vhdr.replace("_eeg.vhdr", "_events.tsv"), sep="\t")
                 rec = read_recording(vhdr)
                 listed = set(events["sample"])
-                drift = rec.drift((DURATION - END_MARKER) * rec.sfreq) if self.drift_correction else 0.0
+                measured, drift, prov = run_drift(rec, (DURATION - END_MARKER) * rec.sfreq, self.drift_correction,
+                                                  "recording", ONSET_NOTE)
+                whole = recording_loader(vhdr, self.sfreq, tuple(rec.boundaries), _positions)
                 for t in rec.trials:
                     trial += 1
                     if len(t.bits) != 10 or t.start not in listed:
@@ -62,21 +70,19 @@ class Shan2024Adaptor(BaseAdaptor):
                         condition=f"{'music' if TYPES[kind] in MUSIC else 'speech'}-{TYPES[kind]}", ns_type="eeg",
                         stimulus=StimulusRecord("audio", name, self._audio_loader(TYPES[kind], name),
                                                 feature_name="audio"),
-                        neural_data_fn=self._eeg_loader(vhdr, t.start + TUBE_DELAY * rec.sfreq, drift),
+                        neural_data_fn=trial_loader(vhdr, t.start + TUBE_DELAY * rec.sfreq, DURATION, self.sfreq,
+                                                    drift, prov, _positions),
+                        recording=recording_ref(vhdr, t.start, DURATION, measured, whole, rec.sfreq,
+                                                per="recording", onset_note=ONSET_NOTE),
                     )
 
     def _audio_loader(self, kind: str, name: str):
         return audio_loader(os.path.join(self.download_dir, "stimuli", kind, f"{name}.wav"))
 
-    def _eeg_loader(self, vhdr: str, onset: float, drift: float):
-        sfreq = self.sfreq
 
-        def _loader():
-            raw = load_trial(vhdr, onset, DURATION, sfreq, drift)
-            raw.info["description"] = json.dumps({"positions": template_montage(raw, MONTAGE)})
-            return raw
-
-        return _loader
+def _positions(raw: mne.io.BaseRaw) -> dict:
+    """Template positions for the scalp channels (in place); the provenance `positions` field."""
+    return {"positions": template_montage(raw, MONTAGE)}
 
 
 ADAPTOR = Shan2024Adaptor
