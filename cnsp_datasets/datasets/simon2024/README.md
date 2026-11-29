@@ -52,7 +52,8 @@ This gives 4.3 h of music, 1.4 h of Danish speech and 1.4 h of Finnish speech. T
   - a **causal** 0.5-8 Hz Butterworth filter (order 10) at 48 kHz;
   - resampling to 128 Hz and averaging over the bands.
 
-  The envelope is band-passed, so it is zero-mean. Item k is probably the same song in MC, MD and MF (see
+  The envelope is band-passed, so it is zero-mean. By default the adaptor runs the same filter backwards over it,
+  which removes the causal filter's delay (see Alignment). Item k is probably the same song in MC, MD and MF (see
   `notes.md` 3), but the release does not say so.
 - **Tasks:** `music_listening` (MC, MD, MF), `speech_in_quiet` (SD), `foreign_speech` (SF).
 - **Condition factors** (`scans.tsv`):
@@ -74,9 +75,11 @@ This gives 4.3 h of music, 1.4 h of Danish speech and 1.4 h of Finnish speech. T
   same way, so the two matched in their analysis. The EEG here is not causally filtered. Against it, the shipped
   envelope **lags the sound by the filter's group delay**: about 90-140 ms at 2-4 Hz, and 370 ms at 1 Hz. TRF
   latencies read off it are therefore too short by about that much.
-  - The option `--adaptor-opt envelope_phase=zero_phase` applies the same filter backwards. That makes the net
-    envelope filter zero-phase (as `filtfilt`) and removes the delay. It is not an estimate from the EEG.
-  - The default is the envelope as shipped (see `notes.md` 6 and 9).
+  - **Default (`envelope_phase=zero_phase`, since 2026-11-29):** the adaptor applies the same filter backwards.
+    That makes the net envelope filter zero-phase (as `filtfilt`) and removes the delay. It is not an estimate
+    from the EEG. The backward pass leaves a transient in the last ~1 s of the 60 s envelope.
+  - `--adaptor-opt envelope_phase=shipped` gives the envelope exactly as published (causal, ~0.1 s late; see
+    `notes.md` 6 and 9).
 - **Grade:** see `notes.md` 9.
 
 ## Validation

@@ -36,11 +36,22 @@ Only 16 participants (10.7 h) have all 64 channels working; the other 10 have 33
     which are in **centiseconds** (10 ms precision). No phone tier. For the `mix`, use the two single TextGrids
     (same time base, both start at sample 0).
 - Trial metadata (`raw.info["description"]`, JSON): position (1-4), group (A/B) and its confidence, `attended`,
-  onset and its source, `timeline_sd_ms` (for timeline onsets), drift applied, bad and low-variance channels,
+  onset and its source, the DNN onset shift (`onset_correction_s`, `dnn_offset_ms`, `dnn_z`), `timeline_sd_ms`
+  (for timeline onsets), drift applied, bad and low-variance channels,
   `short_pause_session`, `truncated_upstream`, age, sex, EEG date, reference.
 
 ## Alignment
-- **Constant timing offset, not corrected: the sound most likely started ~0.18-0.20 s after the markers.** Two
+- **Brain-based onsets by default (since 2026-11-29; grade `poor`).** Each section starts at its onsets.csv onset
+  (below) plus a per-section shift estimated from the EEG with the accou2023 match-mismatch DNN
+  (`alignment/dnn_onsets.csv`, made by `alignment/dnn_onsets.py`; `alignment_method: dnn`). The shifts are 0.197 s
+  (median; IQR 0.163-0.228 s, range -0.31..+0.36 s): the sound started that much after the markers and timeline
+  onsets. With them the grand TRF of all 26 participants matches the fuglsang2018 TRF (hardware triggers) at
+  -8 ms with r 0.67 and shows a sharp P1 / N1 (~90 ms) / P2; with the onsets.csv onsets it is the same sequence
+  ~180 ms late and smeared (r 0.49), and a constant +0.19 s shift fixes the latency but not the smearing (r 0.48).
+  **Caveat: circular**: the shifts come from the same EEG, so part of the sharpening may be fitting; four sections
+  have weak lag scans (z < 2, notes.md section 16), among them sub-08 p1 (-0.31 s, opposite to its other sections).
+  `--adaptor-opt onset=none` gives the onsets.csv onsets alone (the timing before 2026-11-29).
+- **Why: the onsets.csv timing is ~0.19 s early, and by a different amount in each section.** With `onset=none`, two
   independent measures agree, and the offset is present in the triggered first section too:
   - match-mismatch DNN (trained on accou2023): -197 ms over all trials (95% CI -270..-184), position 1 (first
     marker) -198 ms, positions 2-4 -254 / -173 / -205 ms (negative = response later than in accou2023; clean
@@ -49,9 +60,9 @@ Only 16 participants (10.7 h) have all 64 channels working; the other 10 have 33
     ~35 ms in herrmann2025 with the same code; template shift against herrmann2025 +164..+188 ms per condition and
     position (+234 ms at position 2, +227 ms with the male talker as regressor in mixed sections).
 
-  Probably software triggers with non-low-latency audio output (inferred). Handled like das2019 and bentum2023:
-  **the onsets are left as found, pending a decision.** If you need absolute latencies, shift the stimulus by about
-  +0.19 s (sound later) yourself. Relative to position 1, the timeline onset of position 2 is a further ~+35-55 ms
+  Probably software triggers with non-low-latency audio output (inferred). The offset varies by ~50 ms SD
+  between and within participants (notes.md section 16), so one constant does not fix it. Relative to position 1,
+  the timeline onset of position 2 is a further ~+35-55 ms
   late (backward sweep +33, DNN +51, TRF template +55 ms) and position 3 ~15-60 ms early (TRF -16, DNN -29,
   backward sweep -62 ms); position 4 agrees with position 1 within ~25 ms.
 - One trial per section, cut from the continuous recording.
@@ -66,7 +77,8 @@ Only 16 participants (10.7 h) have all 64 channels working; the other 10 have 33
   2192.2 s (group A) or 2196.2 s (B), confirmed by EEG envelope tracking. `S 34` is ~0.95 s late and ignored.
   sub-16 and sub-18 ran with shorter pauses (offsets 615.06 / 1230.12 / 1832.2 or 1836.2 s, from the authors'
   epochs, confirmed by the EEG within ~0.25 s).
-- `alignment_method`: `sw_trigger` for the 38 triggered onsets; `onset_only` for the 63 timeline onsets.
+- `alignment_method` with `onset=none`: `sw_trigger` for the 38 triggered onsets; `onset_only` for the 63 timeline
+  onsets (`dnn` for all by default).
   Triggers are software (inferred: 60 Hz frame grid, undocumented), jitter 4.1 ms (residual SD of the six
   `S 3x` timelines); timeline onsets add a cross-subject spread of 19 / 31 / 40 ms SD (positions 2 / 3 / 4,
   `timeline_sd_ms`).
@@ -77,6 +89,9 @@ Only 16 participants (10.7 h) have all 64 channels working; the other 10 have 33
   CIs include 0). Per-subject estimates (~+-50 ppm) are too noisy to use.
 
 ## Validation
+The numbers below are for the onsets.csv onsets (`onset=none`); the default DNN onsets were checked with the TRF
+match above and on a 3-participant pilot (notes.md section 16), not with a full re-validation.
+
 **Low tier for all 101 trials** (`validation_tier: low`; average reference over each subject's live channels, 64
 or 33). The low tier passes in every condition and every position; mlr and brainstem fail everywhere, and with a
 ~0.2 s offset and software triggers they could not pass.
@@ -110,12 +125,13 @@ or 33). The low tier passes in every condition and every position; mlr and brain
 - The validator's per-trial jitter and drift estimates (SD 230 ms; 81 +- 178 ppm) are dominated by noise and say
   nothing about timing.
 - Suitable for low-frequency envelope tracking of single and competing talkers, and word-level analyses with
-  relative timing. **Not suitable** for absolute latency claims without shifting the stimulus (see Alignment),
-  for middle-latency or brainstem responses (software triggers, ~0.2 s unexplained offset, 500 Hz), or for
+  relative timing. Absolute latencies rest on the brain-based onsets (circular, see Alignment). **Not suitable**
+  for middle-latency or brainstem responses (software triggers, brain-based onsets, 500 Hz), or for
   attention decoding (attended talker unknown).
 
 ## Caveats
-- **Timing offset ~0.19 s, not corrected** (see Alignment); positions 2 and 3 carry an extra few tens of ms.
+- **Onsets are brain-based by default** (per-section DNN shifts, circular; see Alignment). Without them
+  (`onset=none`) the timing is ~0.19 s early on average and varies by section.
 - **Condition labels are inferred from the EEG**; the paper's Table S2 does not match (see Alignment). Decided
   without the authors' confirmation; the session order of the EEG is not documented.
 - **The attended talker in the two mixed sections is unknown**; do not use them for attention decoding. Mixed
