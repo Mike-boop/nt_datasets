@@ -95,7 +95,7 @@ class Xu2026Adaptor(BaseAdaptor):
                 stimulus=stimuli, task="competing_speakers",
                 factors=dict(attend_side=SIDES[side], attend_talker=meta["attended_talker"], n_talkers=2,
                              spatialisation="dichotic", authors_excluded=meta["authors_excluded"]),
-                neural_data_fn=_eeg_loader(self.cdt[subject], trial, n_out, BADS[subject], meta))
+                neural_data_fn=_eeg_loader(self.cdt[subject], trial, n_out, BADS.get(subject, []), meta))
 
 
 @lru_cache(maxsize=1)
