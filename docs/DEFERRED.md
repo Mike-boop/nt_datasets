@@ -55,4 +55,7 @@ Engineering work agreed with the user but not done yet (from `data_campaign/ENGI
   slow on NFS for many-trial datasets (no data read). Fold into the per-dataset index/manifest idea (IO analysis
   2026-11-29). Also: `tests/test_run_tooling.py::test_valq_end_to_end_montages_and_failures` has a 120 s subprocess
   timeout that fails under heavy machine load.
+- Downloader: `skip_existing` checks for the archive, but `extract_archives` deletes archives after extracting, so a
+  repeated fetch downloads every archive again (chen2026 2026-11-29: ~47 GB re-download at 1.2 MB/s from scidb of
+  data that were already extracted). Leave an `.extracted_<archive>` marker with size/hash and skip on it.
 - Keep for now: `datasets.tsv`, `urls.txt`, README to-do list.
