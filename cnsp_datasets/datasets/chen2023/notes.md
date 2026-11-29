@@ -205,6 +205,15 @@ Validation tier: **brainstem** with the default `drift_ppm=510` (`low` without d
 Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **poor**: STI101 trigger + 16 ms (authors' Black Box Toolkit); drift +510 ppm is brain-derived (30-60 Hz TRF-SNR scan), user-approved; no audio copy; brainstem with drift.
 
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). No audio copy: the +510 ppm audio-MEG drift (fine 30-60 Hz TRF-SNR scan, CI
+502-518, per subject 469-541; habersetzer2025's audio copy +485 ppm) is estimated from the MEG and applied by default
+(`drift_ppm=0` undoes it); without it the 30-60 / 30-250 Hz responses vanish. 4 held-out subjects reach the brainstem
+tier with it. With the drift corrected, the 30-60 Hz TRF matches habersetzer2025 to +1 ms [0, 3], confirming the
+authors' 16 ms delay. Vocoded trials carry the clean wav (never worse than a rebuild). Scripts:
+`data_campaign/scripts/investigation/chen2023_*.py`. Open: the run-2 validation of the current defaults. Grade poor.
+
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - Stimulus audio (and the vocoded rebuild, which is RMS-matched to its input) as float32 in [-1, 1) (first channel,
   `iohelpers.read_wav`; was the raw int16 samples).

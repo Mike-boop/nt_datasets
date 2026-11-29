@@ -203,6 +203,15 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
 - piazza2025_l1l: **medium**: Authors' 100 Hz epochs at the PsychoPy (software) start trigger; per-subject TRFs peak 0-270 ms, flat at negative lags; drift not estimable; low tier.
 - piazza2025_l2l: **medium**: As piazza2025_l1l; low tier (21/25).
 
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats; covers `piazza2025_l1l` and `piazza2025_l2l`). The stimulus files of L1L 13-15 belong
+to other subjects: the EEG trial lengths fit the designs of `dataStim14/15/16`, and a LOO forward model agrees (r 0.035
+vs 0.004, 0.049 vs -0.005, 0.013 vs 0.011); the length-derived mapping is the default (`stim_file_mismatch` flag).
+L2L 6-25 channel order unknown (shipped order neighbour score 0.08-0.22 vs 0.97-1.00 for L2L 1-5; a data-derived
+order 0.69-0.83, not adopted): neutral names E01-E64. Timing as shipped (sample 0 = audio start; TRF peaks 0-270 ms
+in 48/50). Scripts: `data_campaign/scripts/investigation/piazza2025_*.py`. Grade medium (both).
+
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - BaseAdaptor; `group` checked with `choice`; piazza2025_l1l / _l2l are subclasses (`Piazza2025L1LAdaptor`,
   `Piazza2025L2LAdaptor`) instead of `functools.partial`. Wavs through `iohelpers.read_wav` (int16 / 32768 as

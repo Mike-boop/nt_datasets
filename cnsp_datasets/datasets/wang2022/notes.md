@@ -364,6 +364,15 @@ re-run (user: close the dataset). `validation_tier` stays mlr (validated); brain
 Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **poor**: Software trigger + 39.5 ms (paper, sound sensor) - 21 ms read from the 30-250 Hz TRF; drift 500 ppm = MEG-derived (trigger estimate 486, CI 420-535); no audio copy; mlr tier (validated with the old onset).
 
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). No audio copy. Drift +500 ppm from the MEG (pooled 503 ppm, CI 495-510, four strong
+subjects; triggers 486 ppm, CI 420-535; uncorrected the latency slides ~150 ms through a story). Onset Beg + 18.5 ms:
+with the paper's 39.5 ms the 30-250 Hz TRF peaks at -21 ms in all six subjects (read as an audio-locked artefact);
+checked on sub-01 only (15 trials: peak to 0 ms, 30-250 Hz SNR 0.61 -> 1.71). Stored data and the full validation
+(mlr) used the old onset. No adaptor option restores 39.5 ms (only the drift has one). Scripts:
+`data_campaign/scripts/investigation/wang2022_*.py`. Grade poor.
+
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - dataset.json: listening_hours 60.48 (was 72.0; size section).
 - Stimulus audio as float32 in [-1, 1) (`iohelpers.read_wav`; was the raw int16 samples).

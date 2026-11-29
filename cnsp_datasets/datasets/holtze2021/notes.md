@@ -447,6 +447,16 @@ Evidence line: "scalp: software markers with the authors' 102 ms delay, validate
 correction); cEEGrid: carried onto the scalp timeline by cross-correlating the concurrent recordings (-37 ms, IQR
 4 ms), Jaeger by the same lag plus the paper's constants."
 
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). The cEEGrid markers of ds004015 carry the authors' N1-matched shift; cross-correlating
+shared artefacts with the concurrent scalp file puts the cEEGrid **-37.0 ms** off the scalp timeline (105 blocks, IQR
+-39.0..-34.9, per-block precision ~1 ms; bjh_s06 steps to -58..-70 ms after the XDF merge), drift +4 ppm (not
+corrected). Default: Holtze cEEGrid onset = StartTrigger + the block's lag (`alignment/ceegrid_onsets.csv`), Jaeger
+-35.0 ms (Holtze median + the papers' constants); `ceegrid_onset="shipped"` undoes it. Validation (low tier, both
+halves) is relative only and cannot check the absolute cEEGrid onset. Scripts:
+`data_campaign/scripts/investigation/holtze2021_ceegrid_*.py`. Grade medium.
+
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - BaseAdaptor; `ceegrid_onset` checked with `choice`.
 - `ceegrid_onsets.csv` moved to `alignment/`, with the scripts that make it (`alignment/scalp_vs_ceegrid.py`,
