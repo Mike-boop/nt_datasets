@@ -1,0 +1,78 @@
+{
+ "_provenance": "Signed median errors (aligner - reference) of word onsets/offsets from the annotation benchmark of 2026-11-27 (tmp/review/annotate_benchmark), computed by data_campaign/scripts/annotate_fusion_bias.py on 2026-11-28. Transcript: whisperx large-v3; same utterances for both aligners. English: MFA english_us_arpa (acoustic + dictionary + G2P) and Scicom turbo against ds004408 (Broderick, Prosodylab, checked by eye) and MEG-MASC (gwilliams, gentle), each corpus weighted equally (the mean of the per-corpus values). Dutch: MFA dutch_cv with a G2P trained from its dictionary and Scicom turbo against CGN comp-o (bentum2023 XML). mfa_weight: inverse robust variance weight of MFA in the mean. The two English references disagree in sign (Broderick +10 ms, gwilliams -10 ms for MFA), so the pooled English bias is near zero and mostly a convention; per_corpus holds the per-corpus values.",
+ "en": {
+  "onset": {
+   "mfa_bias_s": 0.0005,
+   "scicom_bias_s": -0.0006,
+   "mfa_weight": 0.517
+  },
+  "offset": {
+   "mfa_bias_s": -0.0,
+   "scicom_bias_s": -0.0021,
+   "mfa_weight": 0.523
+  },
+  "mfa": "mfa-arpa",
+  "scicom": "scicom-turbo",
+  "words": {
+   "broderick": 11086,
+   "gwilliams": 8209
+  },
+  "per_corpus": {
+   "broderick": {
+    "onset": {
+     "mfa_bias_s": 0.01,
+     "scicom_bias_s": 0.0106,
+     "mfa_weight": 0.527
+    },
+    "offset": {
+     "mfa_bias_s": 0.01,
+     "scicom_bias_s": 0.0083,
+     "mfa_weight": 0.514
+    }
+   },
+   "gwilliams": {
+    "onset": {
+     "mfa_bias_s": -0.009,
+     "scicom_bias_s": -0.0117,
+     "mfa_weight": 0.507
+    },
+    "offset": {
+     "mfa_bias_s": -0.01,
+     "scicom_bias_s": -0.0125,
+     "mfa_weight": 0.532
+    }
+   }
+  }
+ },
+ "nl": {
+  "onset": {
+   "mfa_bias_s": -0.011,
+   "scicom_bias_s": -0.0038,
+   "mfa_weight": 0.454
+  },
+  "offset": {
+   "mfa_bias_s": -0.008,
+   "scicom_bias_s": -0.0055,
+   "mfa_weight": 0.42
+  },
+  "mfa": "mfa-cv",
+  "scicom": "scicom-turbo",
+  "words": {
+   "cgn": 12658
+  },
+  "per_corpus": {
+   "cgn": {
+    "onset": {
+     "mfa_bias_s": -0.011,
+     "scicom_bias_s": -0.0038,
+     "mfa_weight": 0.454
+    },
+    "offset": {
+     "mfa_bias_s": -0.008,
+     "scicom_bias_s": -0.0055,
+     "mfa_weight": 0.42
+    }
+   }
+  }
+ }
+}

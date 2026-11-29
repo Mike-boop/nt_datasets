@@ -1,12 +1,13 @@
-"""The annotation pipeline with stand-ins for whisperx and MFA (neither needs to be installed)."""
+"""The annotation pipeline with stand-ins for whisperx, MFA and the Scicom aligner (none needs to be installed)."""
 import importlib.util
+import json
 
 import numpy as np
 import pytest
 import soundfile
 
 from cnsp_datasets import reader
-from cnsp_datasets.annotate import mfa, pipeline
+from cnsp_datasets.annotate import fusion, mfa, pipeline, scicom
 from cnsp_datasets.annotate.textgrids import read_textgrid
 from cnsp_datasets.standardise import default_sink as ds
 from cnsp_datasets.standardise.iohelpers import textgrid
@@ -123,9 +124,10 @@ def test_package_import_is_torch_free():
     import subprocess
     import sys
 
-    code = "import sys, cnsp_datasets.annotate; print('torch' in sys.modules, 'whisperx' in sys.modules)"
+    code = ("import sys, cnsp_datasets.annotate, cnsp_datasets.annotate.scicom, cnsp_datasets.annotate.__main__; "
+            "print(*(m in sys.modules for m in ('torch', 'whisperx', 'transformers')))")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
-    assert out.stdout.split() == ["False", "False"]
+    assert out.stdout.split() == ["False", "False", "False"]
 
 
 @pytest.mark.skipif(importlib.util.find_spec("whisperx") is None, reason="whisperx not installed")
@@ -134,3 +136,90 @@ def test_transcriber_settings():
 
     t = Transcriber(device="cpu")
     assert t.settings()["compute_type"] == "int8"
+
+
+class FakeScicom:
+    """Stand-in for scicom.Aligner: the utterance words 20 ms later than MFA's (and one extra word)."""
+
+    def __init__(self):
+        self.languages = []
+
+    def settings(self):
+        return {"scicom_model": "fake-scicom", "scicom_device": "cpu", "scicom_dtype": "float32"}
+
+    def align_utterances(self, audio, utts, language):
+        self.languages.append(language)
+        assert [u.text for u in utts] == ["Hallo Welt."]
+        return {"words": [[0.23, 0.52, "Hallo"], [0.57, 0.9, "Welt."]], "unaligned_words": 0, "seconds": 0.1}
+
+    def release(self):
+        pass
+
+
+@pytest.fixture
+def scicom_fake(fakes, monkeypatch):
+    fake = FakeScicom()
+    monkeypatch.setattr(pipeline.Annotator, "scicom_aligner", property(lambda self: fake))
+    return fake
+
+
+def test_fused_default(dataset, fakes, scicom_fake, monkeypatch):
+    monkeypatch.setattr(fakes, "transcribe", lambda audio: {"language": "en", "seconds": 0.1, "segments": [
+        {"start": 0.2, "end": 0.9, "text": " Hallo Welt."}]})
+    monkeypatch.setattr(mfa, "MODELS", {**mfa.MODELS, "en": mfa.MODELS["de"]})
+    df = pipeline.annotate(dataset, names=["story_a"])
+    out = dataset / "derivatives" / pipeline.PIPELINE
+    row = df.set_index("name").loc["story_a"]
+    assert row["aligner"] == "fused" and row["scicom_model"] == "fake-scicom" and row["n_words_both"] == "2"
+    assert row["fusion_bias"] == "en:broderick+gwilliams" and row["scicom_licence"] == "CC BY-NC 4.0"
+    tiers = read_textgrid((out / "audio/textgrid/story_a.TextGrid").read_text())
+    assert list(tiers) == ["words", "phones", "aligners"]
+    bias, _ = fusion.constants("en")
+    w = bias["onset"]["mfa_weight"]
+    expected = w * (0.21 - bias["onset"]["mfa_bias_s"]) + (1 - w) * (0.23 - bias["onset"]["scicom_bias_s"])
+    words = [iv for iv in tiers["words"] if iv[2]]
+    assert [t for *_, t in words] == ["hallo", "welt"] and words[0][0] == pytest.approx(expected, abs=1e-6)
+    assert [t for *_, t in tiers["aligners"] if t] == ["mfa+scicom 21", "mfa+scicom 21"]
+    phones = [iv for iv in tiers["phones"] if iv[2]]
+    assert phones[0][0] == pytest.approx(words[0][0], abs=1e-6)  # shifted with the word
+    records = json.loads((out / "audio/asr/story_a.json").read_text())["words"]
+    assert records[0]["mfa"] == [0.21, 0.5] and records[0]["scicom"] == [0.23, 0.52]
+    assert scicom_fake.languages == ["en"]
+
+
+def test_fused_falls_back_to_mfa(dataset, fakes, scicom_fake):
+    df = pipeline.annotate(dataset, names=["story_b"])  # German: Scicom not trained on it
+    assert df.set_index("name").loc["story_b", "aligner"] == "mfa" and not scicom_fake.languages
+
+
+def test_scicom_alone(dataset, fakes, scicom_fake):
+    with pytest.raises(ValueError):  # German
+        pipeline.annotate(dataset, names=["story_b"], aligner="scicom")
+    df = pipeline.annotate(dataset, names=["story_b"], aligner="scicom", scicom_languages=["de"])
+    out = dataset / "derivatives" / pipeline.PIPELINE
+    tiers = read_textgrid((out / "audio/textgrid/story_b.TextGrid").read_text())
+    assert [iv for iv in tiers["words"] if iv[2]] == [(0.23, 0.52, "hallo"), (0.57, 0.9, "welt")]
+    assert "mfa_version" not in df.columns or df["mfa_version"].isna().all()
+
+
+def test_fuse():
+    bias = {"onset": {"mfa_bias_s": 0.01, "scicom_bias_s": -0.01, "mfa_weight": 0.5},
+            "offset": {"mfa_bias_s": 0.0, "scicom_bias_s": 0.0, "mfa_weight": 0.5}}
+    mfa_w = [(1.0, 1.4, "the"), (1.5, 2.0, "<unk>"), (2.1, 2.5, "sea")]
+    mfa_p = [(1.0, 1.2, "DH"), (1.2, 1.4, "AH0"), (1.5, 2.0, "spn"), (2.1, 2.3, "S"), (2.3, 2.5, "IY1")]
+    sc_w = [(0.98, 1.41, "The"), (1.52, 2.0, "Xenophon,"), (2.06, 2.5, "sea."), (3.0, 3.3, "again")]
+    tiers, rec = fusion.fuse(mfa_w, mfa_p, sc_w, bias)
+    assert [r["aligners"] for r in rec] == ["mfa+scicom", "mfa", "mfa+scicom", "scicom"]
+    assert rec[0]["start"] == pytest.approx(0.5 * 0.99 + 0.5 * 0.99) and rec[1]["start"] == pytest.approx(1.49)
+    assert rec[2]["onset_disagreement_ms"] == pytest.approx(-20.0) and rec[3]["word"] == "again"
+    assert tiers["phones"][3][0] == pytest.approx(rec[2]["start"])  # S moves with "sea"
+    assert all(a[1] <= b[0] + 1e-9 for a, b in zip(tiers["words"], tiers["words"][1:]))
+    assert fusion.summary(rec)["n_words_scicom_only"] == 1
+    assert fusion.constants("de")[1] == "none"
+    assert fusion.constants("en", "broderick")[0]["onset"]["mfa_bias_s"] > 0
+    with pytest.raises(ValueError):
+        fusion.constants("en", "nosuchcorpus")
+
+
+def test_scicom_units():
+    assert scicom.units("Hello, [noise] world! <x> 7") == ["Hello,", "world!", "7"]

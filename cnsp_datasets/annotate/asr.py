@@ -16,7 +16,7 @@ import numpy as np
 log = logging.getLogger(__name__)
 
 SAMPLE_RATE = 16000  # whisperx input rate
-DEFAULT_MODEL = "large-v3"
+DEFAULT_MODEL = "large-v3-turbo"  # as accurate as large-v3 in the benchmark (WER, onsets), ~2x faster
 
 
 def versions() -> Dict[str, str]:
@@ -123,6 +123,12 @@ class Transcriber:
         if self._align and self.device == "cuda":
             self._align.clear()
             self._empty_cache()
+
+    def release(self):
+        """Free both models (before another model needs the GPU)."""
+        self._asr = None
+        self._align.clear()
+        self._empty_cache()
 
     @staticmethod
     def _empty_cache():

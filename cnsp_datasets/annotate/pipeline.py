@@ -4,9 +4,12 @@ Transcribe and force-align the audio stimuli of a standardised dataset (or of a 
 Steps, each cached per stimulus so an interrupted run resumes where it stopped:
   1. whisperx ASR -> <out>/work/<modality>/<name>.asr.json (segments, detected language)
   2. whisperx word alignment (wav2vec2) -> <out>/work/<modality>/<name>.words.json
-  3. utterances from the segments (chunking.utterances) -> one MFA corpus per language, `mfa align`, then per
-     stimulus: <out>/<modality>/textgrid/<name>.TextGrid (tiers words, phones), <modality>/transcript/<name>.txt,
-     <modality>/asr/<name>.json (whisperx segments with word timings and scores, provenance), a row of
+  3. utterances from the segments (chunking.utterances); the Scicom boundary aligner on them (aligner "fused" or
+     "scicom", languages it is trained on) -> <out>/work/<modality>/<name>.scicom.json
+  4. one MFA corpus per language of the same utterances, `mfa align` (aligner "fused" or "mfa")
+  5. per stimulus: fused word times (fusion.fuse: bias-corrected mean; phones from MFA), then
+     <out>/<modality>/textgrid/<name>.TextGrid (tiers words, phones, aligners), <modality>/transcript/<name>.txt,
+     <modality>/asr/<name>.json (provenance, whisperx segments, per-word fusion records), a row of
      <out>/annotations.tsv.
 A stimulus whose TextGrid exists is skipped. The output is a BIDS derivative of the standardised dataset
 (default <root>/derivatives/cnsp_annotations/); cnsp_datasets.reader shows its TextGrids as `textgrid_asr`.
@@ -24,7 +27,7 @@ from typing import Dict, Iterable, List, Optional
 import pandas as pd
 import soundfile
 
-from cnsp_datasets.annotate import mfa
+from cnsp_datasets.annotate import fusion, mfa, scicom
 from cnsp_datasets.annotate.chunking import utterances
 from cnsp_datasets.annotate.textgrids import UNKNOWN_WORD, mfa_tiers, stimulus_textgrid
 from cnsp_datasets.standardise.default_sink import (BIDS_VERSION, _filename_safe, _git_commit, _read_tsv, _sha1,
@@ -35,6 +38,7 @@ log = logging.getLogger(__name__)
 
 PIPELINE = "cnsp_annotations"  # the derivative's name (folder under <root>/derivatives)
 INDEX = "annotations.tsv"
+ALIGNERS = ("fused", "mfa", "scicom")
 AUDIO_SUFFIXES = (".wav", ".flac", ".ogg", ".aiff", ".aif")
 
 
@@ -64,16 +68,29 @@ class Annotator:
     """
     Annotate stimuli into `out`. Transcriber options (model, device, compute_type, batch_size, language, ...) go to
     asr.Transcriber; mfa_models overrides the MFA models ({"acoustic", "dictionary", "g2p"}: names or paths).
+
+    aligner: "fused" (default: MFA and the Scicom aligner, bias-corrected mean of their word times, phones from
+    MFA; MFA alone for languages Scicom is not trained on, `scicom_languages`), "mfa" (MFA alone, uncorrected) or
+    "scicom" (Scicom alone, uncorrected, words only). scicom_options: size ("turbo" or "large-v3"), device, batch.
+    bias_reference: a benchmark corpus whose bias constants to use instead of the pooled ones (fusion.constants).
     """
 
     def __init__(self, out: Path, language: Optional[str] = None, mfa_models: Optional[dict] = None,
-                 mfa_jobs: int = 4, transcriber_options: Optional[dict] = None, source: Optional[Path] = None):
+                 mfa_jobs: int = 4, transcriber_options: Optional[dict] = None, source: Optional[Path] = None,
+                 aligner: str = "fused", scicom_options: Optional[dict] = None, bias_reference: Optional[str] = None,
+                 scicom_languages: Iterable[str] = scicom.LANGUAGES):
+        if aligner not in ALIGNERS:
+            raise ValueError(f"aligner={aligner!r}: expected one of {ALIGNERS}")
         self.out, self.language, self.source = Path(out), language, source
         self.work = self.out / "work"
         self.mfa_overrides = {k: v for k, v in (mfa_models or {}).items() if v}
         self.mfa_jobs = mfa_jobs
         self.transcriber_options = dict(transcriber_options or {}, language=language)
+        self.aligner, self.bias_reference = aligner, bias_reference
+        self.scicom_options = {k: v for k, v in (scicom_options or {}).items() if v}
+        self.scicom_languages = tuple(scicom_languages)
         self._transcriber = None
+        self._scicom = None
 
     # -- paths -----------------------------------------------------------------------------------------------------
 
@@ -96,6 +113,24 @@ class Annotator:
             self._transcriber = Transcriber(**self.transcriber_options)
         return self._transcriber
 
+    @property
+    def scicom_aligner(self):
+        if self._scicom is None:
+            if self._transcriber is not None:  # a 4 GB GPU holds one model at a time
+                self._transcriber.release()
+            self._scicom = scicom.Aligner(**self.scicom_options)
+        return self._scicom
+
+    def aligners_for(self, language: str) -> str:
+        """The aligner actually used for a language: "fused" falls back to "mfa" where Scicom is not trained."""
+        if self.aligner == "mfa" or language in self.scicom_languages:
+            return self.aligner
+        if self.aligner == "scicom":
+            raise ValueError(f"the Scicom aligner is trained on {self.scicom_languages}, not {language!r}: use "
+                             "aligner='mfa' or 'fused' (or scicom_languages=...)")
+        log.info("Scicom aligner not trained on %r: MFA alone", language)
+        return "mfa"
+
     def run(self, stimuli: List[dict]) -> List[dict]:
         """Annotate the stimuli not done yet; returns the annotations.tsv rows written in this run."""
         pending = [s for s in stimuli if not self.done(s)]
@@ -111,9 +146,20 @@ class Annotator:
         by_language: Dict[str, List[dict]] = {}
         for s in pending:
             by_language.setdefault(self._read(s, "words")["language"], []).append(s)
+        plan = {language: self.aligners_for(language) for language in by_language}
+        for language, group in sorted(by_language.items()):  # Scicom (GPU) before MFA (CPU)
+            if plan[language] in ("fused", "scicom"):
+                for s in group:
+                    if not self._cache(s, "scicom").exists():
+                        self._scicom_align(s, language)
+        if self._scicom is not None:
+            self._scicom.release()
         rows = []
         for language, group in sorted(by_language.items()):
-            rows += self._force_align(language, group)
+            if plan[language] == "scicom":
+                rows += [self._write(s, None, None, None, None, "scicom") for s in group]
+            else:
+                rows += self._force_align(language, group, plan[language])
         self._write_description()
         return rows
 
@@ -124,6 +170,10 @@ class Annotator:
 
     def _read(self, s: dict, stage: str) -> dict:
         return json.loads(self._cache(s, stage).read_text(encoding="utf-8"))
+
+    def _utterances(self, s: dict):
+        """The utterances both aligners get (from the whisperx segments)."""
+        return utterances(self._read(s, "words")["segments"], soundfile.info(str(s["path"])).duration)
 
     def _transcribe(self, s: dict) -> None:
         audio = self._audio(s)
@@ -137,7 +187,13 @@ class Annotator:
         result = self.transcriber.align(self._audio(s), asr["segments"], asr["language"])
         _write_json(self._cache(s, "words"), {"language": asr["language"], **result})
 
-    def _force_align(self, language: str, group: List[dict]) -> List[dict]:
+    def _scicom_align(self, s: dict, language: str) -> None:
+        aligner = self.scicom_aligner
+        result = aligner.align_utterances(self._audio(s), self._utterances(s), language)
+        log.info("%s: Scicom aligner, %d words in %.0f s", s["name"], len(result["words"]), result["seconds"])
+        _write_json(self._cache(s, "scicom"), {**aligner.settings(), **result})
+
+    def _force_align(self, language: str, group: List[dict], aligner: str) -> List[dict]:
         models = mfa.models_for(language, **self.mfa_overrides)
         base = self.work / "mfa" / language
         corpus, aligned = base / "corpus", base / "aligned"
@@ -146,14 +202,12 @@ class Annotator:
         for k, s in enumerate(group):
             uid = f"s{k:04d}"  # MFA-safe file and speaker name (one speaker per file: per-file adaptation)
             ids[uid] = s
-            words = self._read(s, "words")
-            info = soundfile.info(str(s["path"]))
-            utts = utterances(words["segments"], info.duration)
+            duration = soundfile.info(str(s["path"])).duration
             folder = corpus / uid
             folder.mkdir(parents=True, exist_ok=True)
             soundfile.write(folder / f"{uid}.wav", self._audio(s), 16000, subtype="PCM_16")
             (folder / f"{uid}.TextGrid").write_text(
-                textgrid({uid: [(u.start, u.end, u.text) for u in utts]}, xmax=round(info.duration, 6)),
+                textgrid({uid: [(u.start, u.end, u.text) for u in self._utterances(s)]}, xmax=round(duration, 6)),
                 encoding="utf-8")
         t = time.time()
         mfa.align(corpus, aligned, models, num_jobs=self.mfa_jobs, log_path=base / "mfa.log")
@@ -167,14 +221,32 @@ class Annotator:
                 log.warning("%s: MFA wrote no alignment (see %s); not annotated", s["name"], base / "mfa.log")
                 continue
             rows.append(self._write(s, mfa_tiers(found[0].read_text(encoding="utf-8")), models, mfa_version,
-                                    seconds / len(group)))
+                                    seconds / len(group), aligner))
         shutil.rmtree(corpus, ignore_errors=True)  # 16 kHz copies; the MFA output stays for inspection
         return rows
 
-    def _write(self, s: dict, tiers: dict, models: dict, mfa_version: str, mfa_seconds: float) -> dict:
+    def _tiers(self, s: dict, language: str, mfa_out: Optional[dict], aligner: str):
+        """(tiers, per-word records or None, provenance fields) for the chosen aligner."""
+        if aligner == "mfa":
+            return mfa_out, None, {}
+        sc = self._read(s, "scicom")
+        extra = {k: sc[k] for k in ("scicom_model", "scicom_device", "scicom_dtype")}
+        extra.update(scicom_unaligned_words=sc["unaligned_words"], scicom_licence=scicom.LICENCE)
+        if aligner == "scicom":
+            words = [(a, b, fusion.norm_word(w)) for a, b, w in sc["words"] if fusion.norm_word(w)]
+            return {"words": words, "phones": []}, None, extra
+        bias, label = fusion.constants(language, self.bias_reference)
+        tiers, records = fusion.fuse(mfa_out["words"], mfa_out["phones"], [tuple(w) for w in sc["words"]], bias)
+        extra.update(fusion_bias=label, **{f"fusion_{k}_{f}": v for k, c in bias.items() for f, v in c.items()},
+                     **fusion.summary(records))
+        return tiers, records, extra
+
+    def _write(self, s: dict, mfa_out: Optional[dict], models: Optional[dict], mfa_version: Optional[str],
+               mfa_seconds: Optional[float], aligner: str) -> dict:
         from cnsp_datasets.annotate import asr
 
         asr_result, words = self._read(s, "asr"), self._read(s, "words")
+        tiers, records, extra = self._tiers(s, words["language"], mfa_out, aligner)
         duration = soundfile.info(str(s["path"])).duration
         n_words = len(tiers["words"])
         n_unk = sum(t == UNKNOWN_WORD for _, _, t in tiers["words"])
@@ -182,16 +254,18 @@ class Annotator:
             "source_file": str(Path(s["path"]).relative_to(self.source)) if self.source else str(s["path"]),
             "source_sha1": s["sha1"] or _sha1(Path(s["path"])), "duration_s": round(duration, 6),
             "language": words["language"], **self.transcriber.settings(),
-            "align_model": words["align_model"], "mfa_version": mfa_version,
-            **{f"mfa_{k}": v for k, v in models.items()},
-            "n_words": n_words, "n_unknown_words": n_unk, "asr_rtf": round(asr_result["seconds"] / duration, 4),
-            "mfa_rtf": round(mfa_seconds / duration, 4), "tools": asr.versions(),
-            "cnsp_commit": _git_commit(), "date": datetime.date.today().isoformat(),
+            "align_model": words["align_model"], "aligner": aligner, "aligner_requested": self.aligner,
+            **({"mfa_version": mfa_version, **{f"mfa_{k}": v for k, v in models.items()}} if models else {}),
+            **extra, "n_words": n_words, "n_unknown_words": n_unk,
+            "asr_rtf": round(asr_result["seconds"] / duration, 4),
+            **({"mfa_rtf": round(mfa_seconds / duration, 4)} if mfa_seconds is not None else {}),
+            "tools": asr.versions(), "cnsp_commit": _git_commit(), "date": datetime.date.today().isoformat(),
         }
         tg = self._file(s, "textgrid", ".TextGrid")
         txt = self._file(s, "transcript", ".txt")
         js = self._file(s, "asr", ".json")
-        _write_json(js, {"provenance": provenance, "segments": words["segments"]})
+        _write_json(js, {"provenance": provenance, "segments": words["segments"],
+                         **({"words": records} if records is not None else {})})
         txt.parent.mkdir(parents=True, exist_ok=True)
         txt.write_text("\n".join(seg["text"].strip() for seg in asr_result["segments"]) + "\n", encoding="utf-8")
         tg.parent.mkdir(parents=True, exist_ok=True)
@@ -200,12 +274,14 @@ class Annotator:
                "transcript": txt.relative_to(self.out).as_posix(), "asr": js.relative_to(self.out).as_posix(),
                **{k: v for k, v in provenance.items() if k != "tools"}}
         _upsert_tsv(self.out / INDEX, {"key": f"{s['modality']}/{s['name']}", **row}, key="key")
-        log.info("%s: %d words (%d unknown), %d phones", s["name"], n_words, n_unk, len(tiers["phones"]))
+        log.info("%s: %s, %d words (%d unknown), %d phones", s["name"], aligner, n_words, n_unk,
+                 len(tiers["phones"]))
         return row
 
     def _write_description(self) -> None:
         from cnsp_datasets.annotate import asr
 
+        repo = scicom.REPOS[self.scicom_options.get("size", scicom.DEFAULT_SIZE)]
         _write_json(self.out / "dataset_description.json", {
             "Name": "cnsp_datasets stimulus annotations (automatic transcription and forced alignment)",
             "BIDSVersion": BIDS_VERSION, "DatasetType": "derivative",
@@ -214,9 +290,12 @@ class Annotator:
                  "CodeURL": "https://github.com/Mike-boop/cnsp_datasets"},
                 {"Name": "whisperx", "Version": asr.versions().get("whisperx"),
                  "CodeURL": "https://github.com/m-bain/whisperX"},
-                {"Name": "Montreal Forced Aligner", "Version": mfa.version(),
-                 "CodeURL": "https://github.com/MontrealCorpusTools/Montreal-Forced-Aligner"},
-            ],
+            ] + ([{"Name": "Montreal Forced Aligner", "Version": mfa.version(),
+                   "CodeURL": "https://github.com/MontrealCorpusTools/Montreal-Forced-Aligner"}]
+                 if self.aligner != "scicom" else []) +
+            ([{"Name": "Where-Words-Begin-and-End Whisper boundary aligner (Scicom-intl)",
+               "Version": repo, "CodeURL": f"https://huggingface.co/{repo}",
+               "Licence": scicom.LICENCE}] if self.aligner != "mfa" else []),
             "CnspNote": "Model-derived (ASR + forced alignment), not shipped with the dataset; see annotations.tsv "
                         "for the models and settings per stimulus.",
         })

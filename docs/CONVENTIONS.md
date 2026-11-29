@@ -102,6 +102,24 @@ The "Deferred" list is in `DEFERRED.md`.
 - **Annotation** (`cnsp_datasets/annotate/`, 2026-11-27; README.md there): transcripts and
   word/phone TextGrids for stimuli that ship none, from whisperx (ASR + wav2vec2 word timing) and MFA 3.x
   (`mfa align` via subprocess, `CNSP_MFA_BIN` / `CNSP_MFA_ROOT` through `config.get_path`).
+  - **Default aligner: fused** (2026-11-29, after the benchmark in `tmp/review/annotate_benchmark/`). MFA and the
+    Scicom Whisper boundary aligner (`annotate/scicom.py`, ported from the model repository's align.py; weights
+    CC BY-NC 4.0) align the same utterances. Per word, each one's onset/offset minus its bias, then the
+    inverse-variance weighted mean (weights ~0.5); phones from MFA, shifted with their word's onset correction.
+    Words only one aligner has keep that aligner's corrected times. `--aligner mfa|scicom|fused`; languages
+    Scicom is not trained on (anything but en, nl) fall back to MFA.
+  - Bias constants: `annotate/fusion_bias.json` (provenance inside), made by
+    `data_campaign/scripts/annotate_fusion_bias.py` from the benchmark caches. English = mean of the
+    Broderick (Prosodylab) and gwilliams (gentle) constants; Dutch = CGN comp-o; others: none. The two English
+    references disagree in sign (MFA +10 ms vs Broderick, -9 ms vs gwilliams), so the English constants are
+    ~0: with them, fused English onsets are as close as MFA's (median 12.3 vs 12.0 ms on Broderick, 15.3 vs
+    15.0 ms on gwilliams) with smaller tails (p95 46 vs 50, 39 vs 41 ms). The benchmark's 7.8 ms (Broderick)
+    and 11.5 ms (gwilliams) need each corpus's own bias, which does not transfer: constants from the other
+    English corpus give 21 ms. `--bias-reference broderick` selects the Prosodylab convention. Dutch gains
+    for real: 11.0 ms vs MFA 16.5 ms (CGN, constants stable over leave-one-file-out folds).
+  - QC: the `aligners` tier and the `words` records of `asr/<name>.json` say per word which aligners
+    contributed and how far apart their corrected onsets are (ms); `annotations.tsv` has the counts and the
+    median disagreement per stimulus.
   - Model-derived, so never part of an adaptor or `format_dataset`: run on request with
     `python -m cnsp_datasets.annotate <standardised_dir> --language <code>`.
   - Output is a separate BIDS derivative `<root>/derivatives/cnsp_annotations/` (TextGrid, transcript, whisperx
@@ -115,10 +133,11 @@ The "Deferred" list is in `DEFERRED.md`.
   - Long audio: whisperx segments become MFA utterances (split above 20 s at the largest pause, padded 150 ms, no
     overlaps) in an utterance TextGrid per file. Audio is not cut, so there are no offsets to add back. Each
     stimulus is its own MFA speaker.
-  - Default models: whisper large-v3 (int8_float16 on the 4 GB T400, batch 2; batch 4 ran out of memory on
-    3-min files); MFA english_us_arpa (ARPAbet, like most shipped English alignments), german_mfa, dutch_cv (no
+  - Default models: whisper large-v3-turbo since 2026-11-29 (same WER and onsets as large-v3 in the benchmark,
+    half the time; int8_float16 on the 4 GB T400); Scicom turbo (bf16 on the T400, one window at a time); MFA english_us_arpa (ARPAbet, like most shipped English alignments), german_mfa, dutch_cv (no
     Dutch G2P is published: one was trained from dutch_cv.dict in 22 min, `mfa train_g2p`).
-  - Extras: `[annotate]` = whisperx (pins torch~=2.8, so it gets its own environment); `[align]` = torch +
+  - Extras: `[annotate]` = whisperx (pins torch~=2.8, so it gets its own environment; its transformers runs the
+    Scicom aligner, whose weights are CC BY-NC 4.0: non-commercial use); `[align]` = torch +
     matplotlib. MFA comes from conda-forge only.
   - Checks: `data_campaign/scripts/annotate_compare.py` (onset-locked envelope; WER and onset errors against
     shipped alignments). Pilot 2026-11-27 (`tmp/review/annotate_pilot/checks/`):

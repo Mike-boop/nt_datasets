@@ -80,7 +80,11 @@ def mfa_tiers(text: str) -> Dict[str, List[Interval]]:
 
 
 def stimulus_textgrid(tiers: Mapping[str, Sequence[Interval]], duration: float) -> str:
-    """The repository's TextGrid for one stimulus: tiers `words` then `phones`, spanning 0..duration."""
+    """
+    The repository's TextGrid for one stimulus: tiers `words` then `phones`, then any others (e.g. the fused
+    aligner's QC tier `aligners`), spanning 0..duration.
+    """
     end = max([duration] + [b for ivs in tiers.values() for _, b, _ in ivs])
-    return textgrid({"words": list(tiers.get("words", [])), "phones": list(tiers.get("phones", []))},
-                    xmax=round(end, 6))
+    ordered = {"words": list(tiers.get("words", [])), "phones": list(tiers.get("phones", []))}
+    ordered.update({k: list(v) for k, v in tiers.items() if k not in ordered})
+    return textgrid(ordered, xmax=round(end, 6))
