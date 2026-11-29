@@ -150,3 +150,14 @@ before closing a dataset. Add new lessons here, not in the handover.
 - **The default sink fails trials whose annotations run past the end of the EEG** (pybv: "events: at least one
   onset sample is not in range of data"): weissbart2019 1/194 and etard2019 49/672 trials in run 2 (2026-11-28).
   Not fixed yet (sink or adaptors should clip annotations to the trial).
+- **Two `mfa align` jobs sharing one `CNSP_MFA_ROOT` corrupt its database.** Run them one after the other, or give
+  each its own root.
+- **An auth timeout or usage limit kills running agents**, but their uncommitted work stays in the worktree. Resume
+  them with SendMessage (agent id) or relaunch from their logs.
+- **Agents must not hand back while their sub-workers still run**: it led to duplicate workers on the Yan,
+  cantisani2019 and etard2022 datasets (2026-11-28).
+- **Annotation bias constants don't transfer between English corpora**: the reference alignments' labelling
+  conventions differ in sign (Broderick vs gwilliams2023).
+- **A local path setting that nothing configures fails silently.** After the restructure moved bentum2023's corpus
+  folders to `get_path("CNSP_IFADV_DIR")` / `CNSP_CGN_DIR`, no paths file existed, every block was skipped and run 2
+  reported only "no trials". Adaptors must raise when a required setting is missing.
