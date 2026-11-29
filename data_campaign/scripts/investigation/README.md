@@ -50,3 +50,5 @@ Several read caches or downloads that are deleted; they document how the numbers
 | `chen2023_drift_scan.py`, `chen2023_drift_summary.py` | chen2023 | coarse drift scan (MEG resampled, all tiers at 0 / 485 ppm) |
 | `chen2023_drift_fine.py`, `chen2023_drift_fine_summary.py` | chen2023 | fine drift scan (30-60 Hz TRF SNR, 350-650 ppm), pooled peak + bootstrap CI |
 | `chen2023_latency.py` | chen2023 | 30-60 / 30-250 Hz TRF shift against habersetzer2025 at +485 ppm |
+| `holtze2021_ceegrid_raw_check.py`, `holtze2021_ceegrid_raw_summary.py` | holtze2021 | cEEGrid at the shipped markers: beep ERP, decoder lag sweep, Jaeger story matrix (raw ds004015) |
+| `holtze2021_ceegrid_validate.py`, `holtze2021_ceegrid_backward.py`, `holtze2021_ceegrid_validation_summary.py` | holtze2021 | validator, backward decoder / AAD and figures per montage (the scalp-vs-cEEGrid lags themselves: `holtze2021/alignment/`) |
