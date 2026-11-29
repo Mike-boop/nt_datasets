@@ -40,5 +40,7 @@
   "stimuli": "competing speakers",
   "participants": 16,
   "listening_hours": 10.7,
-  "task": "competing_speakers"
+  "task": "competing_speakers",
+  "alignment_quality": "medium",
+  "validation_tier": "low"
 }

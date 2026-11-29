@@ -48,10 +48,17 @@ recorded at the same time.
   ms and either a constant end delay or a slow sound-card clock (~210 ppm); not corrected.
 - The two amplifiers are in sync to < 1 ms (residual SD) after their clock offset; the ear clock runs ~19 ppm slow
   (1 ms per trial, not corrected).
-- **Alignment grade:** (after validation)
+- **Alignment grade: medium.** Software triggers, shipped timing kept; validation confirms it (TRF peak at
+  156-170 ms, nothing at negative lags, attention decoding at the published accuracy).
 
-## Validation
-(after validation)
+## Validation (16 participants, average reference)
+| montage | low tier (0.5-8 Hz) | attention decoding (60 s, 4 talkers, chance 25%) |
+|---|---|---|
+| scalp | pass: mean r 0.035, 13/16 subjects significant, TRF peak 156 ms; coherence 16/16 | 76% (paper 77.5%), attended > ignored in 16/16 |
+| around-ear | pass: mean r 0.014, 6/16 significant; coherence 12/16 | 39% (paper 41.3%), attended > ignored in 15/16 |
+
+- The 30-60 Hz and 30-250 Hz tiers are not testable: the stimuli are 64 Hz envelopes (no audio).
+- Suitable for cortical envelope tracking and attention decoding; not for middle-latency or brainstem responses.
 
 ## Known issues
 - The authors' code fixes one corrupted ear trigger code by hand (sub5); the adaptor matches the two systems by

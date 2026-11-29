@@ -34,7 +34,7 @@ BADS = {
     15: {"eeg": ["PO6"], "around-ear-eeg": ["UNI 01", "UNI 02"]}, 16: {"eeg": ["Pz", "POz"]},
 }
 # validation per montage (notes 9); None until validated
-VALIDATION_TIER = {"eeg": None, "around-ear-eeg": None}
+VALIDATION_TIER = {"eeg": "low", "around-ear-eeg": "low"}  # notes 10
 TRIGGER_TYPE = ("software (paradigm PC -> Neuracle trigger box and synchroniser, paper Fig. 1; the same codes reach "
                 "the TMSi SAGA trigger input)")
 JITTER_MS = 3.1  # SD of the start-end interval over 642 presentations is 4.4 ms (uniform 4-22 ms over 60 s)
