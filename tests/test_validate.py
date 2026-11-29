@@ -295,11 +295,16 @@ def test_offset_against_a_template_recovers_a_known_shift(tmp_path):
     templates = {"ref": build(tmp_path / "ref.json", "ref")}
     assert templates["ref"]["modality"] == "eeg" and templates["ref"]["brainstem"]["n_subjects"] == 3
     self_off = offsets(ref["subjects"], templates)["eeg"]["ref"]
-    assert abs(self_off["low"]["pooled_ms"]) < 0.05 and abs(self_off["brainstem"]["pooled_ms"]) < 0.05
+    assert "low" not in self_off  # the 0.5-8 Hz GFP offset is MEG-only; EEG uses the 1-15 Hz 'trf' offset
+    assert abs(self_off["brainstem"]["pooled_ms"]) < 0.05
+    meg = [dict(s, modality="meg") for s in ref["subjects"]]
+    assert abs(offsets(meg, {"ref": dict(templates["ref"], modality="meg")})["meg"]["ref"]["low"]["pooled_ms"]) < 0.05
     shifted = validate(group_by_subject(_records(offset=0.012, n_subjects=3, seed=1)), picks="eeg", n_jobs=3,
                        tiers=tiers)
     off = offsets(shifted["subjects"], templates)["eeg"]["ref"]
-    assert abs(off["low"]["pooled_ms"] - 12) < 5, off["low"]
+    low = offsets([dict(s, modality="meg") for s in shifted["subjects"]],
+                  {"ref": dict(templates["ref"], modality="meg")})["meg"]["ref"]["low"]
+    assert abs(low["pooled_ms"] - 12) < 5, low
     assert abs(off["brainstem"]["pooled_ms"] - 12) < 1, off["brainstem"]
     lo, hi = off["brainstem"]["ci95_ms"]
     assert lo <= off["brainstem"]["pooled_ms"] <= hi
@@ -488,3 +493,134 @@ def test_trials_with_every_channel_bad_are_skipped_with_a_message(capsys):
 def _all_bad(raw):
     raw.info["bads"] = list(raw.copy().pick("eeg").ch_names)
     return raw
+
+
+def _trf_records(offset=0.0, n_subjects=3, n_trials=4, seed=0, dur=60, fs=256):
+    """
+    Synthetic 16-channel EEG (BioSemi 10-20 names and positions) responding to the envelope with a ringing kernel
+    (5 Hz oscillation under a 60-250 ms window, the cycle-ambiguous case) whose polarity and size vary over the
+    scalp; offset (s) delays the response.
+    """
+    names = ["Fp1", "Fpz", "Fp2", "F3", "Fz", "F4", "C3", "Cz", "C4", "P3", "Pz", "P4", "O1", "Oz", "O2", "FCz"]
+    info = mne.create_info(names, fs, "eeg")
+    info.set_montage(mne.channels.make_standard_montage("biosemi64"))
+    rng = np.random.default_rng(seed)
+    t = np.arange(round(0.4 * fs)) / fs
+    kernel = np.sin(2 * np.pi * 5 * (t - 0.06)) * np.exp(-((t - 0.15) / 0.06) ** 2)
+    gains = np.linspace(-1, 1.5, len(names))
+    records = []
+    for sub in range(n_subjects):
+        for trial in range(n_trials):
+            env = np.repeat(rng.random(dur * 8) ** 2, FS_AUDIO // 8)
+            audio = env * rng.standard_normal(dur * FS_AUDIO)
+            e = resample_poly(np.abs(audio), 1, FS_AUDIO // fs)
+            resp = np.convolve(e - e.mean(), kernel)[:len(e)]
+            resp = np.roll(resp / resp.std(), round(offset * fs))
+            eeg = 1e-6 * (gains[:, None] * resp + 2 * rng.standard_normal((len(names), len(e))))
+            stim = StimulusRecord("audio", f"s{sub}t{trial}", lambda a=audio: {"fs": FS_AUDIO, "data": a[None]})
+            records.append(TrialRecord(sub, 1, trial, "c", "eeg", stim,
+                                       lambda d=eeg: mne.io.RawArray(d, info.copy(), verbose="ERROR")))
+    return records
+
+
+def test_trf_offset_recovers_known_shifts_without_cycle_jumps(tmp_path):
+    from cnsp_datasets.validate import report
+    from cnsp_datasets.validate.make_templates import build_trf
+    from cnsp_datasets.validate.offset import trf_offsets
+    ref = validate(group_by_subject(_trf_records()), picks="eeg", reference="average", n_jobs=3, tiers=["offset"])
+    report.save(ref, tmp_path / "ref.json")
+    tpl = build_trf({"ref": tmp_path / "ref.json"}, "ref")["trf"]
+    assert len(tpl["channels"]) == 16 and tpl["regressor"] == "env"
+    for shift in (0.0, 0.086, -0.15, 0.2):  # beyond a 5 Hz cycle (200 ms) and at the edge of a half cycle
+        res = validate(group_by_subject(_trf_records(offset=shift, seed=1)), picks="eeg", reference="average",
+                       n_jobs=3, tiers=["offset"])
+        off = trf_offsets(res["subjects"], tpl)
+        assert abs(off["pooled_ms"] - 1e3 * shift) < 8, (shift, off["pooled_ms"])  # noise: ~5 ms
+        assert all(abs(v - 1e3 * shift) < 30 for v in off["subjects_ms"].values()), off["subjects_ms"]  # no jumps
+        assert off["ci95_ms"][0] <= off["pooled_ms"] <= off["ci95_ms"][1]
+        assert off["label"] == "trusted" and off["flag_offset"] == (shift != 0), off
+
+
+def test_trf_offset_channel_mapping_and_whitening():
+    from cnsp_datasets.validate.offset import canonical_map, whiten
+    m = mne.channels.make_standard_montage("standard_1005").get_positions()["ch_pos"]
+    # 10-05 names absent from BioSemi 64 map to their nearest neighbour; BioSemi names map by name
+    cmap = canonical_map(["FFC1h", "Cz", "TP9"], {k: m[k] for k in ("FFC1h", "Cz", "TP9")})
+    assert cmap["Cz"] == 1 and set(cmap) >= {"Cz"} and all(i in (0, 1, 2) for i in cmap.values())
+    s = np.abs(np.random.default_rng(0).standard_normal(128 * 60)) + 1
+    for kind in ("env", "phase", "psd"):
+        y = whiten(s, (1.0, 15.0), 128, kind)
+        assert abs(y.std() - 1) < 1e-9 and np.isfinite(y).all()
+    X = np.abs(np.fft.rfft(whiten(s, (1.0, 15.0), 128, "phase")))
+    f = np.fft.rfftfreq(len(s), 1 / 128)
+    inb = X[(f > 3) & (f < 12)]
+    assert inb.std() / inb.mean() < 0.05  # flat magnitude inside the band
+
+
+def test_trf_offset_trust_label_flag_and_untrusted_subjects():
+    from cnsp_datasets.validate.offset import TRUST, trust
+    good = dict(pooled_ms=23.0, pooled_r=0.74, ci95_ms=[18.0, 28.0], frac_boot_jump=0.0, secondary_ratio=0.3,
+                subjects_r={"1": 0.8, "2": 0.45, "3": None})
+    res = trust(good)
+    assert res["label"] == "trusted" and res["flag_offset"] and not res["label_reasons"] and not res["warnings"]
+    assert res["subjects_untrusted"] == ["2", "3"] and res["n_subjects_trusted"] == 1
+    assert not trust(dict(good, pooled_ms=-TRUST["flag_ms"]))["flag_offset"]  # |offset| <= 20 ms: no evidence
+    for bad in (dict(pooled_r=0.59), dict(ci95_ms=[0.0, 31.0]), dict(frac_boot_jump=0.06), dict(pooled_ms=None),
+                dict(ci95_ms=[None, None])):
+        res = trust(dict(good, **bad))
+        assert res["label"] == "inconclusive" and len(res["label_reasons"]) == 1 and not res["flag_offset"], bad
+    res = trust(dict(good, pooled_r=0.42, ci95_ms=[-172.0, 20.0], frac_boot_jump=0.12, secondary_ratio=0.74))
+    assert len(res["label_reasons"]) == 3 and "cycle ambiguity" in res["warnings"][0]
+
+
+def test_trf_offset_montage_precheck():
+    from cnsp_datasets.validate.offset import MONTAGE_ERROR, montage_error
+    m = mne.channels.make_standard_montage("biosemi64").get_positions()["ch_pos"]
+    scalp = ["Fp1", "Fz", "Cz", "Pz", "Oz", "C3", "C4", "T7"]
+    assert montage_error(scalp, {}) is None  # by name, no positions needed
+    assert montage_error([f"E{i}" for i in range(8)], {f"E{i}": m[c] for i, c in enumerate(scalp)}) is None
+    ear = [f"{s}{i}" for s in "LR" for i in range(1, 9)]  # cEEGrid: no 10-20 names, no positions
+    assert montage_error(ear, {}).startswith(MONTAGE_ERROR)
+    assert montage_error(scalp[:7], {}).startswith(MONTAGE_ERROR)  # fewer than min_channels
+
+
+def _write_std(tmp_path, names, montage=None, n_subjects=2):
+    """A default-format dataset of n_subjects one-trial subjects with these EEG channels (positions if montage)."""
+    from cnsp_datasets.standardise.default_sink import DefaultSink
+    sink = DefaultSink(tmp_path / "std", dataset_name="toy", default_task="competing_speakers")
+    for sub in range(1, n_subjects + 1):
+        raw = mne.io.RawArray(np.random.default_rng(sub).standard_normal((len(names), 2000)) * 1e-6,
+                              mne.create_info(names, 100.0, "eeg"), verbose="ERROR")
+        if montage:
+            raw.set_montage(montage)
+        stim = StimulusRecord("audio", f"s{sub}", lambda: {"fs": 1000, "data": np.zeros((1, 20000), np.float32)})
+        assert sink.save_record(TrialRecord(subject=sub, session=1, trial=1, condition="c", ns_type="eeg",
+                                            stimulus=[stim], neural_data_fn=lambda r=raw: r))
+    return tmp_path / "std"
+
+
+def test_trf_offset_montage_decided_from_sidecars_without_reading_data(tmp_path):
+    import json
+    from cnsp_datasets.reader import open_source
+    from cnsp_datasets.validate.__main__ import main
+    from cnsp_datasets.validate.load import sidecar_montage
+    scalp = _write_std(tmp_path / "scalp", ["Fp1", "Fz", "Cz", "Pz", "Oz", "C3", "C4", "T7", "T8"], "biosemi64")
+    names, pos = sidecar_montage(next(open_source(scalp).iter_trials()), "eeg")
+    assert len(names) == 9 and len(pos) == 9 and sidecar_montage(next(open_source(scalp).iter_trials()), "meg") is None
+    ear = _write_std(tmp_path / "ear", [f"{s}{i}" for s in "LR" for i in range(1, 9)])
+    for f in ear.rglob("*.eeg"):  # any read of the data now fails
+        f.unlink()
+    path = tmp_path / "validation.json"
+    old = dict(config={}, summary={"offset": {}}, subjects=[dict(subject=s, modality="eeg", trials=[]) for s in (1, 2)])
+    path.write_text(json.dumps(old))
+    main(["toy", "--standardised-dir", str(ear), "--picks", "eeg", "--reference", "average", "--json", str(path),
+          "--update-offset"])
+    res = json.loads(path.read_text())
+    trf = res["summary"]["offset"]["eeg"]["eeg_hw"]["trf"]
+    assert trf["label"] == "not estimable" and trf["note"].startswith("not estimable: montage"), trf
+    assert all(s["offset_trf"]["error"].startswith("not estimable: montage") for s in res["subjects"])
+    full = validate(group_by_subject(open_source(ear).iter_trials()), picks="eeg", n_jobs=1, tiers=["low", "offset"])
+    assert all(s["offset_trf"]["error"].startswith("not estimable: montage") for s in full["subjects"])
+    other = validate(group_by_subject(_records(n_subjects=1)), picks="eeg", n_jobs=1, tiers=["offset"])
+    sub = other["subjects"][0]  # adaptor records (no sidecars): decided on the first trial's channels, then stopped
+    assert sub["offset_trf"]["error"].startswith("not estimable: montage") and len(sub["trials"]) == 1

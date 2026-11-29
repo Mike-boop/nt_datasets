@@ -162,6 +162,7 @@ the table from another session's run.
 | kaneshiro2020 | kaneshiro2020 | dev | none (EEG only) | none | standardised in tmp | NMED-H, 48 subj, 28.4 h, @125 Hz (shipped filtered); click-track onsets/drift as losorelli2017 |
 | kaneshiro2024 | kaneshiro2024 | dev | none (EEG only) | none | standardised in tmp | NMED-E, 24 subj, 7.2 h @1 kHz + ECG/respiration; click-track onsets/drift as losorelli2017 |
 | dauer2021 | dauer2021 | dev | none (EEG only; Tremolo trials: 30-60 Hz, weak) | none | standardised in tmp | NMED-M, 30 subj, 12.7 h @1 kHz; the published Tremolo wav attached to its trials; S11 re-referenced/high-passed upstream (included, flagged); S02 playback stall cut at 121 s (+1227 ms); click-track onsets/drift as losorelli2017 |
+| lin2024 | lin2024 | dev | none (EEG only, no stimulus released; sanity: 20 subj x 20 trials, 0 flags) | none | standardised in tmp (3.73 GB, run2) | incorporated EEG-only (user 2026-11-29) after the inter-subject check (investigation/report.md): 19/20 subjects mutually aligned like hardware-timed data (SD 6.6 ms; S014 +20 ms); S002 no shared response (flagged, kept); software markers trail<k>S/E (jitter ~11 ms), shared playback latency likely (cf. li2022 +0.216 s); 500 Hz, 1 Hz HP by the authors, 63 EEG + ECG; bads S002 CPz/TP9, S016 TP9; attended side from the authors' code (paper: balanced over subjects) |
 | zhu2025 | (not in the sheet) | - | merged into yan2024 (its around-ear montage) | - | - | same 16 sessions as yan2024 (identical trigger sequences) |
 
 Results-only releases (no dataset folder since 2026-11-29; notes in `data_campaign/not_incorporated/`):
@@ -173,10 +174,15 @@ schuller2022full (internal).
 ## In progress
 | repo name | sheet id | branch | state | next |
 |---|---|---|---|---|
-| lin2024 | lin2024 | dev (notes) | **dropped (user 2026-11-24)**: no stimulus audio or envelopes in Zenodo 11541114; EEG 500 Hz, 1 Hz high-passed, cut per trial; 20 subj × 20 trials, 8.09 h; documented in notes.md | tmp deleted; woody keeps the copy; revive only if the authors share the 40 HSK stories |
 | broderick2019_reverse | broderick2018-rev | dev (3035508) | adaptor added 2026-11-29 (user: needed): natural adaptor in mode reverse, Dryad "Natural Speech - Reverse"; shares broderick2019_natural's download | run 2 queue D (shared Broderick download), then validate, grade, README |
 
 ## Open items across datasets
+- **EEG offset check replaced** (user 2026-11-29; dev): the run-2 table's 0.5-8 Hz GFP offsets (columns
+  offset_accou2023_low) are cycle-ambiguous for EEG; the new default is the multichannel 1-15 Hz `trf` offset with a
+  trust label (`docs/investigations/offset_check/report.md`). It clears the old false alarms on weissbart2019 (+29),
+  fuglsang2020 (+29), broderick2019_natural_openneuro (+38), diliberto2020 (+89) and jehn2025_ci (-61 ms), confirms
+  das2019 +80 and peng2026 +23 ms (trusted, flagged), and reads diliberto2023 -103 ms (inconclusive, probably a
+  shape mismatch). Run-2 validations still carry the old numbers; recompute with `--update-offset` when convenient.
 - **Investigation reports** (WORKFLOW 6b, user 2026-11-29): in the repo for li2022, das2019, peng2026, zhang2023,
   zhang2025, diliberto2023, hassan2026, li2025, chen2026 (batch A); chen2023, holtze2021, momenian2024 (+31.8 ms vs
   fuglsang2018, likely older listeners' latency), piazza2025, wang2022, kulasingham2021, rogachev2024, libribrain100

@@ -24,6 +24,18 @@ NO_AUDIO = {"TIMIT": "TIMIT audio not redistributed (LDC licence)", "Sherlock8":
 ALIGNMENT = os.path.join(os.path.dirname(__file__), "alignment")
 WAVMAP_CSV = os.path.join(ALIGNMENT, "wavmap.csv")  # from alignment/wavmap.py
 SEGMAP_CSV = os.path.join(ALIGNMENT, "segmap.csv")  # from alignment/segalign.py
+# Released sessions of each task folder (sub-0), numbered across tasks in this order: one session number per
+# recording, so trials of different tasks never share (subject, session, trial); Sherlock1 keeps its numbers.
+# Append new sessions only at the end of the table (numbers already written must not change).
+SHERLOCK_SESSIONS = {1: 12, 2: 12, 3: 12, 4: 12, 5: 15, 6: 14, 7: 14, 8: 10}  # Sherlock1-8: ses-1..n
+TASK_SESSIONS = {
+    **{f"Sherlock{k}": range(1, n + 1) for k, n in SHERLOCK_SESSIONS.items()},
+    "Sherlock9": range(0, 13),
+    "MOCHATIMIT": range(1, 5),
+    "TheMoth": range(1, 31),
+    "TIMIT": range(1, 15),
+}
+SESSION_NUMBER = {key: n for n, key in enumerate(((t, s) for t, r in TASK_SESSIONS.items() for s in r), 1)}
 
 
 def read_wavmap() -> pd.DataFrame:
@@ -38,6 +50,13 @@ def read_segmap() -> pd.DataFrame:
     return d.set_index(["task", "session"]).sort_index()
 
 
+def session_number(task: str, ses: int) -> int:
+    """Session number across tasks: position of (task, ses) in TASK_SESSIONS."""
+    if (task, ses) not in SESSION_NUMBER:
+        raise ValueError(f"{task} ses-{ses} is not in TASK_SESSIONS (append new sessions at the end of the table)")
+    return SESSION_NUMBER[(task, ses)]
+
+
 class LibriBrain100Adaptor(BaseAdaptor):
     """
     LibriBrain100 (pnpl/LibriBrain + pnpl/LibriBrain2, Hugging Face): MEGIN 306-channel MEG. sub-0: raw FIF
@@ -50,6 +69,8 @@ class LibriBrain100Adaptor(BaseAdaptor):
     where the wav does not follow the events linearly, alignment/segmap.csv (per-segment alignment, segalign.py).
     Consecutive segments without audio (no wav, or a stretch the alignment could not place) become trials of their
     own (MEG + TextGrid); trials are numbered in order (`_part-N` stimulus names after the first).
+    Sessions are numbered across tasks (TASK_SESSIONS; Sherlock1 keeps its numbers); stimulus names keep the
+    released task and session (`<task>_sub-<n>_ses-<released session>`).
     TheMoth audio comes from OpenNeuro ds003020 (`<download>/ds003020/stimuli`), MOCHA-TIMIT from its sentence wavs;
     TIMIT and Sherlock8 have no audio. Every trial has a words/phones TextGrid on the trial's time axis. Audio is
     float32 (first channel); channels the FIF marks bad are kept and listed in info["bads"]. See notes.md.
@@ -76,8 +97,9 @@ class LibriBrain100Adaptor(BaseAdaptor):
                 stimuli = [StimulusRecord("audio", name, _textgrid_loader(ev, part, t0), True, "textgrid")]
                 if part.wav.notna().all():
                     stimuli.insert(0, StimulusRecord("audio", name, _audio_loader(part, t0, t1), True, "audio"))
-                yield TrialRecord(subject=sub, session=ses, trial=trial, condition=task.lower(), ns_type="meg",
-                                  stimulus=stimuli, neural_data_fn=_meg_loader(meg, t0, t1, self._reference_fif()))
+                yield TrialRecord(subject=sub, session=session_number(task, ses), trial=trial, condition=task.lower(),
+                                  ns_type="meg", stimulus=stimuli,
+                                  neural_data_fn=_meg_loader(meg, t0, t1, self._reference_fif()))
 
     # ----------------------------------------------------------------------------------------------- files
 

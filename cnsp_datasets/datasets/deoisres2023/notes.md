@@ -25,8 +25,10 @@ Everything below that explains a choice in the adaptor is recorded here because 
   speech). 14.39 GB in total, 12.53 GB without the /da/ archive.
 
 ## 2. Layout
-All archives are RAR4. The repository's `extract_archives` has no RAR support; extract with
-`bsdtar -xf <rar>` (libarchive 3.8) into the adaptor's `download_dir`; the adaptor globs recursively.
+All archives are RAR4. The registry download extracts them (`download_helpers.extract_archives` handles .rar
+through bsdtar from libarchive since ecf27b9; bsdtar must be installed). For an existing copy of the archives (e.g.
+a read-only user folder), extract with `bsdtar -xf <rar> -C <download_dir>`; the adaptor globs recursively and needs
+the four `SIN_EEG_S*` archives, `SIN_Stimuli.rar` and `SIN_Stimuli_Order.rar` (`SIN_EEG_Da.rar`: /da/ only, unused).
 - `SIN_EEG_S1_S7.rar`, `_S8_S14`, `_S15_S19`, `_S20_S22`: per subject `SIN_Sxx_speech.bdf`, `SIN_Sxx_noise.bdf`
   (quiet, ~15.7 min; S03/S04 ~26 min) and `SIN_Sxx_MixedSpeechNoise.bdf` (~83 min, the SNR blocks). 66 BDFs.
 - `SIN_Stimuli.rar`: stereo int16 wavs, channel 1 = sound, channel 2 = trigger track (500-ms full-scale pulses):

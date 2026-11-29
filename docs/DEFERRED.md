@@ -46,4 +46,16 @@ Engineering work agreed with the user but not done yet (from `data_campaign/ENGI
     `annotation_files`): move to iohelpers. `jehn2025_base/alignment/xcorr.py` (used by five datasets) could move
     to a shared torch-free module.
   - wang2025 `alignment/onsets.csv` has no generator script in the repo (see its notes.md).
+- Continuous layout (user 2026-11-29; branch `session-layout`, opt-in `"layout": "continuous"`): only piloted on
+  3 polonenko2025 subjects. Before switching polonenko2024, polonenko2025, polonenko2026 and shan2024 to it, re-download
+  their raw data (OpenNeuro; shan2024 ~229 GB at 10 kHz), add adaptor support for the other three (whole-recording
+  loader, as `maddox_base.load_recording`) and test each end to end (equivalence with the per-trial copy, validation
+  with align="drift"). Also: the other maddox adaptors write no provenance (polonenko2025 fixed on that branch).
+- Validator `--update-offset` on a per-trial dataset still lists every trial's sidecars first (`reader._trials`):
+  slow on NFS for many-trial datasets (no data read). Fold into the per-dataset index/manifest idea (IO analysis
+  2026-11-29). Also: `tests/test_run_tooling.py::test_valq_end_to_end_montages_and_failures` has a 120 s subprocess
+  timeout that fails under heavy machine load.
+- Downloader: `skip_existing` checks for the archive, but `extract_archives` deletes archives after extracting, so a
+  repeated fetch downloads every archive again (chen2026 2026-11-29: ~47 GB re-download at 1.2 MB/s from scidb of
+  data that were already extracted). Leave an `.extracted_<archive>` marker with size/hash and skip on it.
 - Keep for now: `datasets.tsv`, `urls.txt`, README to-do list.
