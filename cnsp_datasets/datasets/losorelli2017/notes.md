@@ -58,7 +58,9 @@ user decision 2026-11-28, straetmans2021 precedent). Shared code with the other 
   click only.
 - Software trigger lead: median 77 ms (48-96). Loudspeakers (Genelec 1030A; ~1.2 m per the companion datasets):
   a few ms acoustic delay, not corrected.
-- Onset ERP at the click-derived onsets (`R/losorelli2017/onset_erp.{png,json}`): ONSET_ERP_PLACEHOLDER
+- Onset ERP at the click-derived onsets (`R/losorelli2017/onset_erp.{png,json}`): no clear onset
+  response (largest deflections 2 uV at ~330 and ~490 ms, N1 window -0.2 uV): only 10 different song openings,
+  most with soft or gradual intros, so this check is uninformative here (it worked for NMED-H and NMED-E).
 
 ## 7. Cross-subject duration check
 - No end trigger; lengths from the authors' epochs (section 3).
@@ -68,7 +70,12 @@ user decision 2026-11-28, straetmans2021 precedent). Shared code with the other 
 2. S02 song 30 stall: cut at 121 s (default) or keep whole? [Cut.]
 
 ## Standardisation (2026-11-28)
-STANDARDISATION_PLACEHOLDER
+- `R/losorelli2017/run2/standardised` (28 GB): 200 trials, 20 subjects, check_counts OK (records 200, table 200,
+  files 200), 15.8 h (0.79 h per subject; S02 0.75 h with the cut trial).
+- Validation: **none possible** (no stimulus): `validation_tier` none.
+- Stimulus-free sanity (`R/losorelli2017/sanity.{json,tsv}`): 1 kHz, 129 channels; median channel SD after a 1 Hz
+  high-pass 8.9 uV (trials 5.3-26.0 uV, none outside 1-200 uV); no flat (VREF excluded) or NaN channels; bad
+  channels per trial median 1 (0-6).
 
 ## Alignment grade
 - `none`: no stimulus. Onsets and drift are hardware (clicks; 0.5 ms residuals); with the audio the grade would be

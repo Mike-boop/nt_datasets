@@ -82,6 +82,8 @@ class NmedAdaptor(BaseAdaptor):
     NOTES: str = ""
     STIMULI: dict[int, Stimulus] = {}
     KNOWN_INCOMPLETE: set = set()
+    # (subject, recording label) -> reference note, for recordings shipped re-referenced (row 129 not zero)
+    REREFERENCED: dict = {}
 
     def __init__(self, download_dir: str, drift: str = "clicks", playback_gaps: str = "cut",
                  audio_dir: str | None = None):
@@ -156,6 +158,7 @@ class NmedAdaptor(BaseAdaptor):
                 n_out: int, drift_rec: float | None, applied: float, physio: tuple | None) -> TrialRecord:
         drift_trial, _, resid_sd = p.fit()
         stimuli = self.stimuli(sid)
+        reference = self.REREFERENCED.get((rec.subject, rec.label), REFERENCE)
         description = provenance(
             "hw_trigger", TRIGGER, self.NOTES,
             drift_ppm=_r(drift_trial if drift_trial is not None else drift_rec),
@@ -169,12 +172,13 @@ class NmedAdaptor(BaseAdaptor):
             stimulus_duration_s=stim.duration_s,
             stimulus_duration_source=stim.duration_source,
             stimulus_unavailable=None if stimuli else STIMULUS_UNAVAILABLE,
-            participant=rec.subject, recording=rec.label, file=os.path.basename(rec.path), reference=REFERENCE,
+            participant=rec.subject, recording=rec.label, file=os.path.basename(rec.path), reference=reference,
             units_as_shipped="uV (float, Net Station export), read into V", positions=POSITIONS)
         return TrialRecord(
             subject=rec.subject, session=1, trial=trial, condition=stim.condition, ns_type="eeg", stimulus=stimuli,
             factors={"stimulus_id": sid, **stim.factors, **self.trial_factors(rec, sid)},
-            neural_data_fn=_eeg_loader(rec.path, self.FS, onset, n_out, applied * 1e-6, description, physio))
+            neural_data_fn=_eeg_loader(rec.path, self.FS, onset, n_out, applied * 1e-6, description, physio,
+                                       reference == REFERENCE))
 
 
 def _r(x: float | None, nd: int = 3) -> float | None:
@@ -188,17 +192,19 @@ def _n_times(path: str) -> int:
 
 
 @lru_cache(maxsize=1)
-def _read(path: str, fs: float, physio: tuple | None = None) -> tuple[mne.io.RawArray, tuple[str, ...]]:
+def _read(path: str, fs: float, physio: tuple | None = None, vref_zero: bool = True
+          ) -> tuple[mne.io.RawArray, tuple[str, ...]]:
     """
     The whole recording in V (E1..E128 + VREF, HydroCel positions) and its bad channels. physio: (path of a .mat
     recorded alongside, with the same DIN_1 and length, ((variable, channel name, MNE type), ...)), values in uV;
-    a peripheral channel whose 0.1-40 Hz SD is below PERIPHERAL_FLAT_V is bad.
+    a peripheral channel whose 0.1-40 Hz SD is below PERIPHERAL_FLAT_V is bad. vref_zero: row 129 must be all zero
+    (False for a recording shipped re-referenced).
     """
     mat = read_vars(path, ["X", "fs"])
     if float(np.squeeze(mat["fs"])) != fs:
         raise ValueError(f"{path}: fs {np.squeeze(mat['fs'])}, expected {fs}")
     x = mat.pop("X")
-    if x.shape[0] != N_EEG + 1 or np.any(x[N_EEG]):
+    if x.shape[0] != N_EEG + 1 or (vref_zero and np.any(x[N_EEG])):
         raise ValueError(f"{path}: expected {N_EEG + 1} rows with an all-zero row {N_EEG + 1}, got {x.shape}")
     names = [f"E{i}" for i in range(1, N_EEG + 1)] + [REF]
     bads = _bads(x[:N_EEG], names[:N_EEG], fs)  # scale-free: before the copy to V (memory)
@@ -245,9 +251,9 @@ def _montage() -> mne.channels.DigMontage:
 
 
 def _eeg_loader(path: str, fs: float, onset: float, n_out: int, drift: float, description: str,
-                physio: tuple | None = None) -> Callable[[], mne.io.BaseRaw]:
+                physio: tuple | None = None, vref_zero: bool = True) -> Callable[[], mne.io.BaseRaw]:
     def _loader() -> mne.io.BaseRaw:
-        raw, bads = _read(path, fs, physio)
+        raw, bads = _read(path, fs, physio, vref_zero)
         out = crop_on_audio_clock(raw, onset, n_out, drift, strict=True)
         out.set_meas_date(None)
         mark_bads(out, bads)

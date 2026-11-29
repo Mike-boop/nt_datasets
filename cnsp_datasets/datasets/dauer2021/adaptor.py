@@ -21,8 +21,9 @@ NOTES = ("NMED-M raw 1 kHz recordings (unfiltered, vertex reference), one per pa
          "from the audio onset (first 128 click - 1 s) for 305 s (README: all stimuli 5:05; the authors' epochs "
          "are 5 min). Drift from the recording's clicks (6 per stimulus), corrected by default. Stimulus audio: "
          "only the Tremolo stimulus (25) is published (TremoloStimulus.wav, attached to its trials); 21-24 are "
-         "commercial or derived from commercial recordings (not published). S08 has no stimulus 25 trial "
-         "(README); S11's recording was corrected by hand by the authors (failed trials at the start removed). "
+         "commercial or derived from commercial recordings (not published). S08's stimulus 25 was excluded by the "
+         "authors (> 30 bad electrodes) but is kept here; S11's recording was corrected by hand by the authors "
+         "(failed trials at the start removed; its first trial lacks the 1 s click: onset from the 61 s click). "
          "See notes.md.")
 
 
@@ -35,7 +36,7 @@ class Dauer2021Adaptor(NmedAdaptor):
     """
     Dauer et al. 2021 NMED-M (Stanford Digital Repository kt396gb0630): 30 listeners (S01..S30), one recording each
     with five 5:05 stimuli around Steve Reich's Piano Phase (21 original, 22 abrupt change, 23 segment shuffle, 24
-    remix, 25 tremolo), heard once each. EGI 128-channel HydroCel at 1 kHz. 149 trials (S08 lacks 25).
+    remix, 25 tremolo), heard once each. EGI 128-channel HydroCel at 1 kHz. 150 trials.
 
     Condition = version; factors stimulus_id (21-25), version. Stimulus: only the published TremoloStimulus.wav,
     on the trials of stimulus 25 (`tremolo_audio=False` leaves it out); the others carry none. See
@@ -44,6 +45,10 @@ class Dauer2021Adaptor(NmedAdaptor):
     FS = 1000.0
     NOTES = NOTES
     STIMULI = STIMULI
+    REREFERENCED = {("S11", "1"): (
+        "unknown: S11 was 'manually corrected' by the authors (README) and is not raw: high-passed (no DC), row 129 "
+        "(VREF) is not zero but a Cz-like signal (r 0.8-0.9 with its neighbours), so it was re-referenced to an "
+        "undocumented reference")}
 
     def __init__(self, download_dir: str, drift: str = "clicks", playback_gaps: str = "cut",
                  tremolo_audio: bool = True, audio_dir: str | None = None):
@@ -56,7 +61,7 @@ class Dauer2021Adaptor(NmedAdaptor):
     def stimuli(self, sid: int) -> list[StimulusRecord]:
         if not (self.tremolo_audio and sid == 25):
             return []
-        return [StimulusRecord("audio", "TremoloStimulus", audio_loader(self.path(TREMOLO)), True, "audio")]
+        return [StimulusRecord("audio", self.STIMULI[sid].name, audio_loader(self.path(TREMOLO)), True, "audio")]
 
 
 ADAPTOR = Dauer2021Adaptor

@@ -74,7 +74,14 @@ user decision 2026-11-28, straetmans2021 precedent). Shared code with the other 
 3. Peripheral units undocumented (RawPhysio "under preparation"). [Read as uV; to be checked when documented.]
 
 ## Standardisation (2026-11-28)
-STANDARDISATION_PLACEHOLDER
+- `R/kaneshiro2024/run2/standardised` (13 GB): 96 trials, 24 subjects, check_counts OK (records 96, table 96,
+  files 96), 7.2 h (0.3 h per subject: 6.4 h music, 0.8 h pink noise).
+- A first run with bads from the whole-recording SD (`run2/standardised_wholerecbads`, superseded) missed S07 E59,
+  flat for most of the recording but with a burst at the end; bads now use the median SD over 10 s windows.
+- Validation: **none possible** (no stimulus): `validation_tier` none.
+- Stimulus-free sanity (`R/kaneshiro2024/sanity.{json,tsv}`): 1 kHz, 132 channels (129 EEG + 3 peripherals);
+  median EEG channel SD after a 1 Hz high-pass 7.9 uV (trials 4.6-37.3 uV, none outside 1-200 uV); no flat (VREF
+  excluded) or NaN channels; bad EEG channels per participant median 4 (0-14).
 
 ## Alignment grade
 - `none`: no stimulus. Onsets and drift are hardware (clicks; 0.4 ms residuals) and an onset ERP is present; with
