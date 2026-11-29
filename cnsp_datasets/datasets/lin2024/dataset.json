@@ -1,6 +1,29 @@
 {
   "name": "lin2024",
-  "title": "Lin et al. (2024) SCUT auditory spatial attention EEG (Zenodo 11541114): not incorporated, no stimulus audio released",
+  "title": "Lin et al. (2024, Interspeech) ASA auditory spatial attention EEG (Mandarin, two talkers HRTF-spatialised at +-90/60/45/30/5 deg; BrainAmp 64 ch incl. ECG, 500 Hz, 20 subjects x 20 trials); EEG only, no stimulus released",
   "visibility": "public",
-  "notes": "explored and dropped (user, 2026-11-24): no stimulus audio or envelopes; notes.md only, no adaptor"
+  "downloads": {
+    "lin2024": {
+      "source": "zenodo",
+      "identifiers": [
+        "10.5281/zenodo.11541114"
+      ],
+      "description": "ASA: An Auditory Spatial Attention Dataset with Multiple Speaking Locations (Zenodo 11541114): S001..S020.zip (per-trial .fif, 1 Hz high-passed, cut by the authors) plus the authors' code (db, eutils, models, preproc, results, main.py, visualization.ipynb); no audio; CC BY 4.0",
+      "url": "https://zenodo.org/records/11541114"
+    }
+  },
+  "paper": {
+    "citation": "Lin Z, He T, Cai S, Li H (2024). ASA: An Auditory Spatial Attention Dataset with Multiple Speaking Locations. Interspeech 2024, 437-441",
+    "doi": "10.21437/Interspeech.2024-753",
+    "url": "https://doi.org/10.21437/Interspeech.2024-753"
+  },
+  "licence": "CC BY 4.0",
+  "modality": "EEG",
+  "system": "BrainAmp (64 ch: 63 EEG + ECG)",
+  "stimuli": "competing speakers",
+  "participants": 20,
+  "listening_hours": 8.09,
+  "task": "competing_speakers",
+  "alignment_quality": "none",
+  "validation_tier": "none (untestable)"
 }
