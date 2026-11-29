@@ -23,6 +23,13 @@ log = logging.getLogger(__name__)
 
 AUDIO_FS = 44100
 ONSETS = os.path.join(os.path.dirname(__file__), "alignment", "onsets.csv")  # notes.md sections 3 and 6
+# Per-section onset shifts (brain-based, notes.md section 16; applied by default, user decision 2026-11-29, rule in
+# docs/ALIGNMENT.md): the sound started 0.19 s (median; -0.31..+0.36 s) after the onsets.csv onsets.
+DNN_ONSETS = os.path.join(os.path.dirname(__file__), "alignment", "dnn_onsets.csv")
+DNN_METHOD = ("brain-based, per section: peak of the accou2023 match-mismatch DNN lag scan (+-0.5 s, 5-s windows) on "
+              "the section cropped at onset_s with the drift corrected (alignment/dnn_onsets.py, dnn_onsets.csv); "
+              "circular: estimated from this EEG; includes the response-latency difference to accou2023 (~0-45 ms "
+              "for competing speech)")
 DRIFT = 164e-6  # pooled within-section EEG lag slope, 32 sections / 18 subjects (notes.md section 7)
 JITTER_MS = 4.1  # residual SD of the S 31-S 33 timeline fit (notes.md section 7)
 TIMELINE_SD_MS = {2: 19.3, 3: 31.4, 4: 40.2}  # cross-subject SD of the trigger timeline per position
@@ -47,7 +54,9 @@ NOTES = ("Continuous playback, one wav per ~10-min section, four sections per re
          "sections 2-3 = S 32/S 33 where present, else the trigger timeline from the first marker (735.07 / "
          "1470.14 s); section 4 = first marker + 2192.2 s (A) or 2196.2 s (B), S 34 (~0.95 s late) ignored. "
          "Drift: EEG lag slides +164 ppm within sections (pooled EEG estimate); drift_corrected_ppm says what was "
-         "applied (onset and drift in one quintic-spline interpolation). Positions: standard_1005 template.")
+         "applied (onset and drift in one quintic-spline interpolation). onset='dnn' (default): the section "
+         "starts onset_correction_s after onset_s, the per-section DNN offset (onset_correction_method; the shipped "
+         "timing is ~0.19 s early on average, by -0.31..+0.36 s per section). Positions: standard_1005 template.")
 SHORT_NOTE = " Short-pause session: offsets 615.06 / 1230.12 / 1832.2 (A) or 1836.2 (B) s from the authors' epochs."
 TRUNC_NOTE = " Recording truncated upstream: 455 s of section 1 only; the stimulus is longer than the EEG."
 DEAD_NOTE = " 31 channels dead upstream (first actiCAP 32-set except Cz), marked bad."
@@ -61,17 +70,21 @@ class Wang2025Adaptor(BaseAdaptor):
     one BrainAmp recording each (64 EEG channels, 500 Hz kept, original reference) with four continuously played
     ~10-min sections: two mixed-talker (`mixed`), then `single-female` and `single-male` in group order.
 
-    Trial = section (1-4, presentation position). Onsets from `alignment/onsets.csv` (triggers or trigger timeline);
-    drift_correction (default +164 ppm, None = off) is applied with the onset in one interpolation. Stimuli: the
-    shipped 44.1 kHz wavs (mixed: `mix` as played plus `single_female` and `single_male`, none attended; single:
-    the talker's wav, attended; float32) and `words` TextGrids for the single wavs. See notes.md.
+    Trial = section (1-4, presentation position). Onsets from `alignment/onsets.csv` (triggers or trigger timeline)
+    plus, with onset="dnn" (default), the section's brain-based shift from `alignment/dnn_onsets.csv` (onset="none":
+    onsets.csv alone); drift_correction (default +164 ppm, None = off) is applied with the onset in one
+    interpolation. Stimuli: the shipped 44.1 kHz wavs (mixed: `mix` as played plus `single_female` and
+    `single_male`, none attended; single: the talker's wav, attended; float32) and `words` TextGrids for the single
+    wavs. See notes.md.
     """
 
-    def __init__(self, download_dir: str, drift_correction: float | None = DRIFT):
+    def __init__(self, download_dir: str, onset: str = "dnn", drift_correction: float | None = DRIFT):
         super().__init__(download_dir)
         self.root = download_dir
+        self.onset = self.choice("onset", onset, ("dnn", "none"))
         self.drift = drift_correction or 0.0
         self.onsets = pd.read_csv(ONSETS, keep_default_na=False)
+        self.dnn = pd.read_csv(DNN_ONSETS).set_index(["sub", "pos"])
         self.n_audio = {s: soundfile.info(self._wav(s)).frames for s in ("mix", "single_female", "single_male")}
         part = pd.read_csv(self.path("participants.tsv"), sep="\t")
         self.participants = part.set_index("participant_id").to_dict("index")
@@ -89,6 +102,12 @@ class Wang2025Adaptor(BaseAdaptor):
                     log.info("wang2025: %s position %s skipped (recording truncated upstream)", sub, r.pos)
                     continue
                 method = "sw_trigger" if r.source in TRIGGERED else "onset_only"
+                correction = dict(onset_correction_s=0.0, onset_correction_method="none (onsets.csv)")
+                if self.onset == "dnn":
+                    d = self.dnn.loc[(sub, r.pos)]
+                    method = "dnn"
+                    correction = dict(onset_correction_s=float(d.onset_shift_s), onset_correction_method=DNN_METHOD,
+                                      dnn_offset_ms=float(d.dnn_offset_ms), dnn_z=float(d.z))
                 n_out = math.ceil(max(self.n_audio[s] for s in STIMULI[r.condition]) * 500 / AUDIO_FS)
                 notes = (NOTES + SHORT_NOTE * (subject in SHORT_PAUSE) + TRUNC_NOTE * (subject in TRUNCATED)
                          + DEAD_NOTE * (subject in DEAD_SUBJECTS)
@@ -101,8 +120,8 @@ class Wang2025Adaptor(BaseAdaptor):
                     group_confidence=GROUP_CONFIDENCE.get(subject, "high") if r.group != "-" else "n/a",
                     condition_source="EEG envelope tracking (Table S2 run order does not match the EEG)",
                     attended="unknown" if r.condition == "mixed" else STIMULI[r.condition][0],
-                    onset_s=float(r.onset_s), onset_source=r.source,
-                    timeline_sd_ms=None if method == "sw_trigger" else TIMELINE_SD_MS[r.pos],
+                    onset_s=float(r.onset_s), onset_source=r.source, **correction,
+                    timeline_sd_ms=None if r.source in TRIGGERED else TIMELINE_SD_MS[r.pos],
                     first_marker=code, first_marker_s=first / 500, short_pause_session=subject in SHORT_PAUSE,
                     truncated_upstream=subject in TRUNCATED, bad_channels=DEAD if subject in DEAD_SUBJECTS else [],
                     low_variance_channels=LOW_VARIANCE.get(subject, []), age=int(p["age"]), sex=p["sex"],
@@ -118,7 +137,7 @@ class Wang2025Adaptor(BaseAdaptor):
                 yield TrialRecord(
                     subject=subject, session=1, trial=int(r.pos), condition=CONDITIONS[r.condition], ns_type="eeg",
                     stimulus=stimuli,
-                    neural_data_fn=_eeg_loader(vhdr, r.onset_s * 500, n_out, self.drift, subject in TRUNCATED,
+                    neural_data_fn=_eeg_loader(vhdr, (r.onset_s + correction["onset_correction_s"]) * 500, n_out, self.drift, subject in TRUNCATED,
                                                DEAD if subject in DEAD_SUBJECTS else [], description))
 
     def _wav(self, name: str) -> str:
