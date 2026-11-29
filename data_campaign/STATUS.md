@@ -178,7 +178,11 @@ schuller2022full (internal).
 
 ## Open items across datasets
 - **Investigation reports** (WORKFLOW 6b, user 2026-11-29): in the repo for li2022, das2019, peng2026, zhang2023,
-  zhang2025, diliberto2023, hassan2026, li2025, chen2026 (batch A); batches B and C pending.
+  zhang2025, diliberto2023, hassan2026, li2025, chen2026 (batch A); chen2023, holtze2021, momenian2024 (+31.8 ms vs
+  fuglsang2018, likely older listeners' latency), piazza2025, wang2022, kulasingham2021, rogachev2024, libribrain100
+  (batch B); straetmans2021 (inter-subject alignment: 15/20 subjects within the hardware-timed spread, SD 11.8 vs
+  5.3 ms; sub-002 +36 ms); batch C running. Open from the reports: wang2022's 18.5 ms onset has no option to
+  undo it (from an audio-locked artefact, i.e. arguably hardware-derived; user to decide).
 - **Push `main` / `dev`**: dev merged wholesale into main 2026-11-29 (user), nothing pushed; pushes need the
   user's approval.
 - **Annotation** (whisperx + MFA + Scicom fusion) is parked on branch `annotate` (user 2026-11-29); dev/main
