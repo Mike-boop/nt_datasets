@@ -63,7 +63,7 @@ class Bentum2023Adapter(BaseAdaptor):
     read-aloud stories, fn*.wav), which must be obtained separately. Their locations
     are passed as ifadv_dir / sdc_dir or configured as the paths CNSP_IFADV_DIR /
     CNSP_CGN_DIR (environment variable or paths.json; cnsp_datasets.config.get_path).
-    Blocks whose corpus directory is not configured are skipped (logged).
+    Blocks whose corpus directory is not configured are skipped (logged); parse() raises if neither is.
 
     Expected layout:
       <download_dir>/
@@ -132,6 +132,10 @@ class Bentum2023Adapter(BaseAdaptor):
     # ----------------------------- Public API -----------------------------
 
     def parse(self) -> Iterable[TrialRecord]:
+        if not any(self.corpus_dirs.values()):
+            settings = " and ".join(name for _, name in CORPUS_DIRS.values())
+            raise FileNotFoundError(f"bentum2023: no corpus audio directory is configured; set {settings} "
+                                    "(environment variable or paths.json) or pass ifadv_dir / sdc_dir.")
         skipped: Counter = Counter()
 
         for pp_dir in self._participant_dirs():

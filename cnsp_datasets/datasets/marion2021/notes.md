@@ -116,4 +116,6 @@ chans.py, plotwav.py).
 - **Grade: medium** - trigger source unknown, the authors' trial cuts kept (trial start = MIDI time 0, verified
   against the shipped expectation vectors); validation confirms tracking (21/21 subjects vs circular null, plausible
   TRF latencies, nothing at negative lags); no correction needed.
-- Validation tier: `low` (circular-shift null; the mismatch null cannot be used with 4 repeated melodies).
+- Validation tier: `low` (circular-shift null; the mismatch null cannot be used with 4 repeated melodies). Recorded
+  as `low` on the circular-shift null alone (user, 2026-11-29); chor-019 (~5 ms vs 38-40 ms lag in the other three)
+  is kept as shipped.

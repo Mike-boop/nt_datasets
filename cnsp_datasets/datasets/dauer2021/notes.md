@@ -96,6 +96,10 @@ points in more detail.
   (brainstem tier failed; the strongly periodic tremolo makes lag estimates ambiguous). The other 120 trials have
   no stimulus: `validation_tier` none.
 
+## Defaults accepted (user, 2026-11-29)
+The Tremolo wav attached to its 30 trials (`tremolo_audio=True`) and the S02 stall cut at 121 s
+(`playback_gaps="cut"`) stay the defaults.
+
 ## Alignment grade
 - `none` for the dataset (4 of 5 stimuli without audio; weakest part decides). Onsets and drift are hardware
   (clicks; 0.45 ms residuals). For the Tremolo trials alone: hardware timing and a weak positive validation

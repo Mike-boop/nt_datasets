@@ -108,7 +108,7 @@ for 11 subjects, 250 Hz for 9), not from the per-song BIDS runs (downsampled to 
   high-frequency coherence rises above 100 Hz in the complex mean: likely electrical or acoustic pickup of the
   speakers, not interpreted.
 - Offset vs accou2023 (0.5-8 Hz, unreliable): +59 ms [-41, +69]; the per-subject values range from -98 to +78 ms.
-- **Grade: proposed `medium` (provisional), for the user to decide.** The onsets are software markers, the
+- **Grade: `medium` (user decision, 2026-11-29; an exception to the grade rule, since the low tier fails: 6/20 subjects, and the population test passes only against the circular-shift null, p_mismatch 0.10). Justification: plausible TRF latencies of 95 and 220 ms.** Earlier proposal: `medium` (provisional). The onsets are software markers, the
   shipped timing is kept, and the TRF latency is plausible, but the low tier is not passed (6/20 subjects). The strict
   reading of docs/ALIGNMENT.md would leave it unconfirmed. No brain-based correction is warranted: there is no
   evidence of a large offset.

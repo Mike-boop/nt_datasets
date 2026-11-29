@@ -10,6 +10,7 @@ Reusable analysis scripts for the per-dataset workflow (`../WORKFLOW.md`), copie
 | `download_retry.sh <d>` | resumable download with retries (`WORKERS` env) |
 | `standardise_validate.sh <d> [validate args]` | standardise `R/<d>/download` + validate (average reference); `CNSP_REPO` picks the checkout (default dev) |
 | `validate_subset.py` | validate a filtered subset of an adaptor's trials |
+| `diliberto2023_validate_ages.py` | low-tier validation per age group of standardised diliberto2023 |
 | `coherence_batch.py <out> <128\|native> [names]` | envelope coherence, 5 s Hann / 4 s overlap, 1 surrogate |
 | `dnn_offsets.py <out> [names]` | constant offset vs accou2023 (match-mismatch classifier) |
 | `dnn_drift_check.py <standardised> <out> <groupby>` | early vs late windows: residual drift |

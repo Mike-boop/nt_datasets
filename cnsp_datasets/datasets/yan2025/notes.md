@@ -66,7 +66,9 @@ As yan2024: ~0.7 GB per participant standardised, ~11 GB; 10.7 h of listening pe
 
 ## 9. Open questions (defaults taken)
 - sub013 scalp copied channels (section 5): default mark them bad per trial and keep all data; with 27-42 bads
-  those 30 trials are of little use. The user decides whether to exclude sub013's scalp trials.
+  those 30 trials are of little use. The user decides whether to exclude sub013's scalp trials. **Default kept
+  (user, 2026-11-29): the copied channels stay marked bad per trial; the ~13 ms start-end trigger excess
+  (section 6) is not corrected.**
 - The yan2024 open questions (talker labels, nose channel, sound-card drift vs end delay, cEEGrid electrode map).
 - Possible participant overlap with yan2024 (section 2).
 

@@ -202,3 +202,9 @@ both onsets (`R/li2022/pilot_{dnn,marker}/`), validator tiers low, mlr, brainste
   twice for one subject raises (was: the later file in walk order won). Clean talkers still read as the left (0) /
   right (1) channel of the clean wav, now through iohelpers.read_wav(channel=...) (float32, unchanged values;
   synthetic test). Bads via iohelpers.mark_bads (strict).
+
+## Investigation 2026-11-29
+Timing fine (onset + 0.216 s confirmed; summary only, the full report was not found): the review folder
+`tmp/review/li2022/investigation/` holds only a high-frequency TRF check (`hf_trf.json`, `hf_trf.png`: match
+against the fuglsang2018 template, window -50..+300 ms: mean-curve peak 0 ms, median subject peak -27 ms;
+leave-one-subject-out calibration of the reference -8..+16 ms). The grade stays poor (brain-derived onset).

@@ -30,3 +30,13 @@ def test_corpus_dirs(tmp_path, monkeypatch):
     assert a.corpus_dirs["CGN"] == "/cgn"
     with pytest.raises(ValueError, match="drift_correction"):
         Bentum2023Adapter(tmp_path, drift_correction="block")
+
+
+def test_parse_without_corpus_dirs_raises(tmp_path, monkeypatch):
+    (tmp_path / "XML_INFO").mkdir()
+    for name in ("CNSP_IFADV_DIR", "CNSP_CGN_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("CNSP_PATHS", str(tmp_path / "missing_paths.json"))
+    a = Bentum2023Adapter(tmp_path, drift_correction=None)
+    with pytest.raises(FileNotFoundError, match="no corpus audio directory"):
+        next(iter(a.parse()))
