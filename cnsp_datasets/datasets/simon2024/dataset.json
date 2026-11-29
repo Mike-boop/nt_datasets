@@ -1,0 +1,24 @@
+{
+  "name": "simon2024",
+  "title": "Simon et al. (2024, EJN) EEG (g.HIamp 64 ch, preprocessed, 512 Hz), 18 Danish listeners, 70 s excerpts of Disney songs (cello melody, Danish or Finnish lyrics) and Danish or Finnish audiobook speech, shipped envelopes",
+  "visibility": "public",
+  "downloads": {
+    "simon2024": {
+      "source": "zenodo",
+      "identifiers": [
+        "10.5281/zenodo.7500806"
+      ],
+      "description": "Simon, Bech, Loquet & Østergaard (2022) EEG data of continuous listening of music and speech: Preprocessed.zip (EEG, 512 Hz) and Processed.zip (128 Hz EEG and the stimulus envelopes); extract both zips; no licence stated on the record",
+      "url": "https://zenodo.org/records/7500806"
+    }
+  },
+  "paper": {
+    "url": "https://doi.org/10.1111/ejn.16265"
+  },
+  "modality": "EEG",
+  "system": "g.tec g.HIamp-Research (64 ch)",
+  "stimuli": "music and speech (envelopes only)",
+  "participants": 18,
+  "listening_hours": 7.2,
+  "task": "music_listening"
+}

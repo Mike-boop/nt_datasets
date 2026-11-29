@@ -4,26 +4,25 @@ Note: trigger handling and drift correction adapted from the original code by Bo
 '''
 from __future__ import annotations
 
-import glob
 import gzip
 import os
 import re
 import shutil
 import tempfile
 import xml.etree.ElementTree as ET
-from typing import Iterable
+from contextlib import contextmanager
+from typing import Iterable, Iterator
 
-import mne
 import numpy as np
 import pandas as pd
-import scipy.interpolate
 from mne import create_info
 from mne.channels import make_standard_montage
 from mne.io import BaseRaw, RawArray, read_raw_bdf
 
+from cnsp_datasets.standardise.adaptor import BaseAdaptor
+from cnsp_datasets.standardise.clock import INTERPOLATIONS, resample_on_audio_clock
+from cnsp_datasets.standardise.iohelpers import mark_bads
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
-
-mne.set_log_level("CRITICAL")
 
 # The release README calls these unalignable (too few triggers). They are truncated: the EEG pulses are the first N
 # of the stimulus' (decoder trained on the participant's other runs: r 0.09-0.14 vs <= 0.03 shifted by 1-3 pulses).
@@ -61,11 +60,12 @@ def biosemi_trigger_processing_fn(trigger: np.ndarray) -> np.ndarray:
 
 
 def default_drift_correction(brain_data: np.ndarray, brain_trigger_indices: np.ndarray, brain_fs: int,
-                             stimulus_trigger_indices: np.ndarray, stimulus_fs: int) -> np.ndarray:
+                             stimulus_trigger_indices: np.ndarray, stimulus_fs: int,
+                             interpolation: str = "spline") -> np.ndarray:
     """
-    Linearly resample the EEG between its first and last trigger to the stimulus' first-to-last trigger duration
+    Resample the EEG between its first and last trigger to the stimulus' first-to-last trigger duration
     (the stimulus triggers start on its first sample). One missing EEG
-    trigger is repaired as in the authors' code.
+    trigger is repaired as in the authors' code. interpolation: "spline" (quintic) or "linear" (as the authors').
     """
     if len(brain_trigger_indices) + 1 < len(stimulus_trigger_indices):
         raise ValueError(
@@ -88,12 +88,15 @@ def default_drift_correction(brain_data: np.ndarray, brain_trigger_indices: np.n
             f"Trigger correction failed: EEG {len(brain_trigger_indices)} vs Stim {len(stimulus_trigger_indices)}"
         )
 
+    # the EEG between its first and last trigger spans the stimulus' first-to-last trigger interval; read it on the
+    # audio clock with the package resampler (was a linear interpolation mapping [first, last) onto the whole
+    # output, one sample short; see notes.md)
     stim_duration = (stimulus_trigger_indices[-1] - stimulus_trigger_indices[0]) / stimulus_fs
-    eeg_segment = brain_data[:, brain_trigger_indices[0]:brain_trigger_indices[-1]]
-    target_times = np.linspace(0, 1, int(round(stim_duration * brain_fs)))
-    interpolator = scipy.interpolate.interp1d(np.linspace(0, 1, eeg_segment.shape[1]), eeg_segment, kind="linear",
-                                              axis=1, fill_value="extrapolate")
-    return interpolator(target_times)
+    first, last = int(brain_trigger_indices[0]), int(brain_trigger_indices[-1])
+    n_out = int(round(stim_duration * brain_fs))
+    drift = (last - first) / (stim_duration * brain_fs) - 1
+    return resample_on_audio_clock(lambda a, b: brain_data[:, a:b], brain_data.shape[1], brain_fs, first, n_out,
+                                   drift, label="accou2023 EEG", interpolation=interpolation)
 
 
 def first_pulses(brain_trigger_indices: np.ndarray, stimulus_trigger_indices: np.ndarray, brain_fs: float,
@@ -119,19 +122,20 @@ def apr_snr(apr_path: str) -> float | None:
 
 # ------------------------------- Adaptor ------------------------------------
 
-class Accou2023Adaptor:
+class Accou2023Adaptor(BaseAdaptor):
     """
     SparrKULee (Accou et al. 2024, KU Leuven RDR doi:10.48804/K3VSND): 64-channel BioSemi EEG at 1024 Hz, 85
     participants (sub-019..022 and sub-026 are restricted), one session each, one BIDS run per stimulus.
 
     - EEG: sub-*/ses-*/eeg/*task-listeningActive*_eeg.bdf (or .bdf.gz), channels named by position (some files
-      spell PO7/PO3 as P07/P03). EXG1/EXG2 are the mastoids (A1/A2, misc); flat (unconnected) ones go into bads.
+      spell PO7/PO3 as P07/P03). EXG1/EXG2 are the mastoids (M1/M2, misc); flat (unconnected) ones go into bads.
       Runs without EEG in the release (7) are skipped. The three runs the README calls unalignable (TRUNCATED) are
       aligned on their EEG pulses, matched to the stimulus' first pulses; their EEG ends at the last pulse.
     - Alignment: the stimulus' trigger track (stimuli/eeg/t_<stim>.npz, a pulse every second from the first sample,
       mostly also on the last) was recorded in the BioSemi Status channel; the EEG between the first and last
-      trigger is linearly resampled to the stimulus' first-to-last trigger duration (drift correction, as in the
-      authors' code).
+      trigger is resampled to the stimulus' first-to-last trigger duration (drift correction, as in the authors'
+      code), with a quintic spline; interpolation="linear" uses the authors' linear interpolation instead (EEG
+      amplitude x0.97 at 100 Hz, x0.88 at 200 Hz; notes.md).
     - Conditions: 'sin' with the SNR (e.g. 'sin5dB'): SNR from the run's .apr file (the experimenter's setting; the
       paper: 2 of 10 shortstories01 trials at 5 dB) and else from events.tsv (which says 100 for the 5 dB runs);
       'av' podcast_10 with video (AV_SUBJECTS); 'control' audiobook_1_artefact (played without insert phones in
@@ -144,10 +148,12 @@ class Accou2023Adaptor:
       it (both after 1 s of silence, so the onset holds), so those trials have 29 s of EEG after the speech.
     """
 
-    def __init__(self, download_dir: str):
-        self.download_dir = download_dir
-        self._events = sorted(glob.glob(os.path.join(download_dir, "sub-*", "ses-*", "eeg",
-                                                     "*task-listeningActive*_events.tsv")))
+    def __init__(self, download_dir: str, interpolation: str = "spline"):
+        super().__init__(download_dir)
+        if interpolation not in INTERPOLATIONS:
+            raise ValueError(f"interpolation must be one of {INTERPOLATIONS}, not {interpolation!r}")
+        self.interpolation = interpolation
+        self._events = self.sorted_glob(download_dir, "sub-*/ses-*/eeg/*task-listeningActive*_events.tsv")
 
     def parse(self) -> Iterable[TrialRecord]:
         for events_path in self._events:
@@ -172,7 +178,7 @@ class Accou2023Adaptor:
                 ns_type="eeg",
                 stimulus=stimuli,
                 neural_data_fn=self._eeg_loader(bdf, self._stim_path(_stem(ev.trigger_file)),
-                                                os.path.basename(stem) in TRUNCATED),
+                                                os.path.basename(stem) in TRUNCATED, self.interpolation),
             )
 
     @staticmethod
@@ -201,7 +207,7 @@ class Accou2023Adaptor:
         return _loader
 
     @staticmethod
-    def _eeg_loader(bdf: str, trig_path: str, truncated: bool = False):
+    def _eeg_loader(bdf: str, trig_path: str, truncated: bool = False, interpolation: str = "spline"):
         def _loader() -> BaseRaw:
             with _plain_file(bdf) as path:
                 raw = read_raw_bdf(path, preload=True, verbose="ERROR")
@@ -216,13 +222,14 @@ class Accou2023Adaptor:
                 brain_fs=int(round(raw.info["sfreq"])),
                 stimulus_trigger_indices=stim,
                 stimulus_fs=int(ref["fs"]),
+                interpolation=interpolation,
             )
             mastoids = [raw.ch_names.index(c) for c in ("EXG1", "EXG2") if c in raw.ch_names]
-            names = CH_NAMES + ["A1", "A2"][: len(mastoids)]
+            names = CH_NAMES + ["M1", "M2"][: len(mastoids)]
             info = create_info(names, raw.info["sfreq"], ["eeg"] * 64 + ["misc"] * len(mastoids))
             out = RawArray(corrected[list(range(64)) + mastoids], info, verbose="ERROR")
             out.set_montage(make_standard_montage("biosemi64"), on_missing="ignore")
-            out.info["bads"] = [n for n, i in zip(["A1", "A2"], mastoids) if np.std(np.diff(corrected[i])) < 1e-6]
+            mark_bads(out, [n for n, i in zip(["M1", "M2"], mastoids) if np.std(np.diff(corrected[i])) < 1e-6])
             return out
 
         return _loader
@@ -234,30 +241,22 @@ def _stem(bids_path: str) -> str:
 
 
 def _load_npz(path: str) -> dict:
-    if path.endswith(".gz"):
-        with gzip.open(path) as f:
-            return dict(np.load(f))
-    return dict(np.load(path))
+    """The arrays of a .npz (or .npz.gz), read into memory; the file is closed."""
+    with (gzip.open(path) if path.endswith(".gz") else open(path, "rb")) as f, np.load(f) as npz:
+        return {k: npz[k] for k in npz.files}
 
 
-class _plain_file:
-    """Context manager: the path itself, or a temporary decompressed copy of a .gz file."""
-
-    def __init__(self, path: str):
-        self.path, self._tmp = path, None
-
-    def __enter__(self) -> str:
-        if not self.path.endswith(".gz"):
-            return self.path
-        self._tmp = tempfile.NamedTemporaryFile(suffix=".bdf", delete=False)
-        with gzip.open(self.path) as src:
-            shutil.copyfileobj(src, self._tmp)
-        self._tmp.close()
-        return self._tmp.name
-
-    def __exit__(self, *exc):
-        if self._tmp is not None:
-            os.unlink(self._tmp.name)
+@contextmanager
+def _plain_file(path: str) -> Iterator[str]:
+    """The path itself, or a decompressed copy of a .gz file in a temporary directory removed on exit."""
+    if not path.endswith(".gz"):
+        yield path
+        return
+    with tempfile.TemporaryDirectory(prefix="accou2023_") as tmp:
+        plain = os.path.join(tmp, os.path.basename(path)[: -len(".gz")])
+        with gzip.open(path) as src, open(plain, "wb") as dst:
+            shutil.copyfileobj(src, dst)
+        yield plain
 
 
 ADAPTOR = Accou2023Adaptor

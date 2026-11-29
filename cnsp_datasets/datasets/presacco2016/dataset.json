@@ -1,0 +1,30 @@
+{
+  "name": "presacco2016",
+  "title": "Presacco et al. (2016) MEG (KIT), younger and older adults, speech in quiet and noise (the adaptor reads the MEG part only)",
+  "visibility": "public",
+  "downloads": {
+    "presacco2016": {
+      "source": "drum",
+      "identifiers": [
+        "79afc7aa-560d-442d-b201-ab63e7f1e69f"
+      ],
+      "description": "Presacco et al. (2016) MEG (KIT) and EEG, younger and older adults, speech in quiet and noise",
+      "url": "https://drum.lib.umd.edu/items/79afc7aa-560d-442d-b201-ab63e7f1e69f",
+      "include": [
+        "*_MEG.zip",
+        "Stimuli.zip"
+      ]
+    }
+  },
+  "paper": {
+    "doi": "10.1152/jn.00372.2016"
+  },
+  "modality": "MEG",
+  "system": "KIT (157 ch)",
+  "stimuli": "natural",
+  "alignment_quality": "medium",
+  "validation_tier": "brainstem (30-250 Hz); mlr fails",
+  "participants": 46,
+  "listening_hours": 23.0,
+  "task": "speech_in_quiet"
+}

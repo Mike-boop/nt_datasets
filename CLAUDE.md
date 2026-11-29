@@ -15,7 +15,12 @@ validating and grading datasets, and the rules for records, storage and Zenodo.
 - **Checkout.** `/home/gu08wuvu/cnsp_datasets` is the one checkout; switch with `git checkout main|dev`. New datasets
   are built on `dev`, so check out `dev` before running dataset code. (The `cnsp_datasets_dev` worktree was removed
   on 2026-11-24 so that `dev` can be checked out here; a branch can only be checked out in one place.)
-- **Credentials.** `secrets.json` (git-ignored; older keys are in `tmp/api_keys.json`). Never print them.
+- **Credentials.** `secrets.json` (git-ignored; older keys are in `tmp/api_keys.json`), read through
+  `cnsp_datasets.config.get_secret(NAME)` (environment variable first). Local corpus paths: `paths.json` /
+  `get_path`. Never print them.
+- **Dataset metadata and code conventions.** `cnsp_datasets/datasets/<name>/dataset.json` (registry, downloads,
+  catalogue fields); conventions for adaptors, shared helpers, logging and precomputed `alignment/` tables:
+  `docs/CONVENTIONS.md`. Non-public datasets: the private repo `cnsp_datasets_fau`.
 
 ## Running code
 - **Python.** Use `/home/gu08wuvu/cnsp_datasets/.venv/bin/python -I`, and in scripts

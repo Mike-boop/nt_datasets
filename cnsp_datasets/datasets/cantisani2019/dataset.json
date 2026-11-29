@@ -1,0 +1,33 @@
+{
+  "name": "cantisani2019",
+  "title": "MAD-EEG, Cantisani et al. (2019, SMM workshop): 8 listeners attend to one instrument in solo, duet and trio excerpts (classical and pop) over loudspeakers, B-Alert X24 20-ch EEG at 256 Hz",
+  "visibility": "public",
+  "downloads": {
+    "cantisani2019": {
+      "source": "zenodo",
+      "identifiers": [
+        "10.5281/zenodo.4537751"
+      ],
+      "description": "MAD-EEG: raw EEG (madeeg_raw.hdf5 + yaml), onsets (madeeg_sequences_raw.yaml), played stimuli and solo tracks (stimuli.zip), behavioural data; the preprocessed HDF5 (3.7 GB) and the tutorial notebook are not needed; CC BY-SA 4.0",
+      "url": "https://zenodo.org/records/4537751",
+      "exclude": [
+        "madeeg_preprocessed.hdf5",
+        "tutorial-MAD-EEG.ipynb"
+      ]
+    }
+  },
+  "paper": {
+    "citation": "Cantisani G, Tregoat G, Essid S, Richard G (2019). MAD-EEG: an EEG dataset for decoding auditory attention to a target instrument in polyphonic music. Speech, Music and Mind (SMM), Satellite Workshop of Interspeech 2019, Vienna",
+    "doi": "10.21437/SMM.2019-11",
+    "url": "https://hal.science/hal-02291882"
+  },
+  "licence": "CC BY-SA 4.0",
+  "modality": "EEG",
+  "system": "Advanced Brain Monitoring B-Alert X24 (20 ch, wireless)",
+  "stimuli": "music",
+  "task": "music_listening",
+  "participants": 8,
+  "alignment_quality": "medium",
+  "validation_tier": "low (pooled p 0.02; 2/8 subj attended, 4/8 mixture; 256 Hz)",
+  "listening_hours": 3.85
+}

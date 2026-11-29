@@ -15,9 +15,38 @@ broderick2019 natural) sit within +-5 ms of accou2023, so this is most likely an
 (the EEG is shipped preprocessed at 128 Hz: a causal filter delay or an onset convention would fit), not a real
 latency difference. Unverified: the release has no stimtrack or triggers to check it against.
 
-Users who need absolute timing can shift the EEG ~80 ms earlier relative to the stimulus. A future adaptor option
-may estimate and apply such offsets (data_campaign/PLAN.md, "Future work"). Evidence: `tmp/review/timing.md`, `tmp/review/dnn_offsets/`.
+Users who need absolute timing can shift the EEG ~80 ms earlier relative to the stimulus. Evidence:
+`tmp/review/timing.md`, `tmp/review/dnn_offsets/`.
+
+TRF evidence (2026-11-28/29, `tmp/review/das2019/investigation/report.md`, `tmp/review/phase_offsets/`):
+- The validator's old 0.5-8 Hz GFP-template offset (+97 ms) sat at its search edge: the 0.5-8 Hz TRF rings at
+  ~5 Hz, so that estimate is cycle-ambiguous. A 1-15 Hz multichannel TRF match resolves it.
+- 1-15 Hz match against fuglsang2018 alone: +86 ms (13/16 subjects +70..+109 ms). Against the validator's
+  hardware-aligned template `eeg_hw` (accou2023 + fuglsang2018 + etard2019, `validate/templates.json`): **+79.9 ms**
+  (bootstrap 95% CI 75-85), median subject +79.2 ms, all 16 subjects between +64 and +97 ms (no cycle jumps).
+  Against the single templates: accou2023 +79, etard2019 +72, fuglsang2018 +89 ms (the references differ by ~10 ms
+  among themselves).
+- Polarity checked (blinks positive at Fp1/Fpz/Fp2 in all 16): a delay, not a sign flip. Constant over dry/HRTF,
+  left/right, repetition trials and trial halves; no drift.
+- Phase-only (whitened) regressors give the same das2019 offset (+81 ms) but are less reliable in general
+  (`tmp/review/phase_offsets/report.md`).
+
+**Adaptor option** (added 2026-11-29, off by default; user decision pending): `onset="brain_trf"` starts the EEG
+`BRAIN_OFFSET_S` = 0.080 s after its first sample, rounded to whole samples at 128 Hz (10 samples = 78.1 ms), i.e.
+the sound is taken to start 78 ms into the shipped EEG. The trial then gets a provenance sidecar
+(`alignment_method` brain_trf, `onset_correction_s`, `onset_correction_method`). `onset="shipped"` (default) leaves
+the EEG as released (no sidecar, as before). The grade stays poor either way (brain-based).
 
 ## Alignment grade
 Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
-**poor**: Authors' 128 Hz preprocessed EEG, no triggers/stimtrack; DNN -81.5 ms in all 16 subj documented, not applied, read as an alignment offset in the release (timing error).
+**poor**: Authors' 128 Hz preprocessed EEG, no triggers/stimtrack; DNN -81.5 ms in all 16 subj and 1-15 Hz TRF match +79.9 ms (CI 75-85) documented, not applied by default (opt-in `onset="brain_trf"`), read as an alignment offset in the release (timing error).
+
+## Restructure 2026-11-25 (not yet re-validated on data)
+- BaseAdaptor; sorted globs. The stimulus index covers every wav under `stimuli/` and raises on two files with one
+  basename (was: last one silently won, `*dry.wav` preferred); the per-call fallback search is gone (the index
+  already covers it).
+- A channel-label count that does not match the EEG raises (was: silently renamed EEG01..).
+- Audio through `iohelpers.read_wav` (first channel, float32 scaled to [-1, 1); was unscaled int16 as float64).
+
+## Shared helpers (2026-11-28, no output change)
+- The wav index uses `iohelpers.unique_index` (same files, same error).

@@ -33,3 +33,21 @@ I think we no longer have textgrids, but transcripts are definitely available on
 ## Alignment grade
 Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **good**: Stimtrack (Sound channel, 672 runs) in the BIDS rebuild; triggers coincide with it to 1 ms; drift 0.8 ppm, not corrected; noise DNN offsets are response latency; brainstem tier.
+
+## Restructure 2026-11-25 (not yet re-validated on data)
+- BaseAdaptor; sorted glob.
+- **Stimulus names are unique per content.** Each stimulus is zero-padded to start at the trial start, and the
+  padding is the stream's measured offset from the earliest stream of the run (e.g. the speech 1 s after the
+  babble in English noise runs). The sinks save each stimulus name once, so two subjects with different offsets
+  under one name would silently share the first subject's padding. Names are now
+  `<condition>_part_<run>_<role>` when every stream starts at the trial start, else with `_at<ms>[+<ms>]` (the
+  offsets of the summed streams, in 1 kHz samples), e.g. `sin_highSNR_part_1_story_at1000ms`.
+- Audio through `iohelpers.read_wav` (the float32 wavs of the BIDS version are unchanged); the summed stimulus is
+  float32 (was float64); mono and one rate per sum are checked.
+
+## Trial numbers (2026-11-28)
+The adaptor used the BIDS run as the trial number, which repeats across the six tasks of a session (clean, lb, mb, hb,
+fM, fW). The default sink names files by subject/session/task/run, so 540 of 672 trials were silently skipped as
+"already written" in run 2 (only 132 files, 5.5 h instead of 31.4 h). Trial = 10 * task position + run now (english
+clean 11-14, lb 21-24, mb 31-34, hb 41-44, fM 51-54, fW 61-64; dutch likewise); the presentation order is not in
+the release. The sink now refuses two trials mapping to one file name instead of skipping the second.

@@ -42,14 +42,20 @@ Several agents (and the main session) can share one worktree and its git index.
 - **One writer for the records.** Only the main session edits `STATUS.md`, `HANDOVER.md` and the spreadsheet.
 - **Merge main → dev only when no agent is committing**, and afterwards check that the branch-only datasets survived.
 
+Code conventions (adaptor base class, shared I/O, resampler, bads, logging, precomputed `alignment/`
+tables): `../docs/CONVENTIONS.md`.
+
 ## 1. Download
-- **Registry entry.** Add `<d>` to the dataset registry on `dev` and check that the downloader supports its source.
+- **Registry entry.** Create `cnsp_datasets/datasets/<d>/dataset.json` on `dev` (schema: `cnsp_datasets/registry.py`;
+  its `downloads` hold the source, identifiers and include/exclude patterns) and check that the downloader supports
+  the source.
   - Add a missing source to `cnsp_datasets/download/`, with a test: all downloading code lives in the repo.
-  - If the source needs a key, ask the user to put it in `secrets.json`. Manual downloading is the worst case.
+  - If the source needs a key, ask the user to put it in `secrets.json` under its environment-variable name (read
+    with `cnsp_datasets.config.get_secret`). Manual downloading is the worst case.
 - **Check the listing first** (API metadata), before downloading anything:
   - stimuli: are the audio (or at least envelopes) in the release? Some releases ship none (straetmans2021);
   - total size, against `du -s --block-size=1G /data_storage/gu08wuvu/datasets/tmp`;
-  - the registry's `exclude`/`include` patterns, to skip MRI and anything not needed.
+  - the `exclude`/`include` patterns in `dataset.json`, to skip MRI and anything not needed.
 - **Run it in the background.** Use `scripts/download_retry.sh <d>` (resumable, `WORKERS` env, default 2), or
   `download_dataset(..., skip_existing=True, read_timeout=...)` under `nohup`. The output goes to `R/<d>/download/`.
 - **Respect the limits.** Zenodo: ≤ 3 workers, ≤ 1-2 datasets per day, logged in `HANDOVER.md`. DRUM/SciDB are
@@ -87,7 +93,7 @@ It ends with **open questions, each with a recommended default**, and a proposed
   standardisation and validation in one go; leading `--adaptor-opt key=value` pairs are passed to the adaptor).
 - **Adaptor options** (e.g. turning off a brain-based onset) are documented in `notes.md` and the README.
 - **Drift.** Always measure it, and record the estimate in `notes.md`:
-  - With an audio copy in the recording, use a positive-peak windowed fit (`yang2026_base/drift.py:window_fit`).
+  - With an audio copy in the recording, use a positive-peak windowed fit (`jehn2025_base/alignment/xcorr.py:window_fit`).
   - Otherwise use the trigger durations across subjects (drift·length + jitter).
   - Apply drift correction automatically only when it comes from hardware triggers or an audio copy, and plot it
     in the review folder.
@@ -112,6 +118,24 @@ low,mlr,brainstem --json R/<d>/validation.json --fig-dir R/<d>`. For a filtered 
 - **Attention datasets.** Add one selective contrast plot (e.g. `r-attended-vs-r-ignored.png`, 0.5-8 Hz only).
 
 ## 5. Coherence
+The validator now reports 128 Hz envelope coherence itself (`coherence` check, on by default: per subject and
+pooled, 100 global-shift nulls, in `validation.json` and the figure). The batch script below is still the way to
+get the native-rate spectrum and tSSS variants.
+
+The validator's coherence rejects outlier windows (since 2026-11-27, user-approved): per trial, windows with
+channel-mean neural power > 5× the median window or stimulus power > 20× the median are dropped from the true and
+the null coherency alike (`../docs/VALIDATION.md`). Why: on accou2023 a few windows with loud music jingles (3–5× the
+speech RMS) and large EEG transients dominated the whole-run coherence with the rectified audio and beat the
+frame-shift null at 150–250 Hz (`tmp/review/accou2023/anm/hf_edge_check/results.json`, `robust_heatmaps.png`).
+Check `frac_rejected` per subject in `validation.json`: a few percent is normal (diliberto2020: mean 2.5 %, max
+10 %, all neural; 0.5-8 Hz band coherence 0.0478 -> 0.0485, 19/20 subjects significant either way;
+`tmp/review/diliberto2020/validation_fast/coherence_robust`; accou2023, 20 subjects: mean 1.5 %, max 5 %, 0.0293 ->
+0.0296, the jingle artefact does not show at the 128 Hz envelope rate,
+`tmp/review/accou2023/validation_fast_coherence`); much more means noisy data, and the coherence describes the
+cleaner part only. `--coh-reject-neural 0 --coh-reject-stim 0` gives the unrejected numbers. The
+batch script below does not reject windows: compare a striking narrow-band peak there with the validator's numbers
+before trusting it.
+
 Run `scripts/coherence_batch.py <out> 128` and `... native`, after adding a `DATASETS` entry. Settings:
 - Welch, 5 s Hann windows, 4 s overlap.
 - Complex coherency averaged over participants.

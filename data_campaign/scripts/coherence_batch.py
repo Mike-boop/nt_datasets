@@ -30,7 +30,7 @@ from scipy.signal import hilbert  # noqa: E402
 
 from cnsp_datasets.preprocess.base import get_stim_array  # noqa: E402
 from cnsp_datasets.preprocess.stimulus import ResampleStimulus  # noqa: E402
-from cnsp_datasets.standardise.flat_sink import FlatSourceV1  # noqa: E402
+from cnsp_datasets.standardise.legacy_flat import FlatSourceV1  # noqa: E402
 from cnsp_datasets.validate.load import load_neural, resampled  # noqa: E402
 
 N_NULL = int(os.environ.get("COHERENCE_NULL", 1))

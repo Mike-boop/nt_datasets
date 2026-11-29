@@ -1,0 +1,27 @@
+{
+  "name": "polonenko2021",
+  "title": "Polonenko & Maddox (2021) eLife peaky speech dataset (3 experiments; the pilot is not included)",
+  "visibility": "public",
+  "downloads": {
+    "polonenko2021": {
+      "source": "dryad",
+      "identifiers": [
+        "10.5061/dryad.12jm63xwd"
+      ],
+      "description": "Polonenko & Maddox (2021) eLife peaky speech dataset (pilot + 3 experiments; zips; Dryad needs DRYAD_TOKEN)",
+      "url": "https://datadryad.org/dataset/doi:10.5061/dryad.12jm63xwd"
+    }
+  },
+  "paper": {
+    "doi": "10.7554/eLife.62329",
+    "url": "https://elifesciences.org/articles/62329"
+  },
+  "modality": "EEG",
+  "system": "Brain Products BrainVision actiCHamp + EP-Preamp",
+  "stimuli": "natural",
+  "alignment_quality": "medium",
+  "validation_tier": "brainstem",
+  "participants": 44,
+  "listening_hours": 93.9,
+  "task": "speech_in_quiet"
+}

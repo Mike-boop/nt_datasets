@@ -3,6 +3,7 @@ import gzip
 import json
 import os
 import shutil
+import subprocess
 import tarfile
 import tempfile
 import zipfile
@@ -138,8 +139,51 @@ class TestExtractRar:
 
     def test_corrupt_archive_reports_bsdtar_error(self, tmp_path):
         (tmp_path / "bad.rar").write_bytes(b"Rar!\x1a\x07\x00garbage")
-        with pytest.raises(RuntimeError, match="bsdtar -tf"):
+        with pytest.raises(RuntimeError, match="bsdtar -t -f"):
             download_helpers.extract_archives(str(tmp_path))
+
+
+@pytest.mark.skipif(shutil.which("zip") is None or shutil.which("bsdtar") is None,
+                    reason="needs Info-ZIP zip (to build the volumes) and bsdtar")
+class TestExtractSplitZip:
+    @staticmethod
+    def _split_zip(tmp_path):
+        """A split zip (`dl/meg.z01`, `meg.z02`, ... + `meg.zip`) of incompressible files under `meg/`."""
+        src, dl = tmp_path / "src", tmp_path / "dl"
+        dl.mkdir()
+        (src / "meg").mkdir(parents=True)
+        payload = {name: os.urandom(100_000) for name in ("a-raw.fif", "b-raw.fif")}
+        for name, data in payload.items():
+            (src / "meg" / name).write_bytes(data)
+        subprocess.run(["zip", "-q", "-r", "-s", "64k", str(dl / "meg.zip"), "meg"], cwd=src, check=True)
+        volumes = sorted(p.name for p in dl.iterdir())
+        assert len(volumes) > 2 and volumes[0] == "meg.z01"
+        return dl, payload, volumes
+
+    def test_joins_and_extracts(self, tmp_path):
+        dl, payload, _ = self._split_zip(tmp_path)
+
+        download_helpers.extract_archives(str(dl))
+
+        for name, data in payload.items():
+            assert (dl / "meg" / name).read_bytes() == data
+        assert sorted(p.name for p in dl.iterdir()) == ["meg"]   # volumes removed
+
+    def test_keep_leaves_the_volumes(self, tmp_path):
+        dl, payload, volumes = self._split_zip(tmp_path)
+
+        download_helpers.extract_archives(str(dl), keep=True)
+
+        assert (dl / "meg" / "a-raw.fif").read_bytes() == payload["a-raw.fif"]
+        assert sorted(p.name for p in dl.iterdir()) == ["meg"] + volumes
+
+    def test_missing_volume_is_refused(self, tmp_path):
+        dl, _, _ = self._split_zip(tmp_path)
+        (dl / "meg.z02").unlink()
+
+        with pytest.raises(ValueError, match="not z01"):
+            download_helpers.extract_archives(str(dl))
+        assert not (dl / "meg").exists()
 
 
 def test_rar_without_bsdtar_explains(tmp_path, monkeypatch):
@@ -549,3 +593,37 @@ class TestRadboudRdr:
         mock_get.return_value = MagicMock(status_code=200, text="abc f.wav\n")
         [f] = download_helpers.id_to_downloadables_radboud_rdr("corpus_v1")
         assert f["url"] == "https://webdav.data.ru.nl/cls/corpus_v1/f.wav" and f["headers"] is None
+
+
+class TestSdr:
+    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    def test_world_files_with_md5(self, mock_get):
+        def entry(name, download="world"):
+            return {"filename": name, "size": 7, "access": {"download": download},
+                    "hasMessageDigests": [{"type": "sha1", "digest": "s"}, {"type": "md5", "digest": "m"}]}
+        cocina = {"structural": {"contains": [
+            {"structural": {"contains": [entry("RawEEG_S01.mat"), entry("a b.pdf")]}},
+            {"structural": {"contains": [entry("private.mat", download="none")]}},
+        ]}}
+        mock_get.return_value = MagicMock(status_code=200, json=MagicMock(return_value=cocina))
+
+        files = download_helpers.id_to_downloadables_sdr("druid:jn859kj8079")
+
+        assert mock_get.call_args.args[0] == "https://purl.stanford.edu/jn859kj8079.json"
+        assert files == [
+            {"name": "RawEEG_S01.mat", "url": "https://stacks.stanford.edu/file/druid:jn859kj8079/RawEEG_S01.mat",
+             "size": 7, "checksum": "md5:m"},
+            {"name": "a b.pdf", "url": "https://stacks.stanford.edu/file/druid:jn859kj8079/a%20b.pdf",
+             "size": 7, "checksum": "md5:m"},
+        ]
+
+
+class TestGithub:
+    def test_pinned_raw_file(self):
+        assert download_helpers.id_to_downloadables_github("own/rep@abc123:a b/env.mat") == [
+            {"name": "rep/a b/env.mat", "url": "https://raw.githubusercontent.com/own/rep/abc123/a%20b/env.mat",
+             "checksum": None}]
+
+    def test_rejects_unpinned(self):
+        with pytest.raises(ValueError):
+            download_helpers.id_to_downloadables_github("own/rep:env.mat")

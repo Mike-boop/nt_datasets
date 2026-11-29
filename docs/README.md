@@ -6,10 +6,11 @@ this spec to dataset after dataset is in `data_campaign/`.
 
 | file | contents |
 |---|---|
-| `FORMAT.md` | the standard format: neural data, speech, provenance sidecar |
+| `FORMAT.md` | the standard format: files on disk and the reader, neural data, speech, provenance sidecar |
 | `ALIGNMENT.md` | alignment rules (hardware vs brain-based corrections, triggers, drift, stimtracks) and the alignment grades |
-| `VALIDATION.md` | the objective validation tiers (`low`, `mlr`, `brainstem`) |
+| `VALIDATION.md` | the objective validation tiers (`low`, `mlr`, `brainstem`) and the coherence check |
 | `CONVENTIONS.md` | conventions for adaptors and shared code |
+| `DEFERRED.md` | engineering work agreed but not done yet |
 
 ## Scope of v2
 
@@ -20,12 +21,13 @@ this spec to dataset after dataset is in `data_campaign/`.
 - Datasets without speech are still standardised (`stimulus=[]`, with the reason in the metadata).
 - Best-effort alignment and drift correction from start/end triggers or stimtrack channels.
 - Preprocessing as already implemented: band-pass filtering, decimation, fast Hilbert envelope
-  (`HilbertEnvelope`), gammatone + half-wave rectification cochlear model (`GammatoneEnvelope`, non-linearity
-  `'hwr'`).
+  (`HilbertEnvelope`), causal gammatone + half-wave rectification cochlear model (`GammatoneEnvelope`, non-linearity
+  `'hwr'`), gammatone cochleogram (`Cochleogram`) and training copies of datasets (one neural rate,
+  cochleograms, sensor positions: `preprocess/training.py`, `cnsp_datasets/preprocess/README.md`).
 
 **Out (for now)**
 - Anatomy and source localisation (`AnatRecord` stays, unused).
-- CND output: `cnd_sink.py` is deprecated and will be removed; third parties can convert.
+- CND output: removed (2026-11-26); third parties can convert from the default format.
 - Applying brain-based alignment (DNN, TRF, decoders) in adaptors by default, except when a dataset is unusable
   without it (`ALIGNMENT.md`, "Brain-based corrections"). Otherwise `cnsp_datasets/align/` is used to check timing and,
   for poorly aligned data, to estimate onsets/drift that are documented (json/csv in the dataset folder), not

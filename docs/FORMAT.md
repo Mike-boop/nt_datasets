@@ -1,5 +1,41 @@
 # Standard format
 
+## Files on disk (default format, 2026-11-26)
+One standardised format, BIDS-shaped, written by `standardise/default_sink.py` (`DefaultSink`, the default of
+`format_dataset`) and read by `cnsp_datasets/reader.py`. Layout and rules are in the module docstring; in short:
+- one file per trial, the trial being the BIDS `run`:
+  `sub-<sub>/ses-<ses>/<datatype>/sub-<sub>_ses-<ses>_task-<task>[_acq-<montage>]_run-<trial>_<datatype>.<ext>`;
+  EEG/iEEG as BrainVision (float32, pybv; the electrode layout is also written into the `.vhdr` `[Coordinates]`
+  section, so plain `mne.io.read_raw_brainvision` gets the positions), MEG as `.fif` (EEG recorded with MEG stays
+  in the MEG file);
+- `task` is the paradigm (`speech_in_quiet`, `speech_in_noise`, `foreign_speech`, `vocoded_speech`,
+  `competing_speakers`, `aad_neurofeedback`, `attention_switch`, `audiovisual_speech`, `audiotactile_speech`,
+  `music_listening`; camelCase in file names): `TrialRecord.task`, else the dataset.json default;
+- `acq` is the montage (`ear-eeg` -> `acq-ear`, `around-ear-eeg` -> `acq-aroundEar`);
+- per trial: `_<datatype>.json` (sampling rate, ..., `Provenance`), `_channels.tsv` (types, units, good/bad),
+  `_events.tsv` (one row per stimulus at onset 0 with its `role` (`standardise/factors.py` ROLES), `stim_file`
+  relative to `/stimuli`, `stim_feature_<feature>_file` relative to the root; plus the recording's annotations);
+- per session: `scans.tsv` (condition, task and the condition factors `TrialRecord.factors` as columns); in the
+  datatype folder `electrodes.tsv` + `coordsystem.json` for EEG positions (a common reference position as an extra
+  row with `cnsp_role` reference; fiducials; `CnspPositionSource` from the adaptor's provenance `positions`, or
+  digitised/template/none when `preprocess` classified them), and for MEG `sensors.tsv` (sensor positions and coil
+  normals, device frame) + `coordsystem.json` (fiducials, HPI coils, head-shape count, `dev_head_t`); each MEG
+  run's `dev_head_t` is `CnspDevHeadT` in its `_meg.json`;
+- stimuli: audio as 32-bit float wav in `/stimuli/<modality>/`, other features (envelopes as npz with `data`/`fs`,
+  TextGrids, text) in `/derivatives/cnsp_features/<modality>/<feature>/`; `stimuli.tsv` lists every file with fs,
+  length, sha1; names are percent-encoded where needed, and two stimuli can never share a file;
+- `dataset_description.json` carries the adaptor options, the git commit and the dataset.json metadata.
+`cnsp_datasets.reader.read_dataset(root)` returns one row per trial file with MultiIndex columns grouped for
+filtering: `trial` (subject, session, run, task, acq, datatype, neural_path, sfreq, bads, stimuli, ...),
+`condition` (label + one column per factor, typed from scans.json; vocabulary in `standardise/factors.py`),
+`provenance` (whatever the adaptor recorded), and one group per
+stimulus slot (`attended`, `ignored`, `ignored_2`, ..., `stimulus` for unmarked ones), each with name, modality,
+onset, duration and one path column per feature (audio, envelope, textgrid, ...; every slot has the same fields,
+NaN where absent). Datasets differ in which columns exist. Helpers: `with_stimulus(df, name)` (any slot),
+`stimulus_slots`, `stimuli_long` (one row per trial x stimulus), `read_events`, `read_datasets`, `load_neural`,
+`load_feature`, and `DefaultSource` / `open_source` (TrialRecords for the validator). One sink per output
+directory at a time. The old flat format is read-only (`standardise/legacy_flat.py`); the CND sink was removed.
+
 ## Neural data
 - **Sample rate:** native rates up to 1024 Hz are kept (never upsample). Higher rates are resampled to 1000 or
   1024 Hz, whichever gives fewer artefacts (1000 Hz for 10/25 kHz recordings). Fractional rates are resampled to the

@@ -1,0 +1,26 @@
+{
+  "name": "guilleminot2021",
+  "title": "Guilleminot & Reichenbach (2022, PNAS) audio-tactile speech in noise: 18 participants x 2 sessions x 16 story parts, 64-ch EEG at 1 kHz with a Sound channel",
+  "visibility": "public",
+  "downloads": {
+    "guilleminot2021": {
+      "source": "zenodo",
+      "identifiers": [
+        "10.5281/zenodo.5512578"
+      ],
+      "description": "Guilleminot et al. (2021) dataset",
+      "url": "https://zenodo.org/records/5512578"
+    }
+  },
+  "paper": {
+    "url": "https://www.pnas.org/doi/10.1073/pnas.2117000119"
+  },
+  "modality": "EEG",
+  "system": "Brain Products actiCHamp (64 ch)",
+  "stimuli": "degraded (speech in noise, plus vibrotactile stimulation)",
+  "alignment_quality": "good",
+  "validation_tier": "mlr",
+  "participants": 18,
+  "listening_hours": 25.3,
+  "task": "audiotactile_speech"
+}

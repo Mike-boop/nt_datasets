@@ -1,0 +1,29 @@
+{
+  "name": "etard2022",
+  "title": "Etard, Ben Messaoud, Gaugain & Reichenbach (2022, J Cogn Neurosci): 17 listeners, Bach Two-Part Inventions on guitar and piano, single instrument or both (attend one), 2-channel bipolar EEG + StimTrak at 5 kHz (resampled to 1 kHz)",
+  "visibility": "public",
+  "downloads": {
+    "etard2022": {
+      "source": "zenodo",
+      "identifiers": [
+        "10.5281/zenodo.4470135"
+      ],
+      "description": "Bipolar EEG dataset - music: one data.zip (6.7 GB) with EEG (EEGLAB noProc and HP-130 at 5 kHz; the raw folder is empty), stimuli (MIDI, synthesised tracks, vibrato-zeroed tracks), behaviour and model results; CC BY 4.0",
+      "url": "https://zenodo.org/records/4470135"
+    }
+  },
+  "paper": {
+    "citation": "Etard O, Ben Messaoud R, Gaugain G, Reichenbach T (2022). No Evidence of Attentional Modulation of the Neural Response to the Temporal Fine Structure of Continuous Musical Pieces. J Cogn Neurosci 34(3):411-424",
+    "doi": "10.1162/jocn_a_01811",
+    "url": "https://doi.org/10.1162/jocn_a_01811"
+  },
+  "licence": "CC BY 4.0",
+  "modality": "EEG",
+  "system": "Brain Products actiCHamp + 2 EP-PreAmp (bipolar) + StimTrak",
+  "stimuli": "music",
+  "task": "music_listening",
+  "participants": 17,
+  "alignment_quality": "good",
+  "validation_tier": "brainstem (30-250 Hz, 12/17 subj; low 17/17)",
+  "listening_hours": 8.35
+}

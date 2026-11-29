@@ -15,7 +15,7 @@ import sys
 from cnsp_datasets.align.dataset import load_sessions
 from cnsp_datasets.align.specs import BANDS, MONTAGES, REFERENCES, STIMULI, ClassifierSpec, save_classifier
 from cnsp_datasets.align.train import train_classifier
-from cnsp_datasets.standardise.flat_sink import FlatSourceV1
+from cnsp_datasets.reader import open_source
 
 
 def main(argv=None):
@@ -46,7 +46,7 @@ def main(argv=None):
                           reference=args.reference, stimulus=args.stimulus, hp_cutoff=args.hp_cutoff)
     print(f"{spec.name}: {json.dumps(spec.to_dict(), default=str)}", flush=True)
 
-    records = [r for r in FlatSourceV1(args.data_dir).iter_trials()
+    records = [r for r in open_source(args.data_dir).iter_trials()
                if not args.condition or r.condition == args.condition]
     subjects = sorted({r.subject for r in records} - set(args.exclude_subjects))[:args.n_subjects]
     records = sorted([r for r in records if r.subject in subjects], key=lambda r: (r.subject, r.trial))

@@ -1,0 +1,23 @@
+{
+  "name": "stoll2025",
+  "title": "Stoll et al. (2025) selective attention, subcortical and cortical EEG (3 experiments)",
+  "visibility": "public",
+  "downloads": {
+    "stoll2025": {
+      "source": "openneuro",
+      "identifiers": [
+        "10.18112/openneuro.ds006434.v1.2.0"
+      ],
+      "description": "Stoll et al. (2025) selective attention, subcortical and cortical EEG (3 experiments)",
+      "url": "https://openneuro.org/datasets/ds006434/versions/1.2.0"
+    }
+  },
+  "modality": "EEG",
+  "system": "Brain Products actiCHamp + EP-Preamp",
+  "stimuli": "competing speakers",
+  "alignment_quality": "good",
+  "validation_tier": "brainstem",
+  "participants": 66,
+  "listening_hours": 99.0,
+  "task": "competing_speakers"
+}

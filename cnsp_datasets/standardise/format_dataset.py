@@ -5,22 +5,23 @@ Standardise a download with its dataset's adaptor.
 """
 import argparse
 import ast
+import inspect
 from importlib import import_module
 
-from cnsp_datasets.standardise.flat_sink import FlatSinkV1
+import logging
+
+from cnsp_datasets import registry
+from cnsp_datasets.log import standardise_log
+
+from cnsp_datasets.standardise.default_sink import DefaultSink
+
+log = logging.getLogger(__name__)
 
 
 def get_adaptor_class(dataset_name):
-    """Return the ADAPTOR class of `cnsp_datasets.datasets.<dataset_name>.adaptor`."""
-    module_path = f"cnsp_datasets.datasets.{dataset_name}.adaptor"
-
-    try:
-        mod = import_module(module_path)
-    except ModuleNotFoundError as e:
-        raise ModuleNotFoundError(
-            f"Error finding adaptor for dataset{dataset_name}: could not find module path '{module_path}'. "
-            f"Please ensure that the dataset name is correct and that an adaptor module exists."
-        ) from e
+    """Return the ADAPTOR of the dataset's adaptor module (`<package>.<dataset_name>.adaptor`)."""
+    module_path = registry.adaptor_module(dataset_name)  # also searches $CNSP_DATASET_PACKAGES
+    mod = import_module(module_path)
 
     try:
         adaptor = getattr(mod, "ADAPTOR")
@@ -44,24 +45,49 @@ def parse_adaptor_opt(opt):
         return key, value
 
 
+def _sink_kwargs(sinker_handle, dataset_name, standardised_dir, adaptor_kwargs) -> dict:
+    """save_directory, plus the dataset name, default task, adaptor options and metadata if the sink takes them."""
+    kwargs = {"save_directory": standardised_dir}
+    params = inspect.signature(sinker_handle).parameters
+    if "dataset_name" in params:
+        meta = registry.catalogue().get(dataset_name)
+        info = dict(meta.info, title=meta.title) if meta else {}
+        kwargs.update(dataset_name=dataset_name, default_task=info.get("task"),
+                      adaptor_options=dict(adaptor_kwargs or {}), metadata=info)
+    return kwargs
+
+
 def format_dataset(
     dataset_name,
     download_dir,
     standardised_dir,
-    sinker_handle=FlatSinkV1,
+    sinker_handle=DefaultSink,
     adaptor_kwargs=None,
 ):
     """Run the dataset's adaptor (constructed with `adaptor_kwargs`) and save every record with the sink."""
-    Adaptor = get_adaptor_class(dataset_name)
-    adaptor = Adaptor(download_dir=download_dir, **(adaptor_kwargs or {}))
+    with standardise_log(standardised_dir) as log_path:
+        log.info("standardise %s from %s with %s (options %s)", dataset_name, download_dir,
+                 sinker_handle.__name__, adaptor_kwargs or {})
+        Adaptor = get_adaptor_class(dataset_name)
+        adaptor = Adaptor(download_dir=download_dir, **(adaptor_kwargs or {}))
+        sinker = sinker_handle(**_sink_kwargs(sinker_handle, dataset_name, standardised_dir, adaptor_kwargs))
 
-    sinker = sinker_handle(save_directory=standardised_dir)
+        n_records = 0
+        for record in adaptor.parse():
+            sinker.save_record(record)
+            n_records += 1
+        if not n_records:
+            # varano2022 (2026-11-28): a nested archive left unextracted gave an empty standardisation that passed
+            # as a success, was then "validated" and its raw pruned
+            raise RuntimeError(f"{dataset_name}: the adaptor found no trials under {download_dir}")
 
-    for record in adaptor.parse():
-        sinker.save_record(record)
+        if hasattr(sinker, "finalize"):
+            sinker.finalize()
 
-    if hasattr(sinker, "finalize"):
-        sinker.finalize()
+        failed = getattr(sinker, "failed", [])
+        log.info("done: %s trials saved, %s failed", getattr(sinker, "n_saved", "?"), len(failed))
+    if failed:
+        raise RuntimeError(f"{len(failed)} trials could not be saved; tracebacks in {log_path}")
 
 
 def main(argv=None):

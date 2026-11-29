@@ -1,7 +1,9 @@
 """Load TrialRecords into band-passed neural and stimulus arrays for validation."""
+import logging
 import random
 from collections import defaultdict
 
+import mne
 import numpy as np
 from scipy.signal import butter, sosfiltfilt
 
@@ -9,6 +11,16 @@ from cnsp_datasets.preprocess.base import get_stim_array
 from cnsp_datasets.preprocess.stimulus import HalfWaveRectify, HilbertEnvelope, ResampleStimulus
 
 STIM_FEATURES = ("audio", "envelope")
+# Bad channels are interpolated by default (user, 2026-11-28), so every trial of a subject keeps the full channel
+# set even when its bads differ (per-run bads, e.g. ds004408; sessions with extra unstable sensors, e.g. armeni2022).
+# Bads that cannot be interpolated (no sensor positions, e.g. ear-EEG) are left out as before.
+INTERPOLATE_BADS = True
+
+log = logging.getLogger(__name__)
+
+
+class NoGoodChannels(ValueError):
+    """Every picked channel of a trial is bad (e.g. a whole ear-EEG montage): the trial is skipped, not failed."""
 
 
 def group_by_subject(records, n_subjects=None, seed=0):
@@ -37,28 +49,78 @@ def bandpass(x, band, fs, order=4):
     return sosfiltfilt(sos, x, axis=-1)
 
 
-def load_neural(record, picks, reference=None):
-    """Raw at its native rate, picked and (for EEG) re-referenced; reference is 'average', channel names or None."""
+def _positions_known(raw, names):
+    locs = [raw.info["chs"][raw.ch_names.index(n)]["loc"][:3] for n in names]
+    return all(np.isfinite(p).all() and np.any(p != 0) for p in locs)
+
+
+def interpolate_bads(raw, picks):
+    """
+    Interpolate the bad channels among picks in place (spherical splines for EEG, field mapping for MEG) and
+    unmark them; bads without positions, or whose type cannot be interpolated, stay marked. Returns the names
+    interpolated.
+    """
+    picked = set(raw.copy().pick(picks, exclude=[]).ch_names)
+    bads = [b for b in raw.info["bads"] if b in picked]
+    if not bads:
+        return []
+    types = set(raw.copy().pick(bads).get_channel_types())
+    if not types <= {"eeg", "mag", "grad"}:
+        return []
+    goods = [c for c in picked if c not in raw.info["bads"]]
+    if not (_positions_known(raw, bads) and _positions_known(raw, goods)):
+        return []
+    try:
+        with mne.utils.use_log_level("ERROR"):
+            raw.interpolate_bads(reset_bads=True, exclude=[b for b in raw.info["bads"] if b not in bads])
+    except Exception as e:  # e.g. MEG without the full sensor geometry: leave the bads out as before
+        log.warning("could not interpolate %s (%s); they are left out", bads, e)
+        return []
+    return bads
+
+
+def load_neural(record, picks, reference=None, interpolate=None, subject_bads=()):
+    """
+    Raw at its native rate, picked and (for EEG) re-referenced; reference is 'average', channel names or None.
+    Bad channels among the picks are interpolated first (interpolate: default INTERPOLATE_BADS), so trials with
+    different bads keep the same channel set; bads that cannot be interpolated (no positions, e.g. KIT MEG shipped
+    without geometry) are left out of the picks and the average reference (MNE keeps them unless told), together with
+    subject_bads (the union of the subject's bads over its trials), so every trial of a subject still has the same
+    channels. Explicitly named reference channels are kept.
+    """
     raw = record.neural_data_fn()
     raw.load_data(verbose="ERROR")
+    if INTERPOLATE_BADS if interpolate is None else interpolate:
+        interpolate_bads(raw, picks)
+    picked = set(raw.copy().pick(picks, exclude=[]).ch_names)
+    if picked & set(raw.info["bads"]):  # picked bads left (not interpolable): use the subject's merged bads
+        raw.info["bads"] = sorted((set(raw.info["bads"]) | set(subject_bads)) & set(raw.ch_names))
+    if not picked - set(raw.info["bads"]):
+        raise NoGoodChannels(f"all {len(picked)} channels picked by {picks!r} are bad"
+                             + (f" ({sorted(picked)})" if len(picked) <= 12 else "") if picked
+                             else f"no channels picked by {picks!r}")
     ref = None
     if reference == "average":
-        ref = raw.copy().pick(picks).get_data().mean(0)
+        ref = raw.copy().pick(picks, exclude="bads").get_data().mean(0)
     elif reference:
         ref = raw.get_data(picks=list(reference)).mean(0)
-    raw.pick(picks)
+    raw.pick(picks, exclude="bads")
     if ref is not None:
         raw._data -= ref
     return raw
 
 
 def stimulus_feature(stim, tier, fs, cache):
-    """Envelope ('low') or half-wave-rectified waveform ('hf') at fs, cached across subjects."""
-    if tier == "hf" and stim.feature_name != "audio":
-        return None
+    """
+    Envelope ('low') or high-rate feature ('hf') at fs, cached across subjects. For 'hf': the half-wave-rectified
+    waveform from audio, or a shipped envelope sampled at fs or above (None below: no content in the hf bands).
+    """
     key = (stim.modality, stim.name, stim.feature_name, tier, fs)
     if key not in cache:
         data = stim.data_fn()
+        if tier == "hf" and stim.feature_name != "audio" and data["fs"] < fs:
+            cache[key] = None
+            return None
         steps = [ResampleStimulus(fs)]
         if stim.feature_name == "audio":
             steps.insert(0, HilbertEnvelope() if tier == "low" else HalfWaveRectify())

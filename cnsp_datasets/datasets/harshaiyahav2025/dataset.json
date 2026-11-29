@@ -1,0 +1,26 @@
+{
+  "name": "harshaiyahav2025",
+  "title": "Har-shai Yahav et al. (2025, eNeuro) EEG (BioSemi 64 ch, CND, preprocessed 1-20 Hz at 100 Hz): attend an audiovisual lecture, ignore a competing audio-only lecture; envelopes only",
+  "visibility": "public",
+  "downloads": {
+    "harshaiyahav2025": {
+      "source": "osf",
+      "identifiers": [
+        "bzean"
+      ],
+      "description": "Har-Shai Yahav et al. (2025) dataset",
+      "url": "https://osf.io/bzean/"
+    }
+  },
+  "paper": {
+    "url": "https://www.eneuro.org/content/12/6/ENEURO.0132-24.2025"
+  },
+  "modality": "EEG",
+  "system": "BioSemi (64 ch)",
+  "stimuli": "competing speakers",
+  "alignment_quality": "medium",
+  "validation_tier": "low",
+  "participants": 23,
+  "listening_hours": 6.6,
+  "task": "competing_speakers"
+}

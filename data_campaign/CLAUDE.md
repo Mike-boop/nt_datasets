@@ -22,8 +22,9 @@ As needed:
 - **Branches.**
   - `main`: public, reviewed datasets plus all infrastructure (docs, `.claude/`, `data_campaign/`).
   - `dev`: main + new and experimental datasets.
-  - `internal`: main + non-public datasets.
-  - Infrastructure changes go on `main` first and are then merged into `dev`/`internal`.
+  - Non-public datasets are not on any branch here: they live in the private repo `/home/gu08wuvu/cnsp_datasets_fau`
+    (found through `CNSP_DATASET_PACKAGES=cnsp_datasets_fau.datasets`).
+  - Infrastructure changes go on `main` first and are then merged into `dev`.
   - After a merge, check that the branch-only datasets survived: git rename detection once silently deleted
     `jehn2024`.
 - **Scratch.** `/data_storage/gu08wuvu/datasets/tmp/review/<dataset>/` (`download/`, `standardised/`, `validation/`,
