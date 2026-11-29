@@ -198,7 +198,7 @@ is not measurable. Only the adults support the grade: with the envelope-derivati
 fuglsang2018 within -40 ms (1-2 samples at 50 Hz). The dataset is not excluded (the infant data as published is its
 value).
 
-## Investigation 2026-11-29 (BAD-FIT; the review folder, `tmp/review/diliberto2023/investigation/report.md`)
+## Investigation 2026-11-29 (BAD-FIT; full report `investigation/report.md`)
 Data: 50 Hz, 0.1-8 Hz, repetition-averaged, per age group; reference fuglsang2018 0.5-8 Hz TRF, channels paired by
 position. No adaptor bug found.
 - **Infants (4/7/11 mo): weak and not stimulus-specific.** CV r 0.007-0.008 (64-74% of infants > 0). Mapping test:
@@ -221,3 +221,11 @@ position. No adaptor bug found.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - BaseAdaptor only (no other change).
+
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). The authors' repetition-averaged 50 Hz epochs are kept as shipped (no trigger
+information). The infant data neither confirm nor refute the onsets (weak, not stimulus-specific tracking; TRF inside
+the null band; matches spanning ±300 ms); the adults' envelope-derivative TRF matches fuglsang2018 within -40 ms [-40,
+-20]. Drift is not measurable. No correction; grade medium on the adults' evidence (user; the investigation suggested
+`none`).

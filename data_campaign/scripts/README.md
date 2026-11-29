@@ -18,3 +18,6 @@ Reusable analysis scripts for the per-dataset workflow (`../WORKFLOW.md`), copie
 | `data_size.py [folders]` | participants and hours per participant, from the stimuli |
 
 One-off, per-dataset scripts stay in `tmp/review/scripts/`.
+
+`investigation/`: the analyses behind the investigation reports (WORKFLOW 6b), parameterised (scratch root from env
+`CNSP_REVIEW`), plus the scripts of the 2026-11-28/29 investigations moved from `tmp/review/scripts/`; README there.

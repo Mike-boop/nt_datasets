@@ -202,7 +202,7 @@ attended > ignored p 0.008, backward lag sweep peaking at 0); no correction appl
   position 5 is above 6, is confirmed by ds004015's shipped layout, holtze2021 notes 17). Good for plotting, rough
   topographies and neighbour logic, not for source modelling. Takes effect at the next standardisation.
 
-## Investigation 2026-11-28/29 (the review folder, `tmp/review/zhang2025/investigation/report.md`)
+## Investigation 2026-11-28/29 (full report `investigation/report.md`)
 - **No offset.** The group r-vs-shift peaks at 0 ms (CI -203..+172 ms), like fuglsang2018; the shipped GFP peak is at
   156 ms, as fuglsang's (a +96 ms shift would put it at ~60 ms). Per-subject peaks are noise (median +80 ms, IQR
   -159..+346). The validator's +96 ms is a GFP-template artefact at low SNR. Resolution ~+-200 ms.
@@ -215,3 +215,10 @@ attended > ignored p 0.008, backward lag sweep peaking at 0); no correction appl
   (26%, 0.5 h).
 - Conclusion (user: grade stays medium): keep the shipped timing, no correction; too little signal per subject, not
   misalignment, so no exclusion on timing grounds. Validating with the mixture envelope is an option.
+
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). The trial → raw-recording mapping was rebuilt from the EEG (3287 trials; best r
+median 0.51 vs runner-up ≤ 0.19); the onset is the authors' cut, 1.023 s after the screen photodiode. No offset
+(r-vs-shift peak 0 ms, CI -203..+172; GFP peak 156 ms as fuglsang2018's); the low scores are weak ear-EEG signal, not
+misalignment. No correction; grade medium.
