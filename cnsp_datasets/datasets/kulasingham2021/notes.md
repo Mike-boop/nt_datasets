@@ -233,6 +233,15 @@ re-referencing (MEG), attended stream as the stimulus (`--first-attended`). Only
 Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **medium**: Authors' 200 Hz epochs cut 18 s before the end pulse; t=0 supported by evoked onset responses; TRF rise from -40 ms attributed to stimulus periodicity; low tier.
 
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). R2522's block order is female-first, not male-first as the readme says: "yes"
+presses hit 3/4 deviants under female-first, none under male-first (Fisher p 0.008 vs 1.0), and the decoder prefers
+female-first (+0.023 single, +0.022 cocktail) while the same swap lowers r in 22/22 / 21/22 correctly listed
+subjects. The adaptor uses female-first for R2522 (`ORDER_FROM_DATA`). Timing as shipped: evoked onset ~30 ms after
+t = 0 and an offset response at 18 s; lag sweeps are aliased by the 370 ms word period. Run 2: low tier, 22/22. Scripts:
+`data_campaign/scripts/investigation/kulasingham2021_*.py`. Grade medium.
+
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - Adaptor on `BaseAdaptor`; stimulus wavs read with soundfile through `simon_base.read_wav` (`iohelpers.read_wav`):
   float32 in [-1, 1), any PCM width; the same values as before for the shipped int16 wavs (also for `mix_gain`);
