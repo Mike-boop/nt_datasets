@@ -55,7 +55,12 @@ def _lookup(name: str, env_var: str, fname: str, secret: bool) -> str | None:
     if value:
         return value
     for path in _candidates(env_var, fname):
-        if path.is_file():
+        try:
+            exists = path.is_file()
+        except OSError as e:  # e.g. a network home that is briefly unreadable: fall back to the next file
+            log.warning("cannot read %s (%s); trying the next location", path, e.strerror)
+            continue
+        if exists:
             entries = _read_json(path, warn_permissions=secret)
             for key in [name, *LEGACY_KEYS.get(name, [])]:
                 if entries.get(key):
