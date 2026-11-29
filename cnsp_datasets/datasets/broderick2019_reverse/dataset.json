@@ -1,0 +1,18 @@
+{
+  "name": "broderick2019_reverse",
+  "title": "Broderick et al. (2019) Natural Speech - Reverse dataset",
+  "visibility": "public",
+  "downloads": {},
+  "paper": {
+    "url": "https://www.sciencedirect.com/science/article/pii/S0960982218301465"
+  },
+  "modality": "EEG",
+  "system": "BioSemi ActiveTwo (128 ch + 2 mastoids)",
+  "stimuli": "reversed speech",
+  "alignment_quality": "medium",
+  "validation_tier": null,
+  "task": "reversed_speech",
+  "notes": "Same Dryad package and ds004408 audio as broderick2019_natural: fetch its keys broderick2019_natural and broderick2019_natural_audio into one download dir and standardise this dataset from that dir.",
+  "participants": 10,
+  "listening_hours": 10.0
+}
