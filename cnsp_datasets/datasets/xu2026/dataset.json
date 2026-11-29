@@ -1,0 +1,32 @@
+{
+  "name": "xu2026",
+  "title": "Xu et al. (2026) USTC brain-assisted speech enhancement dataset: dichotic Mandarin two-talker auditory attention EEG (Neuroscan SynAmps 64 ch, 1000 Hz, 18 subjects x 20 trials)",
+  "visibility": "public",
+  "downloads": {
+    "xu2026": {
+      "source": "zenodo",
+      "identifiers": [
+        "10.5281/zenodo.18366436"
+      ],
+      "description": "Brain-Assisted Speech Enhancement Dataset and code USTC: USTCdataset.zip (raw Curry 8 EEG of 18 subjects, 80 stimulus wavs, trial table group1.xlsx; 14.9 GB); the authors' code zip is not needed",
+      "url": "https://zenodo.org/records/18366436",
+      "include": [
+        "USTCdataset.zip"
+      ]
+    }
+  },
+  "paper": {
+    "citation": "Xu Q, Zhang J, Sun M, Liang H, Li X, Zhang Y, Ling Z (2026). Analysis of Brain-Assisted Speech Enhancement Models Incorporating Auditory Attention Decoding. IEEE/ACM Transactions on Audio, Speech, and Language Processing 34:3073-3086",
+    "url": "https://ieeexplore.ieee.org/document/11540442"
+  },
+  "licence": "CC-BY-4.0",
+  "modality": "EEG",
+  "system": "Neuroscan SynAmps (Curry 8, Quik-Cap 64 incl. M1/M2 + HEO/VEO/EKG/EMG), 1000 Hz",
+  "stimuli": "competing speakers",
+  "alignment_quality": "medium",
+  "validation_tier": "none",
+  "participants": 18,
+  "listening_hours": 12.0,
+  "task": "competing_speakers",
+  "notes": "Raw DC-coupled 1 kHz EEG (the README's 128 Hz ICA data are not shipped). 4 trials the authors exclude (repeated wav pairs) are kept and flagged (authors_excluded); 356 trials / 11.87 h without them."
+}
