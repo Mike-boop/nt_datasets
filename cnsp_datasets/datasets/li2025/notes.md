@@ -469,3 +469,12 @@ MEG).
   change to the onsets or the drift.
 - Bads: iohelpers.mark_bads adds the adaptor's list to any bads stored in the shipped fif (the old code replaced
   them); the second pass should check whether the fifs carry their own bads.
+
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). One trigger at sample 0 (video start), no audio copy: the sound starts 0.39-1.26 s
+later, estimated per subject from the MEG (template match to group A's corrected TRF; LOSO and held-out checks;
+fallbacks sub-37/40, ambiguous sub-33/39/47/53/55), plus a pooled Theil-Sen drift of -16.7 ppm (CI -27.4..-9.5), both
+applied by default (`onset="group"`/`"none"`, `drift_ppm=0` undo them). TRF peaks 94 / 78 ms after correction; run-2
+offset against the hardware-aligned MEG template schueller2024 -14 ms (CI -36..+1). Open: the run-2 validator's
+within-trial drift on the corrected data (-92 ppm, noisy). Grade poor.
