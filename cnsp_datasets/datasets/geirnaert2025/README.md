@@ -25,7 +25,11 @@ with two amplifiers.
   - `ear-eeg/` (ear amplifier): 12 dry in-ear electrodes `EL{A,B,C,E,I,T}` / `ER{A,B,C,E,I,T}` (A/B/C concha,
     E/I canal, T tragus) and 19 wet around-ear electrodes `cEL1-9` / `cER1-10` (C-shaped arrays like cEEGrids,
     1 = top), all `eeg`; `Fp1-cr` (`misc`), a frontal scalp electrode at the same site as the scalp amplifier's
-    Fp1 (sub-04: Fp2). No positions.
+    Fp1 (sub-04: Fp2). Template positions for the 31 ear electrodes (approximate, nothing digitised): the in-ear
+    sites around the ear canal of MNE's `standard_1005` head (+-5-10 mm) and the arrays digitised from the paper's
+    photo around the pinnae (+-10-15 mm); none for `Fp1-cr` (`misc`) and no reference row (common amplifier
+    reference). In `electrodes.tsv`, `coordsystem.json` (`CnspPositionSource` "template") and the BrainVision
+    header; files standardised before 2026-11-28 have none.
   - Each amplifier keeps its own common reference (not a recorded channel); shared ground at CPz. Re-reference
     before use (e.g. average of the scalp channels; for ear-EEG the authors used the average of the ear channels
     without Fp1-cr). The shared electrode lets you put both systems on one reference.

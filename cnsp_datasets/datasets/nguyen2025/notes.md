@@ -65,7 +65,8 @@ Two P4 rows end before they start (`-` in
   the scalp) and its 100-450 Hz noise correlates more with the ear channels (median r 0.27 vs 0.18;
   `chan_stats.py`). Direction unknown -> `EOG`.
 - Positions: `electrodes.tsv` is the same spherical template (r = 0.095 m, CapTrak) for every participant; the ear
-  rows copy M1/M2. Template set on the scalp file only.
+  rows copy M1/M2 (placeholders, not used). Scalp file: that template. Ear file: template in-ear positions since
+  2026-11-28 (section "Template ear positions").
 - Output: ns_type `eeg` = the 32 scalp channels (M1/M2 as `misc`); ns_type `ear-eeg` = 12 in-ear + EOG + cRef.
   Fpz / cRef kept (the reference, all zeros) and listed in `info['bads']`.
 - Bad channels (`bads.json`, `bads_rule.py` on `chan_stats.py`, union over P3 and P4 per amplifier): railing
@@ -190,3 +191,27 @@ sweeps (scalp and in-ear) peak at 0 ms; inter-amplifier steps of ~10-16 ms in 8 
 - 11.3 -> 12.0 h: listening_hours counts the summed trial durations once (one montage), as for the other datasets
   (scalp and ear files are the same listening time). 11.3 h was the attended speech alone; the trials (blocks) are
   12.0 h (section 8; run-2 files 24.1 h = 2 montages x 12.05 h).
+
+## Template ear positions (2026-11-28, user decision)
+- Proposal `tmp/review/nguyen2025/montage_proposal/` approved by the user (2026-11-28); built into the adaptor
+  (`ear_montage`), ear file only.
+- Frame and construction shared by the ear-EEG datasets (`cnsp_datasets/standardise/ear_templates.py`): MNE head
+  coordinates of `standard_1005` (fsaverage fiducials LPA (-82.5, 0, 0), RPA (82.5, 0, 0), nasion (0, 114, 0) mm).
+  In-ear sites are offsets (anterior a, superior s, medial m; mm) from the tragal fiducial; the ear-canal point
+  (a -10, s -5, m 8 = (-74.5, -10, -5) mm left) is thornton2025's.
+- In-ear sites (Kidmose et al. 2013 letters; `ear_templates.KIDMOSE_MM`, left ear in mm; right: x mirrored):
+  A cymba conchae, anterior-superior (-80.5, -12, 12); B concha, posterior-superior (-82.5, -24, 8); C cavum
+  conchae, posterior-inferior (-81.5, -20, -8); T tragus (-79.5, -5, -5); E canal, posterior-superior wall
+  (-74.5, -13, -3); I canal, anterior-inferior wall (-74.5, -7, -7). E/I are 3 mm (a) and 2 mm (s) either side of
+  the canal point. Read from the paper's figure and the Kidmose letters; the earpieces are individual, and sites in
+  one ear are only 6-15 mm apart, so a mix-up costs little.
+- `cRef` (the ear amplifier's reference, an all-zero channel in bads) at standard_1005 **Fpz** (-1.3, 119.1, 32.9) mm,
+  the site of the combined electrode. It is a channel, so its own `electrodes.tsv` row is the reference location; no
+  separate `cnsp_role` reference row is added (it would duplicate the name). `EOG` (placement undocumented) has no
+  position.
+- The scalp file's shipped CapTrak sphere (r = 95 mm) is a different head model from this fsaverage frame: plotting
+  scalp and ear files together mixes the two.
+- Written by the sink: BrainVision `[Coordinates]`, `electrodes.tsv`, `coordsystem.json` (fiducials,
+  `CnspPositionSource` "template", the provenance `positions` text as `CnspPositionNote`). Accuracy: a template,
+  +-5-10 mm in the ear, +-10-15 mm for around-ear arrays; fine for plotting, rough topographies and neighbour logic,
+  not for source modelling. Scalp file unchanged. Takes effect at the next standardisation.

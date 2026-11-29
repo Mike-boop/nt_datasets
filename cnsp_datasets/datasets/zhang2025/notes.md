@@ -67,7 +67,8 @@ the authors are not released (~200 GB, on request).
 ## 5. Neural data
 - OpenBCI Cyton + Daisy, 16 channels at 125 Hz: two cEEGrids, 8 electrodes per ear: R1 R2 R3 R4 R7 R8 R9 R10
   L10 L9 L8 L7 L4 L3 L2 L1 (same order in every trial's metadata; checked). Raw uV -> V. **Original reference**:
-  an unused electrode of the left cEEGrid (OpenBCI SRB); ground on the cEEGrid too (paper Fig. 1a). No EOG/ECG,
+  L6, the lower of the two spine electrodes of the left cEEGrid (OpenBCI SRB); ground R6 (paper Fig. 1a); L5/R5
+  unused. Template positions since 2026-11-28 (section "Template positions"). No EOG/ECG,
   no audio channel. Amplitudes plausible (1-40 Hz robust SD median 6.6 uV, 5-95% 3.6-10.8 uV).
 - Trials: 30 s = 3750 samples from the authors' cut (section 6), native 125 Hz, not resampled.
 - **Bad channels** (`bads.py` -> `bads.json`, the chen2026 rule: 1-40 Hz SD > 5x or < 1/5 of the channel median in
@@ -179,3 +180,24 @@ attended > ignored p 0.008, backward lag sweep peaking at 0); no correction appl
   cross-correlation) and make_mapping.py moved to `alignment/` (`python -m
   cnsp_datasets.datasets.zhang2025.alignment.make_mapping`); bads.json/bads.py stay. Wavs read with iohelpers.read_wav
   (float32 as before, mono checked); bads via iohelpers.mark_bads (strict).
+
+## Template positions (2026-11-28, user decision)
+- No positions are shipped or digitised. The user approved template positions (proposal
+  `tmp/review/zhang2025/montage_proposal/`, 2026-11-28); the adaptor sets them on every trial (`template_montage`).
+- Shared construction (`cnsp_datasets/standardise/ear_templates.py`, also used by geirnaert2025, nguyen2025,
+  holtze2021, fuglsang2020; thornton2025's canal point is the same): MNE head coordinates of `standard_1005`
+  (fsaverage fiducials LPA (-82.5, 0, 0), RPA (82.5, 0, 0), nasion (0, 114, 0) mm).
+- cEEGrid template (`ear_templates.ceegrid`): the ten electrode centres of the grid in Fig. 1a of the paper, digitised in
+  pixels, scaled to a 65 mm height (width then 41 mm; the real grid size was not available), placed with the two free
+  ends (positions 1 and 10) at y = -2 mm (front of the pinna's root) and the vertical centre at z = +5 mm, and
+  projected onto the fsaverage scalp by a ray along x. Numbering: 1 = upper free end, 2-3 over the top, 4 upper back,
+  5-6 on the spine, 7 lower back, 8-9 along the bottom, 10 = lower free end; the right grid is the mirror image. The
+  channel `L<k>` / `R<k>` is grid position k. Examples (mm): L1 (-84.0, -2.0, 23.0), L6 (-68.6, -43.2, -1.2),
+  L10 (-77.4, -2.0, -13.0), R1 (82.1, -2.0, 23.0); neighbour spacing 12-21 mm.
+- Reference L6 is stored as MNE's EEG reference position (`loc[3:6]`, montage entry `REF`): electrodes.tsv row
+  `L6` with `cnsp_role` reference; provenance `reference` "L6", `ground` "R6" (no ground row: the format has none).
+- Written by the sink: BrainVision `[Coordinates]`, `electrodes.tsv`, `coordsystem.json` (fiducials,
+  `CnspPositionSource` "template", the provenance `positions` text as `CnspPositionNote`).
+- Accuracy: +-10-15 mm (grid size and placement vary with the ear; the 4a/4b order of the standard naming, i.e. that
+  position 5 is above 6, is confirmed by ds004015's shipped layout, holtze2021 notes 17). Good for plotting, rough
+  topographies and neighbour logic, not for source modelling. Takes effect at the next standardisation.

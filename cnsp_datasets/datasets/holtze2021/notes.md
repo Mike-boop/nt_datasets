@@ -351,7 +351,8 @@ Evidence in `/data_storage/gu08wuvu/datasets/tmp/review/holtze2021/{validation,d
   them as `eeg`); uV in the files -> V. 500 Hz (no resampling). Original reference R04b kept.
 - Large DC offsets (|x| ~ 9 mV mean per channel; SMARTING is DC-coupled; the sidecar's 0.0159 Hz high-pass is the
   cap's): `info["highpass"]` left at 0. 1-40 Hz SD 4-10 uV per channel (median per subject 4.1-9.6 uV).
-- Positions: template, from the EEGLAB file (= `electrodes.tsv`, "Other"/EEGLAB unit sphere).
+- Positions: the shipped ones are the EEGLAB cEEGrid plugin's schematic sphere (not anatomical); replaced by the
+  cEEGrid template since 2026-11-28 (section 17).
 - **Bads** (`ceegrid_bads.py`, `figures/ceegrid_channel_sd.png`): per block, flat (1-40 Hz SD < 0.5 uV) or SD > 5x the
   subject's median: sub-002 R05 (flat, all blocks), sub-010 R04 + R05 (flat, all), sub-018 R05 (b1, b3), R07 (b2-b4),
   sub-020 R05 (b1), sub-028 R07 + L02 (b3), sub-029 R01 (b5), sub-031 L03 (all), sub-032 R05 + R04 + L04b + L03 (b3),
@@ -444,3 +445,29 @@ correction); cEEGrid: carried onto the scalp timeline by cross-correlating the c
   files are produced; an explicit `ceegrid_dir` that does not exist still raises.
 - cEEGrid bads through `iohelpers.mark_bads` (strict). Wavs through `iohelpers.read_wav` (channel 0 / 1 of the
   stereo block wav, int16 / 32768 as before); onset envelopes are float32 (were float64).
+
+## 17. cEEGrid template positions (2026-11-28, user decision)
+- Check of the shipped positions (`tmp/review/holtze2021/montage_check/`, `montage_proposal_v2/{proposal.md,
+  positions.png, comparison.tsv}`; only the sidecars and one `.set` header fetched from OpenNeuro S3): the 36
+  `electrodes.tsv` are identical, unit sphere, EEGLAB axes; `coordsystem.json` "Other"/"EEGLAB" (units "mm", wrong);
+  the `.set` chanlocs carry `chaninfo.filename` `...\ceegridplugin-redesign-LB\elec_cEEGrid.elp`, i.e. the cEEGrid
+  EEGLAB plugin's **schematic** layout. MNE reads it onto a 100 mm sphere with fiducials at +-100 mm.
+- Not plausible as anatomy: the ring is centred on the tragus in y and ~30 mm below it (after rescaling to
+  LPA/RPA +-82.5 mm), its front electrodes 18-25 mm anterior of the tragus (cheek / jaw), a 61 x 63 mm circle; a real
+  cEEGrid sits behind the pinna. Median distance to the template 41 mm (35-49 mm). The frame is not tied to
+  fiducials, so it cannot be combined with other files either.
+- It does confirm the electrode **order** around the grid: 01 upper front, 02-03 over the top, 04 upper back, 04a above
+  04b on the back, 05 lower back, 06-07 along the bottom, 08 lower front, opening anterior. Hence the mapping onto
+  the cEEGrid template's positions 1-10: `01 02 03 04 04a 04b 05 06 07 08` (`GRID_POSITION`); R04a (ground) and
+  R04b (reference) are the right grid's spine electrodes.
+- Built in (user, 2026-11-28; `grid_montage`): the cEEGrid template shared with zhang2025
+  (`cnsp_datasets/standardise/ear_templates.py`, zhang2025 notes "Template positions": Zhang et al. 2025 Fig. 1a
+  digitised, 65 x 41 mm, free ends at y = -2 mm, centre z = +5 mm, projected onto the fsaverage scalp), in MNE head
+  coordinates of standard_1005 (fsaverage fiducials). E.g. L01 (-84.0, -2.0, 23.0), L04b (-68.6, -43.2, -1.2),
+  R04b (67.0, -43.2, -1.2) mm. R04b is the EEG reference position (`electrodes.tsv` row with `cnsp_role` reference);
+  the ground R04a has no row. Accuracy +-10-15 mm. Provenance `positions` starts with "template"
+  (`CnspPositionSource` "template").
+- Scalp file (ds003516) unchanged: its shipped EEGLAB template positions (`elec_64ch_original.elp`).
+- Real-data check (sub-016 block 1, shipped onsets, through `_GridSource.record`, the sink and
+  `reader.load_neural`): 18 channels + the R04b reference row in `electrodes.tsv`, positions read back exactly
+  (`tmp/review/scripts/montage_proposals/holtze_real_check.py`). Takes effect at the next standardisation.

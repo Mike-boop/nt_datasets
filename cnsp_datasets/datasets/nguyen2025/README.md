@@ -22,7 +22,11 @@ balanced (left/right).
   - `eeg/` (scalp amplifier): 30 scalp 10-20 channels (`eeg`; T7/T8/P7/P8 are named `T7-T3` etc. as shipped;
     template positions from the release), mastoids `M1`/`M2` (`misc`), and `Fpz`, the reference (all zeros).
   - `ear-eeg/` (ear amplifier): 12 in-ear electrodes `EL{A,B,C,E,I,T}` / `ER{A,B,C,E,I,T}` (individual earpieces,
-    IrO2), `EOG` (`eog`; placement undocumented) and `cRef`, the reference (all zeros). No positions.
+    IrO2), `EOG` (`eog`; placement undocumented) and `cRef`, the reference (all zeros). Template positions
+    (approximate, +-5-10 mm; nothing digitised): the six Kidmose sites per ear (concha A/B/C, tragus T, canal E/I)
+    around the ear canal of MNE's `standard_1005` head, and `cRef` at Fpz; `EOG` has none. In `electrodes.tsv`,
+    `coordsystem.json` (`CnspPositionSource` "template") and the BrainVision header; files standardised before
+    2026-11-28 have none.
   - Each amplifier was re-referenced by the authors to its half of one combined Ag/AgCl + IrO2 electrode at Fpz, so
     both files share the same reference site. `Fpz` and `cRef` are kept as zero channels and listed in `bads`.
     Re-reference before use (the authors: average of the scalp channels, and of each ear's channels).
