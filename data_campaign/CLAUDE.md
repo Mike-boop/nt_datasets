@@ -49,6 +49,10 @@ As needed:
   Examples: li2025, chen2026, chen2023's drift. Hardware-derived corrections are always on by default.
 - **Storage.** `tmp` stays under 1 TB. Up to 2 TB only for data already scheduled for deletion, and only with the
   user's sign-off.
+  - Standing permission (user, 2026-11-28): to meet the budget, delete without asking (1) the raw downloads in
+    `tmp` (never the user's copies outside `tmp`), then (2) the standardised copies of the most trusted datasets
+    (grade `good`, clean run-2 validation). Keep the copies of anomalous datasets. Log each deletion (path, size,
+    date) in `HANDOVER.md` and the dataset's STATUS row. Any other deletion needs the user.
 - **Zenodo** (promised to its moderators):
   - at most 3 concurrent downloads and 1-2 datasets per day;
   - log each one with its date in `data_campaign/HANDOVER.md`;
