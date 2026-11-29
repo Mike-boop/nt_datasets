@@ -15,8 +15,14 @@
 
 ## What is provided
 - **EEG:** two cEEGrids (8 electrodes per ear: R1 R2 R3 R4 R7 R8 R9 R10 L10 L9 L8 L7 L4 L3 L2 L1), OpenBCI
-  Cyton + Daisy, **raw** data at the native **125 Hz** (not resampled), volts. Original reference: an unused
-  left-ear cEEGrid electrode. No EOG, ECG or audio channels. Bad (mostly dead) channels per participant in
+  Cyton + Daisy, **raw** data at the native **125 Hz** (not resampled), volts. Original reference: `L6`, the lower
+  spine electrode of the left grid (ground `R6`; `L5`/`R5` unused). No EOG, ECG or audio channels.
+- **Positions: template, approximate.** Nothing was digitised. Channel `L<k>`/`R<k>` sits at position k of a
+  cEEGrid template (the grid of the paper's Fig. 1a, 65 x 41 mm, behind the pinna, projected onto MNE's fsaverage
+  scalp) in MNE head coordinates of `standard_1005`; the reference `L6` is the `reference` row of `electrodes.tsv`
+  and the EEG reference position. Also in the BrainVision `[Coordinates]` and `coordsystem.json`
+  (`CnspPositionSource` "template", fiducials). Expect +-10-15 mm: fine for plotting and neighbour logic, not for
+  source modelling. Files standardised before 2026-11-28 have no positions. Bad (mostly dead) channels per participant in
   `info['bads']` (18 channels in 15 participants; `bads.json`); exclude them yourself, `raw.pick("eeg")` keeps them.
   sub-002 and sub-003 carry strong 50-Hz noise on all channels.
 - **Trials:** subject and trial numbers are the authors' shipped ids (`dataset-001-subject-SSS-trial-TTT`); gaps

@@ -12,6 +12,7 @@ from mne.io import BaseRaw
 from pymatreader import read_mat
 
 from cnsp_datasets.datasets.zhang2025.trialinfo import read_trial_info, stem
+from cnsp_datasets.standardise import ear_templates
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
 from cnsp_datasets.standardise.iohelpers import mark_bads, read_wav
 from cnsp_datasets.standardise.provenance import provenance
@@ -21,6 +22,10 @@ FS, N = 125, 3750  # 30-s trials at 125 Hz
 MAPPING = os.path.join(os.path.dirname(__file__), "alignment", "mapping.csv")  # alignment/make_mapping.py
 BADS_JSON = os.path.join(os.path.dirname(__file__), "bads.json")
 CHANNELS = ["R1", "R2", "R3", "R4", "R7", "R8", "R9", "R10", "L10", "L9", "L8", "L7", "L4", "L3", "L2", "L1"]
+REFERENCE, GROUND = "L6", "R6"  # cEEGrid position 6 (spine, lower) of each grid; L5/R5 unused (paper Fig. 1a)
+# Template positions (user, 2026-11-28): the cEEGrid template of ear_templates (notes.md "Template positions")
+POSITIONS = ear_templates.positions_note("cEEGrid template from Zhang et al. 2025 Fig. 1a, 65 x 41 mm behind the "
+                                         "pinna; reference L6 at its grid position")
 TASKS = {1: "sustained", 2: "cued-switch", 3: "free-switch", 4: "stop-attending", 5: "switch-to-new",
          6: "switch-on-silence", 7: "ignore-new"}
 # Event times (s from trial onset) as annotations: the switch cue (tasks 2-4), the onset of the third talker
@@ -28,7 +33,8 @@ TASKS = {1: "sustained", 2: "cued-switch", 3: "free-switch", 4: "stop-attending"
 EVENTS = {"switch_time": "switch_cue", "interfere_time": "interferer_onset"}
 TRIGGER = ("hardware (screen photodiode, separate LSL stream; the authors' cut lies a fixed 1.02 s after its first "
            "rise, paper II.A/C); sound latency relative to the flash unknown (no audio copy)")
-NOTES = ("Raw OpenBCI EEG (uV -> V), original reference (unused left-ear cEEGrid electrode). Trial = the 30-s segment "
+NOTES = ("Raw OpenBCI EEG (uV -> V), original reference (L6, the lower spine electrode of the left cEEGrid, on "
+         "OpenBCI SRB; ground R6). Template cEEGrid positions (not digitised). Trial = the 30-s segment "
          "of the trialinfo recording that the authors cut for their shipped (preprocessed) trial, located by EEG "
          "cross-correlation (mapping.csv); that cut lies 1.02 s (IQR 1.01-1.03 s) after the first photodiode rise "
          "(paper II.C: cut at the trigger). Stimuli are the dry 30-s wavs played from the loudspeakers (attended "
@@ -85,8 +91,8 @@ class Zhang2025Adaptor(BaseAdaptor):
                 speaker_directions_deg=[float(dirs[i]) for i in order], attended_direction_deg=float(dirs[att]),
                 switch_to=switch_to, events_s=events, label_per_second=[int(v) for v in meta["label"]],
                 source_file=row["file"], source_start_sample=int(row["start"]), match_r=float(row["r"]),
-                units_as_shipped="µV (OpenBCI); scaled to V", reference="unused left-ear cEEGrid electrode (OpenBCI "
-                "SRB)", external_sensors={})
+                units_as_shipped="µV (OpenBCI); scaled to V", reference=REFERENCE, ground=GROUND,
+                external_sensors={}, positions=POSITIONS)
             yield TrialRecord(
                 subject=sub, session=1, trial=trial, condition=f"task{task}-{TASKS[task]}", ns_type="eeg",
                 stimulus=[StimulusRecord("audio", s, _audio_loader(os.path.join(self.root, "stimuli", f"{s}.wav")),
@@ -111,11 +117,18 @@ def _eeg_loader(mat: str, start: int, bads: list[str], events: dict, description
         if eeg.shape[1] != N:
             raise ValueError(f"{mat}: only {eeg.shape[1]} samples from {start}")
         raw = mne.io.RawArray(eeg, mne.create_info(CHANNELS, FS, "eeg"), verbose="ERROR")
+        raw.set_montage(template_montage(), verbose="ERROR")
         mark_bads(raw, bads)
         raw.set_annotations(mne.Annotations(list(events.values()), 0.0, list(events)))
         raw.info["description"] = description
         return raw
     return _loader
+
+
+def template_montage() -> mne.channels.DigMontage:
+    """cEEGrid template positions of the 16 channels (`L<k>`/`R<k>` = grid position k), reference L6."""
+    pos = {f"{side[0].upper()}{k}": p for side in ("left", "right") for k, p in ear_templates.ceegrid(side).items()}
+    return ear_templates.montage({c: pos[c] for c in CHANNELS}, ref=pos[REFERENCE])
 
 
 def _audio_loader(path: str) -> Callable[[], dict]:

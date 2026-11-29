@@ -31,7 +31,10 @@ half the female talker. In-ear EEG: 19 participants (9 hi, 10 nh), 13.0 h. Ages 
     `VEOG_L_low`, `HEOG_L`, `VEOG_L_high`, `VEOG_R_low`, `HEOG_R`, `VEOG_R_high` (type `eog`);
   - participants with in-ear EEG: `VEOG_L_low` and `HEOG_L` only (no mastoids).
 - **In-ear EEG (`ear-eeg`, 19 participants):** `EL1-3` (left ear) and `ER1-3` (right ear), same trials, onsets and
-  stimuli as the scalp file, no positions.
+  stimuli as the scalp file. Template positions (approximate; nothing about the earpieces is documented): each ear's
+  three electrodes on a 3 mm ring around the ear canal of MNE's `standard_1005` head, in an arbitrary order, so treat
+  them as one site per ear. In `electrodes.tsv`, `coordsystem.json` (`CnspPositionSource` "template") and the
+  BrainVision header; files standardised before 2026-11-28 have none.
 - **Bad channels** are kept and listed in `info['bads']` (flat or high-frequency-noisy channels, e.g. a recurring
   P2/PO4/POz fault; see `notes.md` 5b). `pick("eeg")` keeps them: exclude `info['bads']` yourself.
 - **Stimuli** (`audio` modality, 512 Hz, one channel; `feature_name` says which feature):

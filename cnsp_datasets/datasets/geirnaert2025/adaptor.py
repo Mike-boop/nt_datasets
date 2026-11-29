@@ -7,6 +7,7 @@ from typing import Callable, Iterable
 import mne
 from mne.io import BaseRaw
 
+from cnsp_datasets.standardise import ear_templates
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
 from cnsp_datasets.standardise.iohelpers import mark_bads, read_wav
 from cnsp_datasets.standardise.provenance import provenance
@@ -14,8 +15,20 @@ from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 TASK = "selectiveAttention"
 PRELISTEN_S = 5.0  # the wavs start with the 5 s prelisten; the EEG epoch starts at the trigger after it (notes 3)
-# ns_type -> (channels of that amplifier in the .set, montage, external sensors)
-SYSTEMS = {"eeg": (slice(0, 32), "standard_1020", ["M1", "M2"]), "ear-eeg": (slice(32, 64), None, ["Fp1-cr"])}
+# ns_type -> (channels of that amplifier in the .set, montage (MNE name, or a function returning one), external
+# sensors)
+SYSTEMS = {"eeg": (slice(0, 32), "standard_1020", ["M1", "M2"]),
+           "ear-eeg": (slice(32, 64), lambda: ear_montage(), ["Fp1-cr"])}
+# Around-ear array (paper Fig. 2b photo; left array seen from the left, pixel u = posterior, v = down): 10 positions,
+# 1 = upper free end over the top and down the back to 10 = lower free end; left 10 is Fp1-cr's port, hence cEL1-9
+ARRAY_PX = {1: (185, 270), 2: (280, 160), 3: (428, 160), 4: (520, 270), 5: (570, 405), 6: (560, 550),
+            7: (478, 688), 8: (378, 775), 9: (222, 750), 10: (160, 605)}
+ARRAY_GEOMETRY = {"height_mm": 70.0, "front_y_mm": 6.0, "centre_z_mm": 4.0}  # assumed (template)
+# Template positions (user, 2026-11-28; notes.md "Template ear positions"): in-ear sites and the around-ear
+# arrays; Fp1-cr (misc) and the amplifier's common reference (not a channel) have none
+EAR_POSITIONS = ear_templates.positions_note(
+    "in-ear Kidmose sites A, B, C, T, E, I around the ear canal; around-ear arrays from the paper's Fig. 2b, "
+    "70 x 47 mm around the pinna; none for Fp1-cr (misc, at Fp1 / sub-04 Fp2) and the common reference")
 MISC = ("M1", "M2", "Fp1-cr")  # mastoids; shared frontal electrode of the ear amplifier (Fp2 for sub-04)
 # per subject and amplifier (notes 5): flat (1-40 Hz SD < 0.5 uV), railing (> 1 mV) or > 10x its group's median SD
 # after a median re-reference, in any trial (union over trials)
@@ -92,7 +105,7 @@ class Geirnaert2025Adaptor(BaseAdaptor):
                         amplifier_steps=AMP_STEPS.get((sub, trial)),
                         amplifier_sync_assessable=(sub, trial) not in AMP_UNASSESSABLE,
                         external_sensors=external, units_as_shipped="uV (EEGLAB .set), read into V",
-                        positions="template (standard_1020)" if montage else "none",
+                        positions="template (standard_1020)" if ns_type == "eeg" else EAR_POSITIONS,
                     )
                     yield TrialRecord(
                         subject=int(sub[4:]), session=1, trial=trial,
@@ -102,6 +115,15 @@ class Geirnaert2025Adaptor(BaseAdaptor):
                                                    montage, None if saturated else BADS.get((sub, ns_type), []),
                                                    description),
                     )
+
+
+def ear_montage() -> mne.channels.DigMontage:
+    """Template positions of the ear amplifier's EEG channels: in-ear ELA..ERT, around-ear cEL1-9 and cER1-10."""
+    pos = ear_templates.in_ear()
+    for side, n in (("left", 9), ("right", 10)):
+        array = ear_templates.c_array(ARRAY_PX, side=side, **ARRAY_GEOMETRY)
+        pos |= {f"cE{side[0].upper()}{k}": array[k] for k in range(1, n + 1)}
+    return ear_templates.montage(pos)
 
 
 def _audio_loader(root: str, name: str) -> Callable[[], dict]:
@@ -116,7 +138,7 @@ def _audio_loader(root: str, name: str) -> Callable[[], dict]:
     return _loader
 
 
-def _eeg_loader(path: str, onset: float, duration: float, chans: slice, montage: str | None,
+def _eeg_loader(path: str, onset: float, duration: float, chans: slice, montage: str | Callable,
                 bads: list[str] | None, description: str) -> Callable[[], BaseRaw]:
     """Loader of one amplifier's channels for one trial; bads None = all channels bad."""
     def _loader() -> BaseRaw:
@@ -128,7 +150,7 @@ def _eeg_loader(path: str, onset: float, duration: float, chans: slice, montage:
         raw.set_annotations(None)
         raw.set_channel_types({c: "misc" for c in MISC if c in raw.ch_names}
                               | {c: "eog" for c in raw.ch_names if c.startswith("EOG")}, on_unit_change="ignore")
-        raw.set_montage(montage, on_missing="ignore")  # the .set has no positions (all NaN)
+        raw.set_montage(montage() if callable(montage) else montage, on_missing="ignore")  # .set: none (all NaN)
         mark_bads(raw, raw.ch_names if bads is None else bads)
         raw.info["description"] = description
         return raw

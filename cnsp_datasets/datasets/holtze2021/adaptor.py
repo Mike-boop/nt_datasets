@@ -12,6 +12,7 @@ import soundfile
 from mne.io import BaseRaw
 from pymatreader import read_mat
 
+from cnsp_datasets.standardise import ear_templates
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
 from cnsp_datasets.standardise.iohelpers import mark_bads, read_wav
 from cnsp_datasets.standardise.provenance import provenance
@@ -34,6 +35,14 @@ NOTES = ("Onset = StartTrigger as shipped (LSL marker stream, the authors' const
 # cEEGrid (OpenNeuro ds004015, registry holtze2021_ceegrid): one around-ear file per trial (notes 12-14)
 GRID_TASK = "AttendedSpeakerParadigmcEEGridAttention"
 GRID_NS_TYPE = "around-ear-eeg"
+GRID_REFERENCE, GRID_GROUND = "R04b", "R04a"  # not recorded
+# cEEGrid name -> grid position k of ear_templates.ceegrid (1 = upper free end ... 10 = lower free end); the order
+# (and 4a above 4b) is the one of the shipped EEGLAB chanlocs (notes 17)
+GRID_POSITION = {"01": 1, "02": 2, "03": 3, "04": 4, "04a": 5, "04b": 6, "05": 7, "06": 8, "07": 9, "08": 10}
+# Template positions (user, 2026-11-28), replacing the shipped EEGLAB plugin's schematic sphere (notes 17)
+GRID_POSITIONS = ear_templates.positions_note(
+    "cEEGrid template shared with zhang2025, mapped by name; reference R04b at its grid position; replaces the shipped "
+    "EEGLAB cEEGrid-plugin sphere, which puts the grid on and below the tragus")
 # Holtze half: lag of the cEEGrid behind the scalp file per block (alignment/scalp_vs_ceegrid*.py)
 GRID_ONSETS = os.path.join(os.path.dirname(__file__), "alignment", "ceegrid_onsets.csv")
 # Jaeger half: Holtze-half median lag + (88 - 54) - (102 - 70) ms (cap delays and the authors' cEEGrid shifts, notes 13)
@@ -221,14 +230,22 @@ class _GridSource:
             ds004015_id=g["participant_id"], ds003516_id=f"sub-{sub:03d}" if holtze else None,
             original_id=g["orig_id"], original_study=g["orig_study"], presentation=PRESENTATION[g["orig_study"]],
             blocks_analysed_2022=[int(g[k]) for k in ("first_bl", "second_bl", "third_bl")],
-            name_length_s=name_len, reference="R04b", ground="R04a", amplifier="SMARTING (mBrainTrain)",
-            montage="cEEGrid (around-ear)", positions="template (EEGLAB, ds004015 electrodes.tsv)", **extra,
+            name_length_s=name_len, reference=GRID_REFERENCE, ground=GRID_GROUND, amplifier="SMARTING (mBrainTrain)",
+            montage="cEEGrid (around-ear)", positions=GRID_POSITIONS, **extra,
         )
         return TrialRecord(
             subject=sub, session=1, trial=b, condition=condition, ns_type=GRID_NS_TYPE, stimulus=stimuli,
             neural_data_fn=_eeg_loader(g["path"], onset, duration, names, name_len or 0.0, description,
-                                       bads=GRID_BADS.get(g["participant_id"], {}).get(b, [])),
+                                       bads=GRID_BADS.get(g["participant_id"], {}).get(b, []),
+                                       montage=grid_montage()),
         )
+
+
+def grid_montage() -> mne.channels.DigMontage:
+    """cEEGrid template positions of all 20 grid sites (`L01`..`R08`), reference R04b."""
+    grids = {side: ear_templates.ceegrid(side) for side in ("left", "right")}
+    pos = {f"{side[0].upper()}{n}": grids[side][k] for side in grids for n, k in GRID_POSITION.items()}
+    return ear_templates.montage(pos, ref=pos[GRID_REFERENCE])
 
 
 def _wav(root: str, b: int) -> str:
@@ -258,7 +275,9 @@ def _names(ann: mne.Annotations, start: float, duration: float, b: int, path: st
 
 
 def _eeg_loader(path: str, start: float, duration: float, names: np.ndarray, name_len: float, description: str,
-                highpass: float | None = None, bads: list[str] = ()) -> Callable[[], BaseRaw]:
+                highpass: float | None = None, bads: list[str] = (),
+                montage: mne.channels.DigMontage | None = None) -> Callable[[], BaseRaw]:
+    """One block of an EEGLAB file; `montage` replaces the shipped positions (None: kept)."""
     def _loader() -> BaseRaw:
         raw = mne.io.read_raw_eeglab(path, preload=False, verbose="ERROR")  # uV -> V by MNE
         sfreq = raw.info["sfreq"]
@@ -270,6 +289,8 @@ def _eeg_loader(path: str, start: float, duration: float, names: np.ndarray, nam
         if highpass is not None:
             with raw.info._unlock():
                 raw.info["highpass"] = highpass
+        if montage is not None:
+            raw.set_montage(montage, on_missing="ignore", verbose="ERROR")
         mark_bads(raw, bads)
         raw.info["description"] = description
         return raw

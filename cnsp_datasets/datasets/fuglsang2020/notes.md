@@ -88,7 +88,8 @@ was silent then). No shared code was needed.
   - The paper says "two bipolar EOG electrodes above and below the left eye"; channels.tsv is more detailed and is
     followed. Labels checked against the data (section 5b).
 - **Montage rule:** scalp + EOG + mastoids -> ns_type `eeg` (biosemi64 template positions); in-ear EEG ->
-  ns_type `ear-eeg` (6 channels, no positions), same trial, onset and stimuli.
+  ns_type `ear-eeg` (6 channels, template positions since 2026-11-28: section "Template ear positions"), same
+  trial, onset and stimuli.
 - CMS/DRL dropouts: README lists sub015, 033, 037, 038, 039 (selective attention, during breaks); see 5b.
 
 ## 5b. Per-file checks (`scripts/fuglsang2020/bdf_check.py`, `bads_cms.py`, `bads_hf.py`; `bdf_check/*.json`)
@@ -199,3 +200,23 @@ hardware (trigger-derived), not brain-based.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - BaseAdaptor; bads through `iohelpers.mark_bads` (strict: a name missing from the recording raises).
+
+## Template ear positions (2026-11-28, user decision)
+- Proposal `tmp/review/fuglsang2020/montage_proposal/` approved by the user (2026-11-28); built into the adaptor
+  (`ear_montage`), ear file only.
+- Nothing is known about the ear electrodes beyond "inside the ear canals" (paper) and EXG3-5 = right 1-3, EXG6-8 =
+  left 1-3 (channels.tsv): no earpiece type, no position within the canal, no order.
+- Frame and construction shared by the ear-EEG datasets (`cnsp_datasets/standardise/ear_templates.py`): MNE head
+  coordinates of `standard_1005` (fsaverage fiducials LPA (-82.5, 0, 0), RPA (82.5, 0, 0), nasion (0, 114, 0) mm).
+  In-ear sites are offsets (anterior a, superior s, medial m; mm) from the tragal fiducial; the ear-canal point
+  (a -10, s -5, m 8 = (-74.5, -10, -5) mm left) is thornton2025's.
+- `EL1-3` / `ER1-3` sit on a 3 mm ring around the canal point in the (y, z) plane, 120 deg apart, **order arbitrary**
+  (`CANAL_RING_MM`: 1 superior, 2 anterior-inferior, 3 posterior-inferior): EL1 (-74.5, -10.0, -2.0), EL2 (-74.5,
+  -7.4, -6.5), EL3 (-74.5, -12.6, -6.5) mm, right mirrored; 5.2 mm apart. Distinct positions keep MNE topomaps and
+  interpolation working; per ear they are effectively **one site**, and any analysis treating the three as
+  spatially resolved would be fiction.
+- No reference row: BioSemi CMS/DRL (reference-free); the CMS/DRL sites are cap-dependent and not added.
+- Written by the sink: BrainVision `[Coordinates]`, `electrodes.tsv`, `coordsystem.json` (fiducials,
+  `CnspPositionSource` "template", the provenance `positions` text as `CnspPositionNote`). Accuracy: a template,
+  +-5-10 mm in the ear, +-10-15 mm for around-ear arrays; fine for plotting, rough topographies and neighbour logic,
+  not for source modelling. Scalp file unchanged. Takes effect at the next standardisation.

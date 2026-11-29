@@ -59,9 +59,15 @@ metadata has the original id (`bjh_sNN` / `maj_sNN`) and the ids in both OpenNeu
   an equidistant 64-channel layout (`E01`-`E60` subset, template positions) and `E19`/`E20` (below the eyes) as
   `eog`. Original **nose reference**.
 - **cEEGrid** (`around-ear-eeg`): two C-shaped grids around the ears, 18 channels `L01`-`L08`, `L04a`, `L04b`,
-  `R01`-`R08` (template positions), SMARTING (mBrainTrain) Bluetooth amplifier at 500 Hz (stored unchanged).
+  `R01`-`R08`, SMARTING (mBrainTrain) Bluetooth amplifier at 500 Hz (stored unchanged).
   Original **reference R04b** (ground R04a). The amplifier is DC-coupled: channels carry offsets of several mV, so
   high-pass before use. Flat or very noisy channels are listed per trial in `info["bads"]` (9 participants).
+- **cEEGrid positions: template, approximate.** The release ships the EEGLAB cEEGrid plugin's schematic sphere,
+  which puts the grids on and below the tragus; it is replaced by the same cEEGrid template as zhang2025 (grids
+  behind the pinnae, MNE head coordinates of `standard_1005`), mapped by name (`01`-`04`, `04a`, `04b`, `05`-`08`
+  from the upper front end over the top and down the back to the lower front end, the order of the shipped
+  layout). `R04b` is the `reference` row of `electrodes.tsv`. Expect +-10-15 mm. The scalp file keeps its shipped
+  template positions. Files standardised before 2026-11-28 carry the shipped sphere.
 - **Stimuli** per block b, both talkers, `story1_block<b>` = left, `story2_block<b>` = right (`is_attended` from
   the participant's side), shared by both montages and both studies:
   - `audio`: the matching channel of `Block_<b>_32k.wav` (32 kHz). These are the **dry narratives** (one talker per

@@ -77,7 +77,7 @@ temporary, so the numbers that matter are copied here.
   horizontal). Inferred only, so the original names are kept (type `eog`).
 - Channel types in the output: scalp file `eeg` x 27, `misc` M1/M2, `eog` EOG2-4, standard_1020 template
   positions (none shipped); ear file `eeg` x 31 (in-ear + around-ear), `misc` Fp1-cr (sub-04: located at Fp2),
-  no positions.
+  template positions since 2026-11-28 (section "Template ear positions").
 - Bad channels (`info['bads']`, **per subject and amplifier**, hard-coded `BADS` in the adaptor): a channel is bad
   if, in any of the subject's trials (1-40 Hz), it is flat (SD < 0.5 uV), railing (SD > 1 mV as shipped), or, after
   re-referencing to the median of the amplifier's other good channels, its SD exceeds 10x the median of its group
@@ -198,3 +198,33 @@ documented, not corrected.
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - Adaptor subclasses BaseAdaptor; stereo wavs read with iohelpers.read_wav (float32, same /32768 scaling; both
   channels kept); bads (and the all-bad saturated trials) set with iohelpers.mark_bads (strict: a stale name raises).
+
+## Template ear positions (2026-11-28, user decision)
+- Proposal `tmp/review/geirnaert2025/montage_proposal/` approved by the user (2026-11-28); built into the adaptor
+  (`ear_montage`), ear file only. The `.set` ships no positions (chanlocs X/Y/Z empty).
+- Frame and construction shared by the ear-EEG datasets (`cnsp_datasets/standardise/ear_templates.py`): MNE head
+  coordinates of `standard_1005` (fsaverage fiducials LPA (-82.5, 0, 0), RPA (82.5, 0, 0), nasion (0, 114, 0) mm).
+  In-ear sites are offsets (anterior a, superior s, medial m; mm) from the tragal fiducial; the ear-canal point
+  (a -10, s -5, m 8 = (-74.5, -10, -5) mm left) is thornton2025's.
+- In-ear sites (Kidmose et al. 2013 letters; `ear_templates.KIDMOSE_MM`, left ear in mm; right: x mirrored):
+  A cymba conchae, anterior-superior (-80.5, -12, 12); B concha, posterior-superior (-82.5, -24, 8); C cavum
+  conchae, posterior-inferior (-81.5, -20, -8); T tragus (-79.5, -5, -5); E canal, posterior-superior wall
+  (-74.5, -13, -3); I canal, anterior-inferior wall (-74.5, -7, -7). E/I are 3 mm (a) and 2 mm (s) either side of
+  the canal point. Read from the paper's figure and the Kidmose letters; the earpieces are individual, and sites in
+  one ear are only 6-15 mm apart, so a mix-up costs little.
+- Around-ear arrays (`ARRAY_PX`, `ear_templates.c_array`): the ten electrode centres of the flat array in the paper's
+  Fig. 2b photo, digitised in pixels, scaled to a 70 mm height (width then ~47 mm; scale assumed), free ends at
+  y = +6 mm (front of the pinna's root), vertical centre z = +4 mm, projected onto the fsaverage scalp by a ray along
+  x; the right array mirrored. Position 1 = upper free end, over the top and down the back to 10 = lower free end
+  (notes: "1 = top"; the paper sacrificed the bottom left electrode for Fp1-cr, hence cEL1-9 and cER1-10). E.g.
+  cEL1 (-84.0, 3.2, 26.5), cEL5 (-73.0, -40.7, 11.1), cEL9 (-75.2, -1.1, -28.2), cER10 (78.9, 6.0, -11.7) mm.
+- Decisions: **Fp1-cr gets no position.** It is `misc` (a frontal scalp electrode on the ear amplifier, at Fp1, sub-04
+  Fp2), the sink writes positions of EEG-type channels only, and typing it `eeg` would pull a scalp site into every
+  ear-file average reference; its site is documented here and in the provenance (`shared_electrode`). **No reference
+  row**: each amplifier's common reference is internal (not an electrode with a location). **Ground (CPz) not stored**:
+  the format has no ground row; the provenance and this file name it.
+- One ear file still holds in-ear + around-ear (second pass: split, STATUS); the per-channel positions carry over.
+- Written by the sink: BrainVision `[Coordinates]`, `electrodes.tsv`, `coordsystem.json` (fiducials,
+  `CnspPositionSource` "template", the provenance `positions` text as `CnspPositionNote`). Accuracy: a template,
+  +-5-10 mm in the ear, +-10-15 mm for around-ear arrays; fine for plotting, rough topographies and neighbour logic,
+  not for source modelling. Scalp file unchanged. Takes effect at the next standardisation.
