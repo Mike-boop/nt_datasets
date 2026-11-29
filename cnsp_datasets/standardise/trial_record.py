@@ -1,5 +1,28 @@
+from dataclasses import dataclass, field
 from typing import Callable, Any, List, Dict, Tuple
 from mne.io import BaseRaw
+
+
+@dataclass
+class RecordingRef:
+    """
+    Where a trial lies in its continuous recording (for the continuous layout, standardise/session_sink.py).
+
+    key: identifies the recording (e.g. its file name); one output file per key. run: the recording's BIDS run
+    within (subject, session, task, montage). data_fn: the whole recording at the output rate, as recorded (shared by
+    the recording's trials; called once by the sink; no drift correction). onset: trial start in seconds from the
+    recording's first sample, at sub-sample precision (e.g. trigger + tube delay); duration: trial length in s.
+    drift: the recording's clock drift estimate (fraction; same convention as standardise.clock), recorded, not
+    applied. bads: the trial's own bad channels (None: the recording's); provenance: the trial's provenance fields.
+    """
+    key: str
+    run: int
+    data_fn: Callable[[], BaseRaw]
+    onset: float
+    duration: float
+    drift: float = 0.0
+    bads: List[str] | None = None
+    provenance: Dict[str, Any] = field(default_factory=dict)
 
 
 class StimulusRecord:
@@ -65,12 +88,14 @@ class TrialRecord:
             behavioural_data_fn: Callable[[], Any] | None = None,
             task: str | None = None,
             factors: Dict[str, Any] | None = None,
+            recording: RecordingRef | None = None,
     ):
         """
         subject: int (written zero-padded) or an original alphanumeric label. task: the paradigm, one of
         cnsp_datasets.standardise.default_sink.TASKS (None: the dataset's default task from dataset.json).
         factors: condition factors as separate fields, e.g. {"attend_side": "left", "snr_db": 5}, written as columns
         of scans.tsv and returned by cnsp_datasets.reader as DataFrame columns (condition stays the full label).
+        recording: the trial's place in its continuous recording (RecordingRef; needed by the continuous layout).
         """
         self.subject = subject
         self.task = task
@@ -80,6 +105,7 @@ class TrialRecord:
         self.condition = condition
         self.ns_type = ns_type
         self.anat = anat
+        self.recording = recording
 
         self.stimulus = stimulus if isinstance(stimulus, list) else [stimulus]
 

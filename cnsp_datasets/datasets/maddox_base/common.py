@@ -132,6 +132,36 @@ def load_trial(vhdr: str, onset: float, duration: float, sfreq_out: float | None
     return mne.io.RawArray(data, info, verbose="ERROR")
 
 
+CHUNK = 60.0  # s of output per resampling step of a whole recording (bounds memory; the result is the same)
+
+
+def load_recording(vhdr: str, sfreq_out: float | None = None, boundaries: Sequence[int] = ()) -> mne.io.RawArray:
+    """
+    A whole BrainVision recording at sfreq_out (None: native; never upsampled), as recorded: no drift correction,
+    output sample k at native sample k * sfreq / sfreq_out (the anti-alias FIR of load_trial). With an integer
+    rate ratio (10 kHz -> 1 kHz) every output sample is a filtered native sample, so processing in chunks gives
+    the same result as one pass; otherwise chunk edges differ at spline precision. The recording's markers are kept as annotations, and every
+    pause (`boundaries`, native samples) is marked BAD boundary + EDGE boundary as mne.concatenate_raws marks a join.
+    """
+    raw = _raw(vhdr)
+    sfreq = raw.info["sfreq"]
+    sfreq_out = sfreq if sfreq_out is None else min(sfreq_out, sfreq)
+    step = sfreq / sfreq_out
+    n_out = int(np.floor((raw.n_times - 1) / step)) + 1
+    chunk = int(CHUNK * sfreq_out)
+    parts = [resample_on_audio_clock(lambda a, b: raw.get_data(start=a, stop=b), raw.n_times, sfreq, k * step,
+                                     min(chunk, n_out - k), 0.0, sfreq_out, strict=True, label=vhdr)
+             for k in range(0, n_out, chunk)]
+    out = mne.io.RawArray(np.concatenate(parts, axis=1), mne.create_info(raw.ch_names, sfreq_out, "eeg"),
+                          verbose="ERROR")
+    ann = raw.annotations
+    b = np.asarray(boundaries, float) / sfreq
+    out.set_annotations(mne.Annotations(
+        np.r_[ann.onset - raw.first_time, b, b], np.r_[ann.duration, np.zeros(2 * len(b))],
+        np.r_[ann.description, ["BAD boundary"] * len(b), ["EDGE boundary"] * len(b)]), verbose="ERROR")
+    return out
+
+
 def expyfun_loader(path: str, key: str, fs_key: str | None = "fs", fs: int | None = None, invert: bool = False):
     """
     data_fn returning {'fs', 'data' (n_channels, n_times) float32} for one hdf5 entry. invert: the stimulus was

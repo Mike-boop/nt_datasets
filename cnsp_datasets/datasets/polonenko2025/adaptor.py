@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 import glob
+import json
 import os
+import re
 from typing import Iterable
 
 import pandas as pd
 
-from cnsp_datasets.datasets.maddox_base.common import (TUBE_DELAY, expyfun_loader, load_trial, pulse_loader,
-                                                       read_recording)
+from cnsp_datasets.datasets.maddox_base.common import (TUBE_DELAY, expyfun_loader, load_recording, load_trial,
+                                                       pulse_loader, read_recording)
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
-from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
+from cnsp_datasets.standardise.provenance import provenance
+from cnsp_datasets.standardise.trial_record import RecordingRef, StimulusRecord, TrialRecord
 
 FS_AUDIO = 48000
 FS_EEG = 10000
@@ -37,6 +40,9 @@ class Polonenko2025Adaptor(BaseAdaptor):
     run are skipped (sub-19 run-01: the last trial). drift_correction=True (default): per-run drift from S 2 - S 1
     (24-26 ppm). sfreq=1000 (default; None keeps 10 kHz). Features: `audio`, `pulses` (glottal pulse train) and,
     with save_anm=True, `anm` (auditory-nerve-model regressor, rows = the two polarities).
+
+    Every trial also carries a RecordingRef (its run, exact onset and the run's drift) for the continuous layout
+    (dataset.json `layout`), which stores each run whole at `sfreq` without drift correction.
     """
 
     def __init__(self, download_dir: str, sfreq: float | None = 1000, drift_correction: bool = True,
@@ -56,7 +62,11 @@ class Polonenko2025Adaptor(BaseAdaptor):
                 if len(rec.trials) != len(events) or any(
                         e - t.start != 8 for e, t in zip(events["sample"], rec.trials)):
                     raise ValueError(f"{vhdr}: events.tsv does not match the S 1 markers")
-                drift = rec.drift((DURATION - END_MARKER) * FS_EEG) if self.drift_correction else 0.0
+                measured = rec.drift((DURATION - END_MARKER) * FS_EEG)
+                drift = measured if self.drift_correction else 0.0
+                prov = self._provenance(measured, self.drift_correction)
+                run = int(re.search(r"_run-(\d+)_", os.path.basename(vhdr)).group(1))
+                whole = self._recording_loader(vhdr, tuple(rec.boundaries))
                 for row, marked in zip(events.itertuples(), rec.trials):
                     trial += 1
                     if row.trial_type != "speech" or not rec.usable(marked, int(DURATION * FS_EEG)):
@@ -71,7 +81,11 @@ class Polonenko2025Adaptor(BaseAdaptor):
                         condition=CONDITIONS[row.snr],
                         ns_type="eeg",
                         stimulus=[s for f in files for s in self._stimuli(f, invert)],
-                        neural_data_fn=self._eeg_loader(vhdr, marked.start + TUBE_DELAY * FS_EEG, drift),
+                        neural_data_fn=self._eeg_loader(vhdr, marked.start + TUBE_DELAY * FS_EEG, drift, prov),
+                        recording=RecordingRef(
+                            key=os.path.basename(vhdr), run=run, data_fn=whole,
+                            onset=(marked.start + TUBE_DELAY * FS_EEG) / FS_EEG, duration=DURATION,
+                            drift=measured, provenance=self._provenance(measured, False)),
                     )
 
     def _stimuli(self, stim_file: str, invert: bool) -> list:
@@ -88,11 +102,30 @@ class Polonenko2025Adaptor(BaseAdaptor):
                                           data_fn=expyfun_loader(path, "anm", fs=FS_AUDIO, invert=invert)))
         return stimuli
 
-    def _eeg_loader(self, vhdr: str, onset: float, drift: float):
+    @staticmethod
+    def _provenance(drift: float, applied: bool) -> dict:
+        """The trial's provenance (docs/FORMAT.md): sound-card triggers, the run's drift and whether it is applied."""
+        return json.loads(provenance(
+            "hw_trigger", "hardware (expyfun sound-card triggers; paper and authors' code)",
+            "onset = S 1 marker + 0.81 ms ER-2 tube delay; drift per run from S 2 - S 1 "
+            + ("(applied)" if applied else "(not applied)"), drift_ppm=round(drift * 1e6, 3), jitter_ms=0.0))
+
+    def _eeg_loader(self, vhdr: str, onset: float, drift: float, prov: dict):
         sfreq = self.sfreq
 
         def _loader():
-            return load_trial(vhdr, onset, DURATION, sfreq, drift)
+            raw = load_trial(vhdr, onset, DURATION, sfreq, drift)
+            raw.info["description"] = json.dumps(prov)
+            return raw
+
+        return _loader
+
+    def _recording_loader(self, vhdr: str, boundaries: tuple):
+        """The whole run at `sfreq` (called once per run by the continuous sink)."""
+        sfreq = self.sfreq
+
+        def _loader():
+            return load_recording(vhdr, sfreq, boundaries)
 
         return _loader
 
