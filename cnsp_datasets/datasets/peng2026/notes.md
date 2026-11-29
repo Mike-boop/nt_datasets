@@ -189,7 +189,7 @@ _aad_plot.py, peng2026_dnn.py / _dnn_plot.py. Logs and outputs next to the resul
   float32 stereo as the old soundfile reader). Bads from bads.json via iohelpers.mark_bads (strict: a stale name
   raises).
 
-## Investigation 2026-11-29 (BAD-FIT; the review folder, `tmp/review/peng2026/investigation/report.md`)
+## Investigation 2026-11-29 (BAD-FIT; full report `investigation/report.md`)
 Verdict: **usable as is; the grade stays medium** (user, 2026-11-29). Reference: fuglsang2018 (hardware triggers) on
 1-15 Hz TRFs at 128 Hz (its own leave-one-subject-out calibration -8..+16 ms), EGI channels paired with 10-20 by
 nearest neighbour (<= 15 deg). No adaptor bug.
@@ -211,3 +211,11 @@ nearest neighbour (<= 15 deg). No adaptor bug.
 - **Mapping:** the trial's own scene ranks first among 25 in 9.1% of 750 trials (chance 4%): tracking real but weak.
   Low r comes from the regressor (2-talker mixture + 15-dB noise) and the paradigm, not from alignment (the authors'
   backward r_attend was ~0.026).
+
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). The shipped sub-01..08 onsets drift ~+65 ppm within runs (Mac log clock); the
+adaptor rebuilds them from the acquisition logs (default `onset="corrected"`, `onset="authors"` restores them). The
+DNN (84 ms ramp with the shipped onsets, none with the rebuilt ones) and the 1-15 Hz TRF match against fuglsang2018
+(+23 ms for every group, the expected speech-in-noise latency; shipped onsets -23 ms late in runs) confirm the
+reconstruction. The BAD-FIT verdict is the weak mixture regressor and 0.5-8 Hz smoothing, not timing. Grade medium.
