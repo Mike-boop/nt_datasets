@@ -11,6 +11,7 @@ import mne
 import numpy as np
 from mne.io import BaseRaw
 
+from cnsp_datasets.standardise import ear_templates
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
 from cnsp_datasets.standardise.iohelpers import mark_bads, read_wav, textgrid
 from cnsp_datasets.standardise.provenance import provenance
@@ -28,6 +29,10 @@ TARGETS = {1: "human_name", 2: "animal_name", 4: "number", 5: "color", 6: "plant
 EAR = ["ELA", "ELB", "ELC", "ELE", "ELI", "ELT", "ERA", "ERB", "ERC", "ERE", "ERI", "ERT"]
 # ns_type -> (channels of that amplifier in the .set, its reference channel: all zeros as shipped)
 SYSTEMS = {"eeg": (slice(0, 32), "Fpz"), "ear-eeg": (EAR + ["EOG", "cRef"], "cRef")}
+# Template in-ear positions (user, 2026-11-28; notes.md "Template ear positions"): the Kidmose letters of
+# ear_templates; cRef (the reference, an all-zero channel) at standard_1005 Fpz; EOG without a position
+EAR_POSITIONS = ear_templates.positions_note(
+    "in-ear Kidmose sites A, B, C, T, E, I around the ear canal; cRef at standard_1005 Fpz")
 MASTOIDS = {"M1": "left mastoid", "M2": "right mastoid"}
 VALIDATION_TIER = "low"  # notes 12 (both amplifiers)
 TRIGGER = ("hardware (inferred: an audio trigger wav with pulses at speech onset and 1 s after the attended "
@@ -104,7 +109,8 @@ class Nguyen2025Adaptor(BaseAdaptor):
                             reference=f"{ref} (offline re-reference by the authors; kept as an all-zero channel)",
                             external_sensors=MASTOIDS if scalp else {},
                             units_as_shipped="uV (EEGLAB .set; channels.tsv says V), read into V by MNE",
-                            positions="template (shipped electrodes.tsv, identical for all)" if scalp else "none",
+                            positions="template (shipped electrodes.tsv, identical for all)" if scalp
+                            else EAR_POSITIONS,
                         )
                         yield TrialRecord(
                             subject=int(sub[4:]), session=1, trial=trial, condition=f"{paradigm}-{side}",
@@ -129,6 +135,11 @@ def _electrodes(path: str) -> mne.channels.DigMontage:
                                          coord_frame="head")
 
 
+def ear_montage() -> mne.channels.DigMontage:
+    """In-ear template positions (ELA..ERT) and cRef at Fpz (a channel: its own row, no separate reference row)."""
+    return ear_templates.montage(ear_templates.in_ear() | {"cRef": ear_templates.standard_position("Fpz")})
+
+
 def _eeg_loader(path: str, start: int, end: int, chans: slice | list[str], ref: str, electrodes: str | None,
                 bads: list[str], description: str) -> Callable[[], BaseRaw]:
     """Loader of one amplifier's channels for one block (start event to end event + 1 s)."""
@@ -144,8 +155,7 @@ def _eeg_loader(path: str, start: int, end: int, chans: slice | list[str], ref: 
             verbose="ERROR")
         if np.any(raw.get_data(picks=[ref])):
             raise ValueError(f"{path}: reference channel {ref} is not all zeros")
-        if electrodes:
-            raw.set_montage(_electrodes(electrodes), verbose="ERROR")
+        raw.set_montage(_electrodes(electrodes) if electrodes else ear_montage(), verbose="ERROR")
         mark_bads(raw, [ref, *bads])
         raw.info["description"] = description
         return raw

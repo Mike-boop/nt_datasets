@@ -11,6 +11,7 @@ import numpy as np
 from mne.channels import make_standard_montage
 from pymatreader import read_mat
 
+from cnsp_datasets.standardise import ear_templates
 from cnsp_datasets.standardise.adaptor import BaseAdaptor
 from cnsp_datasets.standardise.iohelpers import mark_bads
 from cnsp_datasets.standardise.provenance import provenance
@@ -24,6 +25,13 @@ EXG = {"left_mastoid": ("M1", "misc", "eeg"), "right_mastoid": ("M2", "misc", "e
           for k, name in ((1, f"VEOG_{s}_low"), (2, f"HEOG_{s}"), (3, f"VEOG_{s}_high"))},
        **{f"{side}_eareeg_{k}": (f"E{side[0].upper()}{k}", "eeg", "ear-eeg")
           for side in ("left", "right") for k in (1, 2, 3)}}
+# Template ear-EEG positions (user, 2026-11-28; notes.md "Template ear positions"): nothing is known about the
+# three electrodes per canal, so they sit on a 3 mm ring around ear_templates' canal point, 120 deg apart, in an
+# arbitrary order (k: (da, ds) mm)
+CANAL_RING_MM = {1: (0.0, 3.0), 2: (2.6, -1.5), 3: (-2.6, -1.5)}
+EAR_POSITIONS = ear_templates.positions_note(
+    "ear canal: the three electrodes per ear on a 3 mm ring around the canal point, order arbitrary (effectively one "
+    "site per ear); no reference position (BioSemi CMS/DRL)")
 # (participant, ns_type) -> bad channels: 45-200 Hz SD within trials > 5x the montage median (a recurring P2/PO4/POz
 # fault), flat (1-40 Hz SD < 0.5 uV: right EOG of sub-010/034), near-dead ear channels (45-200 Hz < 0.2x), sub-039 CP6
 # (1-40 Hz 5.8x, not blinks); notes.md 5b
@@ -176,6 +184,13 @@ def _envelope(path: str) -> Callable[[], dict]:
     return lambda: {"fs": FS, "data": _read_envelope(path)}
 
 
+def ear_montage() -> mne.channels.DigMontage:
+    """Template positions of EL1-3 / ER1-3: a 3 mm ring around each ear-canal point (order arbitrary)."""
+    a0, s0, m0 = ear_templates.CANAL_MM
+    return ear_templates.montage({f"E{side[0].upper()}{k}": ear_templates.ear_point(a0 + da, s0 + ds, m0, side)
+                                  for side in ("left", "right") for k, (da, ds) in CANAL_RING_MM.items()})
+
+
 def _eeg_loader(bdf: str, onset: int, n_times: int, ns_type: str, channels: list, bads: list,
                 extra: dict) -> Callable[[], mne.io.BaseRaw]:
     """n_times samples of the channels from the onset sample, in volts, with stored names and types (header kept)."""
@@ -187,13 +202,13 @@ def _eeg_loader(bdf: str, onset: int, n_times: int, ns_type: str, channels: list
         raw.load_data(verbose="ERROR").set_annotations(None)
         raw.rename_channels({c[0]: c[1] for c in channels})
         raw.set_channel_types({c[1]: c[2] for c in channels}, verbose="ERROR")
-        if ns_type == "eeg":
-            raw.set_montage(MONTAGE, on_missing="ignore", verbose="ERROR")
+        raw.set_montage(MONTAGE if ns_type == "eeg" else ear_montage(), on_missing="ignore", verbose="ERROR")
         mark_bads(raw, bads)
         raw.info["description"] = provenance(
             "sw_trigger", TRIGGER_TYPE, NOTES, drift_ppm=0.0, jitter_ms=1.2, validation_tier=VALIDATION_TIER[ns_type],
             bad_channels=bads, montage="biosemi64 template (no digitisation)" if ns_type == "eeg" else
-            "in-ear (individual earpieces, Eriksholm; no positions)", **extra)
+            "in-ear (individual earpieces, Eriksholm; template positions)",
+            **({} if ns_type == "eeg" else {"positions": EAR_POSITIONS}), **extra)
         return raw
 
     return _loader
