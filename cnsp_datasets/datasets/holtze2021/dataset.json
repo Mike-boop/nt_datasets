@@ -8,38 +8,44 @@
       "identifiers": [
         "10.18112/openneuro.ds003516.v1.1.3"
       ],
-      "description": "Holtze et al. (2021) attended speaker, own name in ignored stream",
-      "url": "https://openneuro.org/datasets/ds003516/versions/1.1.3"
+      "description": "Holtze et al. (2021) attended speaker, own name in ignored stream. Scalp EEG (ds003516 v1.1.3) at the root of the download dir; the authors' ICA derivatives in sourcedata/ (5.9 GB, not used by the adaptor) are skipped",
+      "url": "https://openneuro.org/datasets/ds003516/versions/1.1.3",
+      "exclude": [
+        "sourcedata/*"
+      ]
     },
     "holtze2021_audio": {
       "source": "openneuro",
       "identifiers": [
         "10.18112/openneuro.ds003516.v1.1.1"
       ],
-      "description": "Stimulus audio of holtze2021 (Block_1..5_32k.wav), from OpenNeuro ds003516 v1.1.1 (CC0): the authors removed it in later versions. Download into <holtze2021 download>/stimuli_v1.1.1",
+      "description": "Stimulus audio of holtze2021 (Block_1..5_32k.wav), from OpenNeuro ds003516 v1.1.1 (CC0): the authors removed it in later versions. Placed in <holtze2021 download>/stimuli_v1.1.1/stimuli (subdir)",
       "url": "https://openneuro.org/datasets/ds003516/versions/1.1.1",
       "include": [
         "stimuli/Block_*_32k.wav"
-      ]
+      ],
+      "subdir": "stimuli_v1.1.1"
     },
     "holtze2021_ceegrid": {
       "source": "openneuro",
       "identifiers": [
         "10.18112/openneuro.ds004015.v1.0.2"
       ],
-      "description": "Holtze et al. (2022) cEEGrid (18 ch around-ear EEG) of holtze2021's sessions (sub-016..036 = bjh_s01..s25) and of Jaeger et al. (2020) (sub-001..015 = maj_s07..s27); the cEEGrid source of holtze2021: download into <holtze2021 download>/ds004015 (or pass ceegrid_dir)",
-      "url": "https://openneuro.org/datasets/ds004015/versions/1.0.2"
+      "description": "Holtze et al. (2022) cEEGrid (18 ch around-ear EEG) of holtze2021's sessions (sub-016..036 = bjh_s01..s25) and of Jaeger et al. (2020) (sub-001..015 = maj_s07..s27); the cEEGrid source of holtze2021: placed in <holtze2021 download>/ds004015 (subdir; or pass ceegrid_dir)",
+      "url": "https://openneuro.org/datasets/ds004015/versions/1.0.2",
+      "subdir": "ds004015"
     },
     "holtze2021_ceegrid_audio": {
       "source": "openneuro",
       "identifiers": [
         "10.18112/openneuro.ds004015.v1.0.1"
       ],
-      "description": "Stimulus audio of ds004015 (Stream_{1,2}_{1..5}_fs32k.wav, mono), from OpenNeuro ds004015 v1.0.1 (CC0): removed in v1.0.2. Only used to check that they equal holtze2021_audio; download into <ds004015 download>/stimuli_v1.0.1",
+      "description": "Stimulus audio of ds004015 (Stream_{1,2}_{1..5}_fs32k.wav, mono), from OpenNeuro ds004015 v1.0.1 (CC0): removed in v1.0.2. Only used to check that they equal holtze2021_audio; placed in <holtze2021 download>/ds004015/stimuli_v1.0.1/stimuli (subdir)",
       "url": "https://openneuro.org/datasets/ds004015/versions/1.0.1",
       "include": [
         "stimuli/Stream_*_fs32k.wav"
-      ]
+      ],
+      "subdir": "ds004015/stimuli_v1.0.1"
     }
   },
   "paper": {

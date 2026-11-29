@@ -23,6 +23,21 @@ Explorer notes (2026-11-22). Evidence scripts and plots: `/data_storage/gu08wuvu
 - Narratives previously used in Mirkovic et al. (2016) and Jaeger et al. (2020) (paper, "Narratives").
 - Related: Mirkovic et al. (2016), no data released; see "Related work" below.
 
+## Download (registry, 2026-11-29)
+One download dir holds all three sources; the adaptor finds them there with default arguments:
+`fetch_registry.sh <dir> holtze2021 holtze2021_audio holtze2021_ceegrid` (or `download_dataset(key, dir)` per key).
+- `holtze2021`: ds003516 v1.1.3 at the root of `<dir>`, **without `sourcedata/`** (the authors' ICA derivatives, 63
+  files, 5.9 GB, unused by the adaptor; `exclude`): 222 files, 8.15 GB.
+- `holtze2021_audio`: ds003516 v1.1.1 `stimuli/Block_{1..5}_32k.wav` placed in `<dir>/stimuli_v1.1.1/stimuli/` (registry
+  `subdir`; `AUDIO_DIR`): 5 files, 0.39 GB. Local use only.
+- `holtze2021_ceegrid`: ds004015 v1.0.2 placed in `<dir>/ds004015/` (`subdir`; includes its `sourcedata/subj_info.mat`,
+  which the adaptor reads): 308 files, 6.48 GB. `ceegrid_dir=` still overrides.
+- `holtze2021_ceegrid_audio` (ds004015 v1.0.1 wavs, only for the equality check of section 12) goes to
+  `<dir>/ds004015/stimuli_v1.0.1/stimuli/`; the queue does not need it.
+Total about 15.0 GB. File counts and sizes are those of the OpenNeuro listings of 2026-11-29 (listing only, not
+downloaded for this change; test: `tests/test_download/test_registry_layouts.py`). Validation of the two montages
+needs one validator run each (`--ns-type eeg` / `--ns-type around-ear-eeg`).
+
 ## 2. Layout
 - `sub-0NN/eeg/sub-0NN_task-AttendedSpeakerParadigmOwnName_eeg.{set,fdt}`: **the raw data** (EEGLAB, one
   continuous file per subject, 25 subjects), plus `_channels.tsv`, `_electrodes.tsv`, `_coordsystem.json`,

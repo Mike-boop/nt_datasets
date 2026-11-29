@@ -20,6 +20,13 @@ datasets, `piazza2025_l1l` and `piazza2025_l2l` (shared code in `piazza2025_base
 - Shared code: `.mat Files/forwardTRF.m` (the CNSP forward-TRF example adapted to this dataset), R analysis
   scripts, stimulus statistics script. Read, not run.
 
+## Download keys (2026-11-29)
+`piazza2025` fetches the whole OSF project (162 files, 7.63 GB, both groups). For the queue each group has its own key
+in its dataset.json, with `include` patterns: `piazza2025_l1l` = `data_CND/L1L/*` + `STIMULI/Audio/*` (84 files, 3.89
+GB) and `piazza2025_l2l` = `data_CND/L2L/*` + `STIMULI/Audio/*` (84 files, 4.13 GB); the 30 wavs (0.41 GB) are in
+both, the `.mat Files`, `R analysis`, xlsx and `data_CND/ReadMe.txt` are not needed by the adaptor and skipped. Each
+group needs its own download dir (or one dir with both keys: the shared wavs are skipped when present).
+
 ## 2. Layout
 - `data_CND/{L1L,L2L}/pre_dataSub<N>.mat` (N = 1-25): `eeg.data` {1 x 15 (13 for L2L 16)} of [samples x 64]
   float64, `eeg.fs` = 100, `eeg.deviceName` ('Biosemi' / 'BrainVision ActiCap'), `eeg.processingPipeline`

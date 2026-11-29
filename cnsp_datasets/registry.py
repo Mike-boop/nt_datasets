@@ -27,7 +27,7 @@ PUBLIC_PACKAGE = "cnsp_datasets.datasets"
 PACKAGES_ENV = "CNSP_DATASET_PACKAGES"
 
 VISIBILITY = {"public", "internal"}
-DOWNLOAD_KEYS = {"source", "identifiers", "description", "url", "include", "exclude"}
+DOWNLOAD_KEYS = {"source", "identifiers", "description", "url", "include", "exclude", "subdir"}
 # top-level keys and their types (None: any JSON value); "name" must equal the folder name
 SCHEMA: Dict[str, Any] = {
     "name": str,
