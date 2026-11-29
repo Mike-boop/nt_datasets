@@ -72,3 +72,47 @@ Several read caches or downloads that are deleted; they document how the numbers
 | `momenian2024_match.py`, `momenian2024_gaps.py`, `momenian2024_steps_plot.py` | momenian2024 | sentence-trigger matching, inter-sentence gaps, per-subject trigger timelines |
 | `momenian2024_warpcheck.py`, `momenian2024_warpcheck_plot.py`, `momenian2024_lagcheck.py`, `momenian2024_lagsummary.py` | momenian2024 | EEG check of the alignment models; adaptor stimulus vs concatenated wavs |
 | `momenian2024_summary.py` | momenian2024 | validation summary, P1/N1 latencies vs herrmann2025 / weissbart2019 |
+
+## Scripts of the batch C reports (2026-11-29)
+Moved from `tmp/review/scripts/` (and per-dataset scratch folders) with machine paths replaced by `paths.R` /
+`paths.REPO` (downloads outside `R` as `paths.R.parents[1]/<d>/downloaded`); logic unchanged. `FlatSourceV1` became
+`cnsp_datasets.reader.open_source`, or `legacy_flat.FlatSourceV1` where the scripts read pre-v2 copies. Most read
+downloads or caches that are deleted; they document how the numbers in the reports were made. New plot scripts
+(marked *new*) read only saved tables, logs or validation outputs.
+
+| script | report | what |
+|---|---|---|
+| `armeni2022_audio_lag.py` | armeni2022 | UADC003 vs shipped `wav_onset` per part (envelope lag, 70-250 Hz Theil-Sen onset and drift; raw CTF) |
+| `armeni2022_run3_check.py` (*new*) | armeni2022 | standardised copy: UADC003 vs wav per story trial of sub-003/sub-001 ses-008, run-3 cross-wav r, TextGrid word-envelope shift test; figure |
+| `armeni2022_plots.py` (*new*) | armeni2022 | figures from `audio_lag.csv` and the run-2 `validation_trfs.npz` (30-60 / 30-250 Hz GFP, 0-ms artefact) |
+| `rotaru2024_labels.py`, `rotaru2024_env_clusters.py`, `rotaru2024_names_by_cond.py` | rotaru2024 | `randomization` row order; clusters of the shipped envelopes; podcast name per cluster by `conditionID` |
+| `rotaru2024_audio_env.py`, `rotaru2024_match_audio.py`, `rotaru2024_match_fig.py` | rotaru2024 | authors' envelope recipe on SparrKULee / rotaru2026 wavs; 10-s window match (offset, drift); figure |
+| `rotaru2024_triggers.py`, `rotaru2024_grid.py`, `rotaru2024_stalls.py` | rotaru2024 | 1-s pulse train: events, grid drift/jitter, first-interval deviation |
+| `rotaru2024_dec_cut.py`, `rotaru2024_dec_rec.py`, `rotaru2024_dec_whole.py`, `rotaru2024_dec_time.py`, `rotaru2024_dec_cut_groups.py`, `rotaru2024_dec_lag.py` | rotaru2024 | backward decoder (LOPO): reconstructions, whole-trial / 100-s window / grouped lags (source of `alignment/decoder_lags.csv`) |
+| `rotaru2024_aad_backward.py`, `rotaru2024_attention.py` | rotaru2024 | attended vs ignored, backward and forward (label check) |
+| `rotaru2026_survey.py`, `rotaru2026_interval_scan.py`, `rotaru2026_burst_jitter.py`, `rotaru2026_stalls.py` | rotaru2026 | sound-card bursts per BDF: counts and drift, intervals off 1 s, grid-fit residuals, stall jumps (`stalls` uses the pre-review `_runs`) |
+| `rotaru2026_check_adaptor.py`, `rotaru2026_stimraw_env.py`, `rotaru2026_overlap_sparrkulee.py` | rotaru2026 | adaptor vs stored trial; `stim_raw` vs wav (feedback gain); SparrKULee overlap |
+| `rotaru2026_dnn_wrap.py`, `rotaru2026_attention.py` | rotaru2026 | DNN offset on OL-CAL; attended vs ignored per cued span |
+| `rotaru2026_bursts_plot.py` (*new*) | rotaru2026 | report figure from `survey.json` and the stall / interval / jitter logs |
+| `fuglsang2020_bdf_check.py`, `fuglsang2020_timing_table.py`, `fuglsang2020_timing_plot.py` (*new*) | fuglsang2020 | Status vs events.tsv per BDF; trigger vs envelope lengths and masker `t[0]` per trial; figure |
+| `fuglsang2020_canonical.py`, `fuglsang2020_masker_delay_fig.py` | fuglsang2020 | shared masker segments (`shared_segments.csv`); per-listener masker-delay figure |
+| `fuglsang2020_validate_fug.py`, `fuglsang2020_summarise.py` | fuglsang2020 | validator per montage/condition/stream (incl. ignored-stream lag sweep); summary and figure |
+| `fuglsang2020_match_audio.py`, `fuglsang2020_match_audio_lf.py`, `fuglsang2020_match_chunks.py` | fuglsang2020 | failed audio recovery from fuglsang2018 (window and pause-robust chunk matches) |
+| `bentum2023_concat.py`, `bentum2023_triggers.py`, `bentum2023_join_delay.py` | bentum2023 | block construction from XML vs wavs; prepare->onset delay and end-marker residual; XML duration rounding vs extra time per join |
+| `bentum2023_drift_sweep.py`, `bentum2023_validate.py` | bentum2023 | 30-60 / 30-250 Hz validation at marker drift + delta ppm (dialogues); validator per condition with and without drift correction |
+| `bentum2023_grid_align.py`, `bentum2023_trf_compare.py` | bentum2023 | classifier onset x drift grid per block (GPU); forward TRFs marker vs grid drift vs grid drift + onset (both need the untracked `playground/`, env `CNSP_PLAYGROUND`) |
+| `bentum2023_grid_plot.py` (*new*) | bentum2023 | report figure: marker drift, grid minus marker drift, grid onsets, DNN offsets per subject |
+| `pkueeg2025_audio_info.py`, `pkueeg2025_markers.py`, `pkueeg2025_drift_fit.py` | pkueeg2025 | mp3 gapless / full-frame lengths; marker table; marker-interval drift fit per system |
+| `pkueeg2025_session_xcorr.py`, `pkueeg2025_decoder_scan.py`, `pkueeg2025_session_quality.py`, `pkueeg2025_verify_backward.py` | pkueeg2025 | session offsets (envelope xcorr, subject-independent decoder +-60 s), sub-25 day 3 signal check, LOTO check after the correction |
+| `pkueeg2025_session_offset_plot.py` (*new*) | pkueeg2025 | report figure: decoder r vs lag for sub-11, sub-01 and a control (day 3) |
+| `pkueeg2025_validate.py`, `pkueeg2025_drift_{run,stimcache,estimate,analyse,validate_candidates,refcheck,refanalyse}.py` | pkueeg2025 | drift re-estimation: DNN (B) and decoder (C) lag vs time-in-story, pooled estimates, candidate validation, weissbart2019 bias check (driver `batch.sh` stays in `R/pkueeg2025/drift_reestimate/scripts/`) |
+| `broderick2019_cocktail_ignored.py`, `broderick2019_cocktail_plot.py` | broderick2019_cocktail | validation on the ignored story; attended vs ignored TRF / encoding / coherence figure |
+| `broderick2019_cocktail_latency.py` (*new*) | broderick2019_cocktail | TRF peak latency attended vs ignored vs natural from the saved validations; DNN offsets per subject; figure |
+| `thornton2025_aad_check.py` | thornton2025 | backward decoders per participant: attended vs ignored r, 30-s accuracy, held-out stimulus lag sweep |
+| `simon2024_filter_delay.py`, `simon2024_reproduce_processed.py`, `simon2024_verify_offset.py` | simon2024 | group delay of the authors' causal Butterworth; Processed EEG rebuilt from Preprocessed (time base); position of the Processed EEG in the trial |
+| `simon2024_envelope_phase.py` (*new*) | simon2024 | envelope filter group delay / impulse response and run-2 TRF GFP, shipped vs zero-phase envelope; figure |
+| `wang2025_onsets_recon.py` | wang2025 | rebuild `alignment/onsets.csv` from the `.vmrk` markers and the timeline rules |
+| `wang2025_inv.py`, `wang2025_plot.py`, `wang2025_shift.py` | wang2025 | 1-15 Hz TRF match vs fuglsang2018 per position / section / 60-s segment; figures; low-tier r vs shift (`shift_feats`) |
+| `wang2025_vs_dnn.py`, `wang2025_consistency.py`, `wang2025_apply_test.py` | wang2025 | per-section match vs DNN offsets; cross-position consistency; correction variants (constant, per position, per section) |
+| `wang2025_pilot_check.py` | wang2025 | pilot with `onset="dnn"` vs the run-2 copy: applied shifts, grand TRF match, N1 / P2 |
+| `wang2025_weak_sections.py` (*new*) | wang2025 | per-section DNN onset shifts by position and z, weak sections (z < 2) with the subject-median fallback values; figure |

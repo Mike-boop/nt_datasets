@@ -71,7 +71,7 @@ for name, d, col in [("shipped", "validation", "C3"), ("zero-phase", "validation
     lags, g = gfp(RUN2 / d / "validation_trfs.npz")
     res[name] = (lags, g)
     ax[1, 0].plot(1e3 * lags, g.mean(0) / g.mean(0).max(), col, label=f"{name} (18 subjects)")
-pk = {n: np.array([peak_ms(L, x) for x in g]) for n, (L, g) in res.items()}
+pk = {n: np.array([peak_ms(lg, gs) for gs in gg]) for n, (lg, gg) in res.items()}
 dpk = pk["zero-phase"] - pk["shipped"]
 print("per-subject GFP peak ms: shipped median", np.median(pk["shipped"]), "zero-phase median",
       np.median(pk["zero-phase"]), "difference median", np.median(dpk), "IQR", np.percentile(dpk, [25, 75]))
