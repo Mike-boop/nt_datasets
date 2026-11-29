@@ -26,7 +26,7 @@
       "identifiers": [
         "10.18112/openneuro.ds003020.v4.0.0"
       ],
-      "description": "The 30 Moth stories of LibriBrain100 (not redistributed there), from LeBel et al. (2023) OpenNeuro ds003020: download into <libribrain100 download>/ds003020",
+      "description": "The 30 Moth stories of LibriBrain100 (not redistributed there), from LeBel et al. (2023) OpenNeuro ds003020: placed in <libribrain100 download>/ds003020 (subdir)",
       "url": "https://openneuro.org/datasets/ds003020/versions/4.0.0",
       "include": [
         "stimuli/alternateithicatom.wav",
@@ -59,7 +59,8 @@
         "stimuli/vixenandtheussr.wav",
         "stimuli/wheretheressmoke.wav",
         "stimuli/wildwomenanddancingqueens.wav"
-      ]
+      ],
+      "subdir": "ds003020"
     }
   },
   "paper": {
