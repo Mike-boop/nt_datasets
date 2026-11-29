@@ -1,4 +1,6 @@
-"""das2019: stimulus index (sorted, duplicates raise), label-count check and float32 audio (synthetic)."""
+"""das2019: stimulus index (sorted, duplicates raise), label-count check, float32 audio, onset option (synthetic)."""
+import json
+
 import numpy as np
 import pytest
 import soundfile
@@ -41,3 +43,19 @@ def test_label_count_mismatch(tmp_path, monkeypatch):
         das.ADAPTOR(str(tmp_path))._make_eeg_loader("S1.mat", 0)()
     trial["RawData"]["EegData"] = np.zeros((10, 2))
     assert das.ADAPTOR(str(tmp_path))._make_eeg_loader("S1.mat", 0)().ch_names == ["Fp1", "AF7"]
+
+
+def test_brain_trf_onset_option(tmp_path, monkeypatch):
+    _download(tmp_path)
+    eeg = np.arange(200.0)[:, None] * np.ones((1, 2))
+    trial = {"FileHeader": {"SampleRate": 128, "Channels": {"Label": ["Fp1", "AF7"]}}, "RawData": {"EegData": eeg}}
+    monkeypatch.setattr(das.Das2019Adapter, "_read_subject", lambda self, path: {"trials": [trial]})
+    shipped = das.ADAPTOR(str(tmp_path))._make_eeg_loader("S1.mat", 0)()
+    assert shipped.n_times == 200 and not shipped.info["description"]
+    raw = das.ADAPTOR(str(tmp_path), onset="brain_trf")._make_eeg_loader("S1.mat", 0)()
+    start = round(das.BRAIN_OFFSET_S * 128)
+    assert raw.n_times == 200 - start and raw.get_data()[0, 0] == pytest.approx(1e-6 * start)
+    prov = json.loads(raw.info["description"])
+    assert prov["alignment_method"] == "brain_trf" and prov["onset_correction_s"] == pytest.approx(start / 128)
+    with pytest.raises(ValueError, match="onset"):
+        das.ADAPTOR(str(tmp_path), onset="dnn")
