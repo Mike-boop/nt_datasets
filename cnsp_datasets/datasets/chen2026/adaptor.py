@@ -90,6 +90,10 @@ class Chen2026Adaptor(BaseAdaptor):
             onset = (r.t0_s + latency) * FS
             if self.drift == 0:
                 onset = round(onset)
+            if onset < 0:  # sub-04 LP 25 (run-211): no CH marker, the trigger fit lands before the recording (notes)
+                log.warning("chen2026: sub-%s %s ch %s (%s) skipped: onset %.1f s is before the recording",
+                            r.sub, r.story, r.chapter, r.file, onset / FS)
+                continue
             vhdr = os.path.join(self.root, f"sub-{r.sub}", f"ses-{r.story}", "eeg", r.file)
             halves = [_num(r.halves_A_ms), _num(r.halves_B_ms)]
             halves_agree = None if pd.isna(r.halves_agree) else bool(r.halves_agree)
