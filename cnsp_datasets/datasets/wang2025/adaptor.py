@@ -134,10 +134,11 @@ class Wang2025Adaptor(BaseAdaptor):
                     stimuli.append(StimulusRecord("audio", s, _audio_loader(self._wav(s)), attended, "audio"))
                     if s != "mix":
                         stimuli.append(StimulusRecord("audio", s, self._textgrid_loader(s), attended, "textgrid"))
+                start = (r.onset_s + correction["onset_correction_s"]) * 500
                 yield TrialRecord(
                     subject=subject, session=1, trial=int(r.pos), condition=CONDITIONS[r.condition], ns_type="eeg",
                     stimulus=stimuli,
-                    neural_data_fn=_eeg_loader(vhdr, (r.onset_s + correction["onset_correction_s"]) * 500, n_out, self.drift, subject in TRUNCATED,
+                    neural_data_fn=_eeg_loader(vhdr, start, n_out, self.drift, subject in TRUNCATED,
                                                DEAD if subject in DEAD_SUBJECTS else [], description))
 
     def _wav(self, name: str) -> str:
