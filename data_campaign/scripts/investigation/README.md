@@ -31,12 +31,14 @@ validations; they work on pickled caches in `R/<d>/investigation/cache*/` (the E
 | `peng2026_*.py` | peng2026 | per-group matches, regressor comparison, figures |
 | `diliberto2023_inv.py`, `diliberto2023_plot.py` | diliberto2023 | per-age analysis (`stim`, `match`, `shift`) and figures |
 
-`phase_offsets/`: the method study (2026-11-28/29) comparing envelope, phase-only and PSD-whitened regressors and
-the multichannel vs GFP match for offset estimation, with hardware-aligned datasets (accou2023, fuglsang2018,
-etard2019) as templates and truth (leave-one-subject-out and leave-one-dataset-out); das2019 and li2022 were the test
-cases with known offsets. It ran on branch `phase-offsets` (`extract_pw.py` -> `compute_stats.py` -> `analyse.py`
--> `plot.py`; `val.py`, `mt.py` run the validator / `make_templates` from that checkout). Result: 1-15 Hz envelope
-multichannel match is the most reliable (LOSO median |error| 7.5 ms, 5% cycle jumps).
+`offset_check/` (report: `docs/investigations/offset_check/report.md`): the study behind the validator's EEG
+`trf` offset. Method study (2026-11-28/29): envelope, phase-only and PSD-whitened regressors and the multichannel
+vs GFP match, with hardware-aligned datasets (accou2023, fuglsang2018, etard2019) as templates and truth
+(leave-one-subject-out and leave-one-dataset-out), das2019 and li2022 as test cases (`extract_pw.py` ->
+`compute_stats.py` -> `analyse.py` -> `plot.py`; `phase_lib.py` shared). Utility study (2026-11-29): `--update-offset`
+on copies of 15 run-2 validation.json files (`run_utility.sh` -> `utility_analyse.py`, `utility_waveforms.py`).
+`val.py` / `mt.py` run the validator / `make_templates` with this repository's package. Outputs under
+`paths.R / "phase_offsets"`.
 
 ## Scripts of the batch B reports (2026-11-29)
 Moved from `tmp/review/scripts/` with machine paths replaced by `paths.R`; logic unchanged. Scripts written for the

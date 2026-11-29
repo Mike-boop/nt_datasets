@@ -15,11 +15,11 @@ from per-trial circular statistics (validate.models). Channels are mapped onto t
 Sign: + = the response is later than the template's (onsets early: the stimulus starts later than stated).
 """
 import pickle
-import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[4]))  # repository (study ran on branch phase-offsets)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import paths  # noqa: E402  (../paths.py: the repository on sys.path, the scratch root paths.R)
 
 import mne  # noqa: E402
 import numpy as np  # noqa: E402
@@ -31,7 +31,7 @@ from scipy.linalg import toeplitz  # noqa: E402
 
 from cnsp_datasets.validate.models import autocorr, xcorr  # noqa: E402
 
-R = Path(os.environ.get("CNSP_REVIEW", "/data_storage/gu08wuvu/datasets/tmp/review")) / "phase_offsets"
+R = paths.R / "phase_offsets"
 FS = 128
 FIT_LAGS = (-0.5, 0.9)
 WINDOW = (-0.05, 0.35)
