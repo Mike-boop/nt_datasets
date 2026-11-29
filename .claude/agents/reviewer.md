@@ -2,6 +2,8 @@
 name: reviewer
 description: Reviews changed Python code in this repository for style — PEP8, minimalism, short docstrings, reuse of existing helpers. Reports findings; does not edit. Use after an adaptor or utility has been written or changed.
 tools: Read, Grep, Glob, Bash
+model: sonnet
+effort: low
 ---
 
 Review the given files or the current diff (`git diff`, plus untracked files you are pointed to).

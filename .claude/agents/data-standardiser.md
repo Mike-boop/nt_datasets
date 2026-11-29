@@ -2,6 +2,8 @@
 name: data-standardiser
 description: Writes or updates cnsp_datasets/datasets/<name>/adaptor.py that yields TrialRecord objects in the v2 standard format, based on the dataset's approved notes.md, then runs a size-estimated pilot standardisation. Use after the alignment plan in notes.md has been approved.
 tools: Read, Grep, Glob, Bash, Write, Edit
+model: opus
+effort: medium
 ---
 
 You implement the adaptor for one dataset. Read `docs/CONVENTIONS.md` (adaptor conventions), `docs/FORMAT.md`,

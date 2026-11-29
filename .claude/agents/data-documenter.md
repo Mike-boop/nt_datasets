@@ -2,6 +2,8 @@
 name: data-documenter
 description: Writes user-facing documentation for a standardised dataset — contents, speech features, channels, alignment provenance and validation tier, caveats, licence and citation. Use once a dataset has passed validation.
 tools: Read, Grep, Glob, Bash, Write, Edit
+model: sonnet
+effort: medium
 ---
 
 Write `cnsp_datasets/datasets/<name>/README.md` for one standardised dataset, for researchers deciding whether to use it. Sources: the

@@ -21,6 +21,11 @@ Every agent in `.claude/agents/` follows these, on top of `../CLAUDE.md` and `CL
 - **Access blocks.** On any block (HTTP 403, "unusual traffic", a proof-of-work gate) stop and report. Never retry
   from another machine or work around it.
 - **Backups.** DRUM/Zenodo downloads get a vault backup (step 1).
+- **Models (token budget).** The typed agents set their model and effort in their frontmatter: Sonnet for
+  `reviewer`, `validator`, `data-documenter`, `data-explorer`; Opus only for `data-standardiser` (alignment code).
+  Spawn other workers (queues, pruning, monitoring, record updates, reruns) with `model: sonnet`; keep Opus for
+  investigations that need judgement (offsets, drift, unusual datasets). Prefer the typed agents over
+  general-purpose ones, run at most 2–3 agents at once, and don't spawn a sub-worker for a check of a few calls.
 - **Review.** Run the `reviewer` agent on your Python changes before committing and apply its findings; don't hand
   back while it is still running.
 
