@@ -123,6 +123,7 @@ class Bentum2023Adapter(BaseAdaptor):
         dirs = {corpus: given[corpus] or get_path(name) for corpus, (_, name) in CORPUS_DIRS.items()}
         self.corpus_dirs = {corpus: str(d) if d else None for corpus, d in dirs.items()}
         self.exclude_usability = set(exclude_usability)
+        self._samples: Dict[str, int] = {}
 
         self.choice("drift_correction", drift_correction, DRIFT_MODES)
         self.drift_correction = drift_correction
@@ -304,7 +305,15 @@ class Bentum2023Adapter(BaseAdaptor):
         ]
         if missing:
             return "EEG files missing from download"
+        if int(block["et_sample"]) - 1 > self._n_samples(block["vhdr_fn"]):
+            return "recording ends before the block ends (stopped early upstream; pp002_o, pp006_o, pp035_ifadv)"
         return None
+
+    def _n_samples(self, vhdr_fn: str) -> int:
+        """Samples in the recording, from its header (no data read; cached per file)."""
+        if vhdr_fn not in self._samples:
+            self._samples[vhdr_fn] = _read_brainvision(os.path.join(self.root, vhdr_fn)).n_times
+        return self._samples[vhdr_fn]
 
     def _participant_dirs(self) -> List[str]:
         dirs = glob.glob(os.path.join(self.xml_root, "PP*"))  # sorted below

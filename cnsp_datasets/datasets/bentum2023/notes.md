@@ -59,3 +59,9 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
 ## Shared helpers (2026-11-28, no output change)
 - `trim_overlaps` and the wav index now use `iohelpers.trim_overlaps` (`warn_s=OVERLAP_WARN_S`) and
   `iohelpers.unique_index`; same intervals, log messages and errors (checked against the old code on random input).
+
+## Recordings that stop before their last block (run 2, 2026-11-29)
+Three blocks end after their recording does: pp2 exp-o block 7 (XML end 5,681,287 vs 5,376,100 samples), pp6 exp-o
+block 7 (5,732,612 vs 5,504,150) and pp35 exp-ifadv block 2 (2,220,738 vs 2,171,300). The files are complete as
+shipped (size = header channels x samples; the last marker lies inside the file), so the recordings stopped early
+upstream, not a broken download. These blocks are skipped with a logged reason (1,617 of 1,620 blocks written).
