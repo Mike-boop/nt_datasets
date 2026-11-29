@@ -62,4 +62,7 @@ Engineering work agreed with the user but not done yet (from `data_campaign/ENGI
   partial archive (an interrupted download) aborts extraction of every other archive, and complete archives
   left from earlier fetches are extracted again (chen2026: two partial EEG zips stopped the audio.zip extraction).
   Extract only the files this fetch downloaded, and skip/log archives that fail.
+- Run tooling `valq.py`: a dataset whose standardisation failed is dropped as "blocked" for good; after a fix and a
+  re-standardisation it is never picked up (chen2026 2026-11-29 needed a second dispatcher). Re-check blocked jobs
+  while other jobs are pending or running; drop them only when nothing else is left.
 - Keep for now: `datasets.tsv`, `urls.txt`, README to-do list.
