@@ -37,3 +37,16 @@ etard2019) as templates and truth (leave-one-subject-out and leave-one-dataset-o
 cases with known offsets. It ran on branch `phase-offsets` (`extract_pw.py` -> `compute_stats.py` -> `analyse.py`
 -> `plot.py`; `val.py`, `mt.py` run the validator / `make_templates` from that checkout). Result: 1-15 Hz envelope
 multichannel match is the most reliable (LOSO median |error| 7.5 ms, 5% cycle jumps).
+
+## Scripts of the batch B reports (2026-11-29)
+Moved from `tmp/review/scripts/` with machine paths replaced by `paths.R`; logic unchanged. Scripts written for the
+pre-v2 flat format had `FlatSourceV1(std)` replaced by `cnsp_datasets.reader.open_source(std)` (same `iter_trials`).
+Several read caches or downloads that are deleted; they document how the numbers in the reports were made.
+
+| script | report | what |
+|---|---|---|
+| `chen2023_events.py`, `chen2023_mapping.py` | chen2023 | STI101 per run; code -> wav mapping evidence, events.tsv gaps |
+| `chen2023_validate.py`, `chen2023_summary.py` | chen2023 | validator per condition, clean vs rebuilt vocoded stimuli; tables, figures |
+| `chen2023_drift_scan.py`, `chen2023_drift_summary.py` | chen2023 | coarse drift scan (MEG resampled, all tiers at 0 / 485 ppm) |
+| `chen2023_drift_fine.py`, `chen2023_drift_fine_summary.py` | chen2023 | fine drift scan (30-60 Hz TRF SNR, 350-650 ppm), pooled peak + bootstrap CI |
+| `chen2023_latency.py` | chen2023 | 30-60 / 30-250 Hz TRF shift against habersetzer2025 at +485 ppm |
