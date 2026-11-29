@@ -52,3 +52,7 @@ Several read caches or downloads that are deleted; they document how the numbers
 | `chen2023_latency.py` | chen2023 | 30-60 / 30-250 Hz TRF shift against habersetzer2025 at +485 ppm |
 | `holtze2021_ceegrid_raw_check.py`, `holtze2021_ceegrid_raw_summary.py` | holtze2021 | cEEGrid at the shipped markers: beep ERP, decoder lag sweep, Jaeger story matrix (raw ds004015) |
 | `holtze2021_ceegrid_validate.py`, `holtze2021_ceegrid_backward.py`, `holtze2021_ceegrid_validation_summary.py` | holtze2021 | validator, backward decoder / AAD and figures per montage (the scalp-vs-cEEGrid lags themselves: `holtze2021/alignment/`) |
+| `piazza2025_survey.py`, `piazza2025_mapping.py` | piazza2025 | trial lengths and stim-file labels; mapping of each EEG trial by its length |
+| `piazza2025_checks.py`, `piazza2025_wide.py`, `piazza2025_interp.py` | piazza2025 | LOO forward-model mapping test, envelope identity, wide-lag TRFs, interpolated channels |
+| `piazza2025_l2l_order.py`, `piazza2025_l2l_qap.py`, `piazza2025_l2l_sorted.py` | piazza2025 | L2L channel-order neighbour test, QAP to L2L 1-5, explicit sorted orders |
+| `piazza2025_plot.py` | piazza2025 | report figure from the saved check tables |
