@@ -112,6 +112,15 @@ wavs as presented. No raw recordings, no triggers, no stimtrack.
 unchanged; the low tier passes with a 125 ms TRF peak, no response at negative lags and per-trial offsets
 centred on 0 (median +2 ms) in the children with significant tracking.
 
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). Shipped timing kept (trials cut by the authors at a software story-start marker;
+sample 0 = wav sample 0, shipped envelope at lag 0 against the wav). Per-trial lag sweep in significant children:
+median +2 ms (IQR -16..+19; per story +9 / +2 / -3 ms). Run 2: low tier, 42/52, TRF peak 125 ms. The accou2023
+template offset (+58 ms, 0.5-8 Hz, not indicative; schueller2024 -2 ms) is not read as a timing error. Wombat
+children weak in every story (younger), no shared shift. Scripts:
+`data_campaign/scripts/investigation/rogachev2024_*.py`. Grade medium.
+
 ## 9. Upstream issues
 - The paper says six children heard the wombat story; the shipped data have seven (section 3).
 - No licence on the OSF project.

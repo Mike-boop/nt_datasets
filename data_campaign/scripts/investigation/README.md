@@ -63,3 +63,5 @@ Several read caches or downloads that are deleted; they document how the numbers
 | `wang2022_plot.py` | wang2022 | report figure (drift scan, trigger fit) from the saved tables |
 | `kulasingham2021_survey.py`, `kulasingham2021_buttons_vs_deviants.py` | kulasingham2021 | epochs, end pulses, buttons; button presses vs deviant trials per block order (R2522) |
 | `kulasingham2021_decode_map.py`, `kulasingham2021_decode_figures.py`, `kulasingham2021_edges.py` | kulasingham2021 | backward decoder per block order (`SWAP=1` control), lag sweep, wav ranking; evoked onset/offset GFP |
+| `rogachev2024_explore.py`, `rogachev2024_check_env.py`, `rogachev2024_check_chans.py` | rogachev2024 | trial/feature lengths and story mapping, shipped envelope vs wav lag, channel order |
+| `rogachev2024_offsets.py` | rogachev2024 | per-trial lag-sweep offsets per story and child, figure |
