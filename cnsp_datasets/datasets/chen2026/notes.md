@@ -542,3 +542,8 @@ SD 1.9-4.4 ms); the sound starts ~0.5 s later, listener-specific (503-583 ms) an
 estimated from the EEG (decoder, DNN). Default option B: the listener median unless the chapter deviates > max(40 ms,
 3 SE) (39/281 chapters; `alignment/onsets_optionB.csv`), best on held-out halves (r 0.113 vs 0.107 median, -0.008
 trigger only). Drift +16 ppm logged (`alignment/drift.csv`), not applied (CIs include 0). Grade poor.
+
+## Run 2 (2026-11-29): sub-04 LP 25 skipped
+sub-04 LP 25 (run-211) has no CH marker, and its trigger fit puts the chapter onset 13.9 s before the recording
+starts, so the trial cannot be cut. The adaptor now skips any chapter whose onset falls before the recording, with a
+logged warning (only this one in the release); run 2 failed on it before.
