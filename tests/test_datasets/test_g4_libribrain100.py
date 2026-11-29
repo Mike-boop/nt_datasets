@@ -39,12 +39,14 @@ def test_audio_rebuilt(tmp_path):
     assert np.allclose(out["data"][0, :25], 0.5) and not out["data"][0, 25:100].any()
 
 
-def test_session_numbers_unique():
+def test_session_numbers():
     nums = [session_number(t, s) for t, r in TASK_SESSIONS.items() for s in r]
     assert sorted(nums) == list(range(1, 163))
     assert [session_number("Sherlock1", s) for s in (1, 11, 12)] == [1, 11, 12]  # as written for sub-1-32
-    with pytest.raises(ValueError, match="not in TASK_SESSIONS"):
-        session_number("Sherlock9", 13)
+    assert session_number("Sherlock9", 0) == 102 and session_number("TIMIT", 14) == 162
+    for task, ses in (("Sherlock9", 13), ("Sherlock10", 1)):
+        with pytest.raises(ValueError, match="not in TASK_SESSIONS"):
+            session_number(task, ses)
 
 
 def test_parse_keys_unique(tmp_path):
