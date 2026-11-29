@@ -66,7 +66,26 @@
 - 17 subjects x 0.491 h (identical stimuli for all): 8.35 h. Per condition per subject: SI 0.082 h each, CI 0.164 h
   each.
 
-## 8. Open questions (recommended defaults)
+## 8. Validation (run-2 validator 3cf81a8, original bipolar reference, EP1+EP2, all 17 subjects)
+Figures and json in `tmp/review/etard2022/run2/` (`validation/validation.png`; per selection
+`validation_si/`, `validation_ci_{attended,ignored,mixture}/`; `r-attended-vs-r-ignored.png`;
+`stimtrack_alignment.png` one level up).
+| selection (stimulus) | low r (sig) | mlr SNR (p) | brainstem SNR (p, sig) | coherence 0.5-8 (sig) | tier |
+|---|---|---|---|---|---|
+| all trials (attended) | 0.071 (17/17) | 1.54 (0.01) | 2.28 (0.01, 12/17) | 0.083 (17/17) | brainstem |
+| SI (instrument) | 0.122 (17/17) | 1.82 (0.01) | 1.72 (0.01, 7/17) | 0.138 (17/17) | brainstem |
+| CI, attended track | 0.064 (15/17) | 1.20 (0.03) | 1.75 (0.01, 8/17) | 0.081 (11/17) | brainstem |
+| CI, ignored track | 0.050 (13/17) | 1.36 (0.01) | 1.72 (0.01, 10/17) | 0.075 (10/17) | brainstem |
+| CI, mixture | 0.068 (16/17) | 2.61 (0.01) | 2.52 (0.01, 13/17) | 0.081 (13/17) | brainstem |
+- 30-250 Hz TRF: peaks at 4-7 ms, nothing at negative lags. 0.5-8 Hz TRF periodic (~125 ms, the note rate).
+- Attended > ignored (0.5-8 Hz r, CI): 12/17 listeners, 0.064 vs 0.050, Wilcoxon p = 0.035.
+- Offset vs accou2023: 30-250 Hz -16.5 ms [-18.2, -14.6] (16 subj); 0.5-8 Hz -8.9 [-34, +18]. The onsets are from
+  the StimTrak, so the 30-250 Hz offset is the difference between the music (low-pitched guitar/piano) and speech
+  brainstem responses, not a timing error.
+- **Alignment grade: good** (StimTrak onsets and drift on 377/408 files; the other 31 from the hardware trigger,
+  whose lead over the sound was measured on the 377; brainstem tier passed).
+
+## 9. Open questions (recommended defaults)
 1. Onset convention: earphone input (default) vs the authors' +1 ms (`acoustic_onset=True`).
 2. Vibrato notes are zeroed in every stored track (the played versions are not shipped). Default: keep the authors'
    zv tracks; the alternative (filling the vibrato notes from the synthesised tracks without vibrato) would not be

@@ -9,12 +9,15 @@ hardware time stamp of the sound card's output, so the first click after a trial
 """
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 
 import h5py
 import numpy as np
 from scipy.io import loadmat, whosmat
+
+log = logging.getLogger(__name__)
 
 CLICK = 128
 CLICK_FIRST_S = 1.0  # first click, s into the audio
@@ -87,8 +90,9 @@ class Presentation:
         return float((slope / DIN_FS - 1) * 1e6), float(intercept), sd
 
     def onset_ms(self, drift: float = 0.0) -> float:
-        """Audio onset (ms on the EEG clock): first click - 1 s of audio, on the EEG clock if drift (ratio)."""
-        return self.clicks_ms[0] - CLICK_FIRST_S * DIN_FS * (1 + drift)
+        """Audio onset (ms on the EEG clock): first click - its audio time (1 s unless the first click is missing),
+        on the EEG clock if drift (ratio)."""
+        return self.clicks_ms[0] - self.audio_s[0] * DIN_FS * (1 + drift)
 
     @property
     def trigger_lead_ms(self) -> float:
@@ -101,8 +105,9 @@ def presentations(events: list[tuple[int, int]], trial_codes: set[int], label: s
     """
     One Presentation per trial trigger (code in trial_codes) with the clicks after it up to the next trial trigger
     (other events, e.g. a key press, may come in between). Raises if a trial trigger has no click within
-    MAX_CLICK_DELAY_S, or a click is off the 60 s grid. A later click off the line through the others by more
-    than MAX_CLICK_OUTLIER_MS is dropped (kept in dropped_ms); an outlying first click raises.
+    MAX_CLICK_DELAY_S of a 60 s grid point, or a click is off the 60 s grid. A click off the line through the
+    others by more than MAX_CLICK_OUTLIER_MS is dropped (kept in dropped_ms); the onset comes from the first click
+    kept.
     """
     out = []
     for i, (code, t) in enumerate(events):
@@ -114,33 +119,41 @@ def presentations(events: list[tuple[int, int]], trial_codes: set[int], label: s
                 break
             if c == CLICK:
                 clicks.append(tc)
-        if not clicks or clicks[0] - t > MAX_CLICK_DELAY_S * DIN_FS:
-            raise ValueError(f"{label}: trigger {code} at {t} ms has no click within {MAX_CLICK_DELAY_S} s")
+        # index of the first click: 0 (1 s into the audio), or k if the first ones are missing (dauer2021 S11)
+        k0 = round((clicks[0] - t - CLICK_FIRST_S * DIN_FS) / (CLICK_PERIOD_S * DIN_FS)) if clicks else 0
+        if not clicks or not 0 < clicks[0] - t - k0 * CLICK_PERIOD_S * DIN_FS <= MAX_CLICK_DELAY_S * DIN_FS:
+            raise ValueError(f"{label}: trigger {code} at {t} ms has no click within {MAX_CLICK_DELAY_S} s of a "
+                             "60 s grid point")
+        if k0:
+            log.warning("%s: trigger %s at %s ms: first click %s ms later, taken as click %s (%s s into the audio)",
+                        label, code, t, clicks[0] - t, k0, CLICK_FIRST_S + CLICK_PERIOD_S * k0)
         try:
-            clicks, gaps = _split_at_gaps(clicks)
+            clicks, gaps = _split_at_gaps(clicks, k0)
         except ValueError as err:
             raise ValueError(f"{label}: trigger {code} at {t} ms: {err}") from None
-        k = np.round((np.asarray(clicks) - clicks[0]) / (CLICK_PERIOD_S * DIN_FS)).astype(int)
-        resid = np.asarray(clicks) - clicks[0] - k * CLICK_PERIOD_S * DIN_FS
+        k = k0 + np.round((np.asarray(clicks) - clicks[0]) / (CLICK_PERIOD_S * DIN_FS)).astype(int)
+        resid = np.asarray(clicks) - clicks[0] - (k - k0) * CLICK_PERIOD_S * DIN_FS
         if np.any(np.abs(resid) > MAX_CLICK_RESIDUAL_MS + MAX_DRIFT * k * CLICK_PERIOD_S * DIN_FS) or \
                 len(set(k)) != len(k):
             raise ValueError(f"{label}: clicks after trigger {code} at {t} ms are off the 60 s grid: {clicks}")
         keep = _inliers(np.asarray(clicks, float), CLICK_FIRST_S + CLICK_PERIOD_S * k)
-        if not keep[0]:
-            raise ValueError(f"{label}: first click after trigger {code} at {t} ms is off the line of the others")
+        if not keep[0]:  # the onset then comes from the next click (dauer2021 S13: first click 4 ms off)
+            log.warning("%s: first click after trigger %s at %s ms is off the line of the others; dropped",
+                        label, code, t)
         out.append(Presentation(code, t, tuple(c for c, ok in zip(clicks, keep) if ok),
                                 tuple(int(x) for x, ok in zip(k, keep) if ok),
                                 tuple(c for c, ok in zip(clicks, keep) if not ok), gaps))
     return out
 
 
-def _split_at_gaps(clicks: list[int]) -> tuple[list[int], tuple[tuple[float, float], ...]]:
+def _split_at_gaps(clicks: list[int], k0: int = 0) -> tuple[list[int], tuple[tuple[float, float], ...]]:
     """
     Clicks up to the first interval that is not a multiple of 60 s (within MAX_CLICK_RESIDUAL_MS + MAX_DRIFT): the
     audio output stalled there (or skipped). Returns those clicks and ((audio s of the last click before the
     interval, extra ms on the EEG clock),); later clicks are left out of the timing. Raises on a repeated click.
+    k0: index of the first click.
     """
-    k = 0
+    k = k0
     for i, (a, b) in enumerate(zip(clicks[:-1], clicks[1:])):
         n = round((b - a) / (CLICK_PERIOD_S * DIN_FS))
         if n == 0:

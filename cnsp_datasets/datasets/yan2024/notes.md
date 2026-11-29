@@ -115,8 +115,23 @@ excess with ~4 ms jitter, the same in all participants.
 - `ECG` = nose electrode (section 5): default keep the shipped name, type misc.
 - UNI -> cEEGrid electrode mapping: default shipped names, no positions; ask the authors if needed.
 
-## 10. Validation
-(filled in after the run)
+## 10. Validation (2026-11-28, run-2 validator 3cf81a8, average reference, bads interpolated)
+Figures and full json: R/yan2024/run2/validation/validation.png (scalp), R/yan2024/run2/validation_ear/
+validation.png (around-ear); trimmed copies `validation.json`, `validation_around-ear-eeg.json` here.
+Envelope-only stimuli at 64 Hz: only the low tier and 0.5-8 Hz coherence are testable.
+- Scalp: **low tier pass**, mean r 0.035, 13/16 subjects significant (sub3, sub4, sub13 not), group p 0.02
+  (circular) / 0.048 (mismatch); grand TRF: flat to 100 ms, one clear fronto-central peak at 156-170 ms, nothing
+  structured at negative lags; envelope coherence significant in 16/16. Offset vs the accou2023 template +8 ms
+  pooled (median subject +11 ms, CI -10..+97 ms, 10 of 16 estimable): no shift detectable at this resolution.
+- Around-ear: **low tier pass**, mean r 0.014, 6/16 subjects significant, coherence 12/16; TRF weak and broad.
+- Attended vs ignored (`aad_backward.json`, `scripts/newds/yan2024/aad_backward.py`: the authors' stimulus
+  reconstruction re-implemented, 2-8 Hz, 64 Hz, lags 0-500 ms, leave-one-trial-out): scalp 4-way 60-s accuracy
+  **76.0%** (42.5-100% per subject; paper 77.5%), r_att 0.057 vs r_ign -0.006, attended > mean ignored in 16/16;
+  around-ear **39.3%** (25-55%; paper 41.3%), attended > ignored in 15/16. This confirms the trial -> envelope and
+  attended-talker mapping in both montages and matches the papers.
+- Hours: 10.7 h per montage, 40 min per participant (sub14 41 min).
 
 ## Alignment grade
-(filled in after validation)
+**medium**: software start triggers (trial-code pulses through the Neuracle trigger box, no audio copy), shipped
+timing kept with no correction; validation confirms it (low tier passes, TRF peak 156-170 ms, nothing at negative
+lags, offset vs accou2023 +8 ms, backward AAD at the published accuracy).

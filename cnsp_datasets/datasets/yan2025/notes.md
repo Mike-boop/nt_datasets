@@ -70,8 +70,19 @@ As yan2024: ~0.7 GB per participant standardised, ~11 GB; 10.7 h of listening pe
 - The yan2024 open questions (talker labels, nose channel, sound-card drift vs end delay, cEEGrid electrode map).
 - Possible participant overlap with yan2024 (section 2).
 
-## 10. Validation
-(filled in after the run)
+## 10. Validation (2026-11-28, run-2 validator 3cf81a8, average reference, bads interpolated)
+Figures and full json: R/yan2025/run2/validation/validation.png (scalp), R/yan2025/run2/validation_ear/
+validation.png (around-ear); trimmed copies `validation.json`, `validation_around-ear-eeg.json` here. Only the low
+tier and 0.5-8 Hz coherence are testable (64 Hz envelopes).
+- Scalp: **low tier pass**, mean r 0.034, 12/16 subjects significant (sub7, sub8, sub15, sub16 not), group p 0.02 /
+  0.048; grand TRF peak 156-170 ms (second at ~270 ms), nothing structured at negative lags; coherence 16/16.
+  Offset vs accou2023: median subject +13 ms (CI -20..+99 ms, 10 of 16 estimable).
+- Around-ear: **low tier pass**, mean r 0.020, 9/16 significant; coherence 12/16.
+- Attended vs ignored (`aad_backward.json`, the yan2024 method): scalp 4-way 60-s accuracy **78.3%** (55-100%),
+  attended > mean ignored in 16/16; around-ear **43.6%** (22.5-87.5%), 15/16. sub013 scalp (44 channels bad in
+  the union over trials) still decodes at 57.5%.
+- Hours: 10.7 h per montage, 40 min per participant.
 
 ## Alignment grade
-(filled in after validation)
+**medium**: software start triggers, shipped timing kept with no correction, confirmed by validation (low tier
+passes, TRF peak 156-170 ms, nothing at negative lags, attention decoding well above chance).

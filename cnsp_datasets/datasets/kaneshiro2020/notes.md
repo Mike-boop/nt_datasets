@@ -53,8 +53,8 @@ dauer2021 NMED-M, kaneshiro2024 NMED-E): `cnsp_datasets/datasets/nmed_base/`.
   high-pass before use.
 - Units: uV (1-40 Hz SD per channel, median ~7-10 uV), read into V. Channels E1..E128 + VREF, positions
   GSN-HydroCel-129 template (MNE; Cz renamed VREF). No peripherals in this release.
-- Bad channels per recording: 1-40 Hz SD > 5x or < 1/5 of the median over E1..E128 (whole recording), listed in
-  `info['bads']`, kept in the data.
+- Bad channels per recording: 1-40 Hz SD (median over 10 s windows of the whole recording) > 5x or < 1/5 of the
+  median over E1..E128, listed in `info['bads']`, kept in the data.
 
 ## 6. Alignment
 - Trigger 128 = a click on the second audio channel (not played; paper: precise time-stamping by sending clicks
@@ -93,8 +93,10 @@ dauer2021 NMED-M, kaneshiro2024 NMED-E): `cnsp_datasets/datasets/nmed_base/`.
   files 384), 28.4 h (0.59 h per subject, 8 trials).
 - Validation: **none possible** (no stimulus; the validator needs one): `validation_tier` none.
 - Stimulus-free sanity (`scripts/newds/nmed/sanity.py`, `R/kaneshiro2020/sanity.{json,tsv}`): all 384 trials at 125 Hz, 129
-  channels; median channel SD after a 1 Hz high-pass 6.7 uV (trials 3.5-18.5 uV, none outside 1-200 uV); no flat
-  (VREF excluded) or NaN channels; bad channels per recording median 4 (0-16; >= 10 in 12 of 97 recordings).
+  channels; median channel SD after a 1 Hz high-pass 6.8 uV (trials 3.6-17.9 uV, none outside 1-200 uV); no flat
+  (VREF excluded) or NaN channels; bad channels per recording median 2 (0-11).
+- The first standardisation (bads from the whole-recording SD; `run2/standardised_wholerecbads`, superseded) was
+  redone after the bads rule changed (kaneshiro2024 S07); the raw zips were downloaded again for it.
 
 ## Alignment grade
 - `none`: no stimulus, so the alignment cannot be checked with a model. Onsets and drift are hardware (click from

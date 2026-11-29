@@ -9,7 +9,7 @@ from cnsp_datasets.datasets.yan2024.adaptor import Yan2024Adaptor
 BADS = {1: {"eeg": ["T8"]}, 10: {"eeg": ["CP1", "Pz"]}, 11: {"eeg": ["Fp1", "AF7"]}}
 with open(os.path.join(os.path.dirname(__file__), "copied_channels.json")) as f:
     COPIED = {int(s): {int(t): c for t, c in v.items()} for s, v in json.load(f).items() if not s.startswith("_")}
-VALIDATION_TIER = {"eeg": None, "around-ear-eeg": None}  # notes 10
+VALIDATION_TIER = {"eeg": "low", "around-ear-eeg": "low"}  # notes 10
 NOTES = ("Non-block design: the 40 trials (attended loudspeaker by trial code, as in yan2024) in a random order per "
          "participant (the recording order matches the authors' real_tail.mat play-order table in all 16). Same "
          "stimuli, room, loudspeakers, amplifiers and trigger path as yan2024. Trial = start trigger (code = trial "

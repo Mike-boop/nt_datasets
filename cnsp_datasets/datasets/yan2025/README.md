@@ -34,12 +34,22 @@ As yan2024:
 - Start trigger + 60 s per trial, each montage at its own trigger (software triggers; no audio copy). End trigger
   60.005-60.024 s after the start, as in yan2024; not corrected. The amplifiers agree to < 1 ms after their clock
   offset (ear clock 16-19 ppm slow).
-- **Alignment grade:** (after validation)
+- **Alignment grade: medium.** Software triggers, shipped timing kept; validation confirms it.
 
-## Validation
-(after validation)
+## Validation (16 participants, average reference)
+| montage | low tier (0.5-8 Hz) | attention decoding (60 s, 4 talkers, chance 25%) |
+|---|---|---|
+| scalp | pass: mean r 0.034, 12/16 subjects significant, TRF peak 156 ms; coherence 16/16 | 78%, attended > ignored in 16/16 |
+| around-ear | pass: mean r 0.020, 9/16 significant; coherence 12/16 | 44%, attended > ignored in 15/16 |
+
+- The 30-60 Hz and 30-250 Hz tiers are not testable (64 Hz envelopes, no audio).
 
 ## Known issues
-(after validation)
+- **sub-013 scalp:** in 30 of 40 trials, 27-42 of the 59 EEG channels carry one identical signal (no electrode of
+  their own); they are marked bad per trial (`copied_channels.json`). Those trials are of little use for
+  topographic or multichannel analyses; consider excluding them.
+- Corrupted ear trigger codes in five participants (fixed by hand in the authors' code): the adaptor matches the
+  two systems by time.
+- sub-007 and sub-009 have stray start triggers with no presentation (skipped).
 
 Details: `notes.md` (and `../yan2024/notes.md`).

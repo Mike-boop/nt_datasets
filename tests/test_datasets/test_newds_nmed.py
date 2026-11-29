@@ -51,6 +51,11 @@ def test_clicks_playback_gap():
     assert p.clicks_ms == (2000, 62000, 122000) and p.gaps == ((121.0, 241.0),)
 
 
+def test_clicks_first_click_missing():
+    (p,) = clicks.presentations([(22, 1000), (128, 62270), (128, 122268), (128, 182266)], {22})
+    assert p.click_index == (1, 2, 3) and abs(p.onset_ms() - 1270) < 1e-6
+
+
 def test_clicks_missing_click_raises():
     with pytest.raises(ValueError, match="no click"):
         clicks.presentations([(21, 1000), (11, 2000)], {21})
@@ -186,3 +191,24 @@ def test_kaneshiro2024_baselines_and_physio(nmede):
     raw = recs[0].neural_data_fn()
     assert raw.n_times == 60_000 and raw.ch_names[-3:] == ["ECG", "RESP_abdomen", "RESP_chest"]
     assert raw.get_channel_types()[-3:] == ["ecg", "resp", "resp"] and "RESP_chest" in raw.info["bads"]
+
+
+def test_dauer2021_tremolo_audio_and_rereferenced(tmp_path, monkeypatch):
+    import soundfile
+    from cnsp_datasets.datasets.dauer2021 import adaptor as mod
+    monkeypatch.setattr(mod.Dauer2021Adaptor, "STIMULI", {
+        c: base.Stimulus(s.name, 70.0, s.condition, s.factors, "test") for c, s in mod.STIMULI.items()})
+    monkeypatch.setattr(mod.Dauer2021Adaptor, "REREFERENCED", {("S11", "1"): "unknown"})
+    soundfile.write(tmp_path / mod.TREMOLO, np.zeros(44100), 44100)
+    rng = np.random.default_rng(4)
+    ev = _trial(5_000, 70, 21)[0] + _trial(80_000, 70, 25)[0]
+    _write(tmp_path / "RawEEG_S01.mat", ev, 160_000, 1000, rng)
+    x = rng.standard_normal((129, 160_000))  # S11: re-referenced, row 129 not zero
+    savemat(tmp_path / "RawEEG_S11.mat", {"X": x, "fs": 1000.0, "DIN_1": _din(ev)})
+    base._read.cache_clear()
+    base._n_times.cache_clear()
+    recs = list(mod.ADAPTOR(tmp_path).parse())
+    assert [len(r.stimulus) for r in recs] == [0, 1, 0, 1] and recs[1].stimulus[0].name == "piano_phase_tremolo"
+    prov = json.loads(recs[3].neural_data_fn().info["description"])
+    assert prov["reference"] == "unknown" and prov["stimulus_unavailable"] is None
+    assert not list(mod.ADAPTOR(tmp_path, tremolo_audio=False).parse())[1].stimulus

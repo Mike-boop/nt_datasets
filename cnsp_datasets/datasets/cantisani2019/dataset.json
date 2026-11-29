@@ -26,5 +26,8 @@
   "system": "Advanced Brain Monitoring B-Alert X24 (20 ch, wireless)",
   "stimuli": "music",
   "task": "music_listening",
-  "participants": 8
+  "participants": 8,
+  "alignment_quality": "medium",
+  "validation_tier": "low (pooled p 0.02; 2/8 subj attended, 4/8 mixture; 256 Hz)",
+  "listening_hours": 3.85
 }
