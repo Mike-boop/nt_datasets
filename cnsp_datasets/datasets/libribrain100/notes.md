@@ -198,6 +198,16 @@ the annotation TRF test, the artefact at 0 ms and the low tier.
 Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **medium**: Authors' events from software segment triggers (PsychoPy), no audio channel; segment starts within 3 ms; raw sub-0 shows a stimulus artefact at 0 ms; drift not measurable; low tier.
 
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). Audio rebuilt per session from segments placed at `timemeg`. wavmap (91 sessions):
+k = 1 within 20 ppm, c 0-20 ms, after fixing the 22.05 kHz frame-rate bug (220 vs 220.5 hop, a spurious 0.227%
+rescaling, ~1.4 s drift per 10 min, found by the annotation TRF test). segalign (Sherlock3 ses-1-8, Sherlock4 ses-2/9,
+Sherlock6 ses-3/10/14): edited pauses make the wav drift to -9..-30 s non-linearly; per-segment lags (median local r
+0.76-0.79, 100% of segments) fix it; the annotation TRF test passes. Open: no MEG-based check of the segalign
+sessions yet (run-2 validation). Scripts: `alignment/` and `data_campaign/scripts/investigation/libribrain100_*.py`.
+Grade medium.
+
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - `wavmap.py`, `segalign.py` and their tables `wavmap.csv`, `segmap.csv` moved to `alignment/`
   (`python -m cnsp_datasets.datasets.libribrain100.alignment.wavmap` / `.segalign`); the adaptor reads the tables

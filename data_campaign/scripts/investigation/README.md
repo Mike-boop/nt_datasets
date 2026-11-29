@@ -65,3 +65,7 @@ Several read caches or downloads that are deleted; they document how the numbers
 | `kulasingham2021_decode_map.py`, `kulasingham2021_decode_figures.py`, `kulasingham2021_edges.py` | kulasingham2021 | backward decoder per block order (`SWAP=1` control), lag sweep, wav ranking; evoked onset/offset GFP |
 | `rogachev2024_explore.py`, `rogachev2024_check_env.py`, `rogachev2024_check_chans.py` | rogachev2024 | trial/feature lengths and story mapping, shipped envelope vs wav lag, channel order |
 | `rogachev2024_offsets.py` | rogachev2024 | per-trial lag-sweep offsets per story and child, figure |
+| `libribrain100_annot_trf.py` | libribrain100 | annotation TRF test (onset impulses -> rebuilt envelope, 120 s windows) |
+| `libribrain100_word_erf.py`, `libribrain100_moth_match.py` | libribrain100 | word-onset evoked field (sub-0); TheMoth word onsets vs ds003020 TextGrids |
+| `libribrain100_validate_subset.py`, `libribrain100_validate_sss.py` | libribrain100 | validator on a subset of adaptor trials (with tSSS in the validation only) |
+| `libribrain100_segmap_plot.py` | libribrain100 | per-segment lags from `alignment/segmap.csv` (the maps themselves: `libribrain100/alignment/`) |
