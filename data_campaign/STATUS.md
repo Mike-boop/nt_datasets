@@ -177,6 +177,8 @@ schuller2022full (internal).
 | broderick2019_reverse | broderick2018-rev | dev (3035508) | adaptor added 2026-11-29 (user: needed): natural adaptor in mode reverse, Dryad "Natural Speech - Reverse"; shares broderick2019_natural's download | run 2 queue D (shared Broderick download), then validate, grade, README |
 
 ## Open items across datasets
+- **Investigation reports** (WORKFLOW 6b, user 2026-11-29): in the repo for li2022, das2019, peng2026, zhang2023,
+  zhang2025, diliberto2023, hassan2026, li2025, chen2026 (batch A); batches B and C pending.
 - **Push `main` / `dev`**: dev merged wholesale into main 2026-11-29 (user), nothing pushed; pushes need the
   user's approval.
 - **Annotation** (whisperx + MFA + Scicom fusion) is parked on branch `annotate` (user 2026-11-29); dev/main
