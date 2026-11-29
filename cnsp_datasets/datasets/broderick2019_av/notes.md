@@ -21,3 +21,7 @@ cannot tell them apart. The readmes do not describe the split; it exists only in
 - EEG through `cnd.read_eeg` (key `EEG`; orientation decided by the channel count).
 - Word TextGrids through `iohelpers.textgrid` (long format, xmin 0, gaps filled, quotes escaped; overlapping words
   now raise).
+
+**Trial numbers (2026-11-29):** `trial` 1-45 indexes the video within each condition block (a 1-15, v 16-30,
+av 31-45; video = `run % 15 or 15`), not the order of presentation, which the paper randomised and the package does
+not ship. `dataset.json` participants corrected 45 -> 21 (45 is the run count).
