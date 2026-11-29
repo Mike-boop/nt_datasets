@@ -35,6 +35,17 @@ scene rather than an alignment error; the other competing-speaker datasets are s
 jehn2025 normal-hearing -6 / -9 ms). Unresolved; not corrected. A future adaptor option may estimate and apply such
 offsets (data_campaign/PLAN.md, "Future work"). Evidence: `tmp/review/timing.md`, `tmp/review/dnn_offsets/`.
 
+## Investigation report (2026-11-29)
+[`investigation/report.md`](investigation/report.md) (figures alongside; scripts `data_campaign/scripts/investigation/
+broderick2019_cocktail_*.py`). Timing is the shipped CND timing (EEG time-locked to the stimulus onset, 128 Hz; no
+triggers); what departs from the download is the attention mapping (correction note, confirmed by the EEG: attended
+out-encodes ignored in 27/33 subjects vs 21/33 with the Readme rule). The DNN puts the attended response 45 ms
+(CI 40-57) later than accou2023, while broderick2019_natural from the same pipeline is +4.8 ms. New check from the
+saved validations: the 0.5-8 Hz TRF peaks at 188 ms (attended) vs 172 ms (ignored, same EEG) vs 156 ms (natural);
+attended minus ignored per subject +16 ms, not significant (Wilcoxon p 0.46, 64-Hz grid). An onset error would delay
+both streams; the evidence leans to a response-latency effect but cannot separate it. Documented, not applied;
+grade poor.
+
 ## Data size
 33 participants, 0.33 h each (competing-fL 17, competing-fR 16 participants), 11 h in total. Estimated from the stimuli (tmp/review/data_size.md).
 
