@@ -176,15 +176,18 @@ def snr(trf, lags_s, window, noise):
     return np.sqrt((trf[..., w] ** 2).mean((-1, -2))) / np.sqrt((trf[..., n] ** 2).mean((-1, -2)))
 
 
-def _accumulate_trf(acc, raw, s, cfg=None):
+def _accumulate_trf(acc, raw, feature, cfg=None):
     """
-    Add one trial's statistics for the 1-15 Hz 'trf' offset TRF (offset.TRF): neural data at cfg fs (not below the
-    native rate) band-passed and z-scored, regressor offset.whiten() of the envelope s at that rate.
+    Add one trial's statistics for the 1-15 Hz 'trf' offset TRF (offset.TRF): neural data at cfg fs (or the native
+    rate if lower, down to cfg min_fs) band-passed and z-scored, regressor offset.whiten() of the envelope
+    feature(fs) at that rate.
     """
     cfg = offset_mod.TRF if cfg is None else cfg
     x, fs = resampled(raw, cfg["fs"])
-    if fs != cfg["fs"]:  # native rate below 128 Hz: the 1-15 Hz TRF offset is not estimated
+    if fs < cfg["min_fs"] or acc["fs"] not in (None, fs):  # too slow for 1-15 Hz, or mixed rates: not estimated
+        acc["fs"] = -1
         return
+    s = feature(fs)
     n = min(x.shape[1], len(s))
     xb = zscore(bandpass(x[:, :n], cfg["band"], fs), axis=-1)
     sb = offset_mod.whiten(s[:n], cfg["band"], fs, cfg["regressor"])
@@ -256,7 +259,7 @@ def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_
             info["low_index"] = len(neural) - 1
 
             if "offset" in tiers and modality == "eeg":
-                _accumulate_trf(trf_acc, raw, stimulus_feature(stim, "low", offset_mod.TRF["fs"], cache))
+                _accumulate_trf(trf_acc, raw, lambda fs: stimulus_feature(stim, "low", fs, cache))
 
             if "coherence" in tiers:
                 x, fs = resampled(raw, coh_cfg["fs"])
@@ -313,7 +316,7 @@ def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_
             if "low_index" in t:
                 t["r"] = out["low"]["r_trials"][t["low_index"]]
                 t["offset_s"] = out["low"]["trial_offsets_s"][t["low_index"]]
-    if np.ndim(trf_acc["xcorr"]) and trf_acc["fs"] == offset_mod.TRF["fs"]:
+    if np.ndim(trf_acc["xcorr"]) and (trf_acc["fs"] or -1) > 0:
         cfg = offset_mod.TRF
         lags = _lag_samples(cfg["lags"], trf_acc["fs"])
         w = forward_trf(trf_acc["acorr"], trf_acc["xcorr"], cfg["alpha"])

@@ -61,7 +61,7 @@ LOW_GFP_MODALITIES = {"meg"}
 # grid. Channels are mapped onto the 64 BioSemi 10-20 names (by name, else the nearest electrode within max_deg after a
 # sphere fit), so templates and datasets with other montages compare. regressor: 'env' (band-passed envelope), or
 # 'phase' / 'psd' (spectrally whitened; whiten()). Chosen by tmp/review/phase_offsets (docs/VALIDATION.md, item 7).
-TRF = dict(fs=128, band=(1.0, 15.0), lags=(-0.5, 0.9), keep=(-0.4, 0.75), alpha=1.0, regressor="env",
+TRF = dict(fs=128, min_fs=40, band=(1.0, 15.0), lags=(-0.5, 0.9), keep=(-0.4, 0.75), alpha=1.0, regressor="env",
            window=(-0.05, 0.35), max_shift=0.3, step=0.002, min_channels=8, max_deg=15.0, psd_smooth_hz=0.5,
            jump_s=0.05, n_boot=1000, seed=0)
 
