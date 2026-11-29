@@ -18,7 +18,8 @@ latency difference. Unverified: the release has no stimtrack or triggers to chec
 Users who need absolute timing can shift the EEG ~80 ms earlier relative to the stimulus. Evidence:
 `tmp/review/timing.md`, `tmp/review/dnn_offsets/`.
 
-TRF evidence (2026-11-28/29, `tmp/review/das2019/investigation/report.md`, `tmp/review/phase_offsets/`):
+TRF evidence (2026-11-28/29; full report `investigation/report.md`, method study
+`data_campaign/scripts/investigation/phase_offsets/`):
 - The validator's old 0.5-8 Hz GFP-template offset (+97 ms) sat at its search edge: the 0.5-8 Hz TRF rings at
   ~5 Hz, so that estimate is cycle-ambiguous. A 1-15 Hz multichannel TRF match resolves it.
 - 1-15 Hz match against fuglsang2018 alone: +86 ms (13/16 subjects +70..+109 ms). Against the validator's
@@ -29,7 +30,7 @@ TRF evidence (2026-11-28/29, `tmp/review/das2019/investigation/report.md`, `tmp/
 - Polarity checked (blinks positive at Fp1/Fpz/Fp2 in all 16): a delay, not a sign flip. Constant over dry/HRTF,
   left/right, repetition trials and trial halves; no drift.
 - Phase-only (whitened) regressors give the same das2019 offset (+81 ms) but are less reliable in general
-  (`tmp/review/phase_offsets/report.md`).
+  (method study, `investigation/report.md` section 4.3).
 
 **Adaptor option** (added 2026-11-29, off by default; user decision pending): `onset="brain_trf"` starts the EEG
 `BRAIN_OFFSET_S` = 0.080 s after its first sample, rounded to whole samples at 128 Hz (10 samples = 78.1 ms), i.e.
@@ -50,3 +51,11 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
 
 ## Shared helpers (2026-11-28, no output change)
 - The wav index uses `iohelpers.unique_index` (same files, same error).
+
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). The das2019 response is ~80 ms later than in hardware-aligned datasets, constant
+over subjects, conditions and the session (1-15 Hz multichannel TRF match +79.9 ms, CI 75-85, against the accou2023 +
+fuglsang2018 + etard2019 template; +86 ms against fuglsang2018 alone; DNN +81.5 ms); the 0.5-8 Hz estimates are
+cycle-ambiguous. Read as an alignment offset in the release; documented with the opt-in `onset="brain_trf"` (+78 ms),
+default shipped, grade poor.
