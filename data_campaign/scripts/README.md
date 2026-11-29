@@ -18,6 +18,9 @@ Reusable analysis scripts for the per-dataset workflow (`../WORKFLOW.md`), copie
 | `data_size.py [folders]` | participants and hours per participant, from the stimuli |
 | `investigation/isc_cache.py`, `isc_alignment.py`, `isc_figures.py` | stimulus-free check: relative onset offsets and drift between subjects who heard the same sound (leave-one-out CorrCA + cross-correlation lag; generic `Trial`/`prepare`/`run` API); straetmans2021 report |
 
+`run/`: the queue tooling for a full standardise + validate run over many datasets (spec files, claims, markers, size gate,
+prune; settings from env / `paths.json`); README there.
+
 One-off, per-dataset scripts stay in `tmp/review/scripts/`.
 
 `investigation/`: the analyses behind the investigation reports (WORKFLOW 6b), parameterised (scratch root from env
