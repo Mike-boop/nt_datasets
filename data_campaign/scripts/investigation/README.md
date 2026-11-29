@@ -12,7 +12,7 @@ sign.
 | script | what |
 |---|---|
 | `trf_stats.py <standardised> <out>` | per-trial TRF statistics (autocorrelation, cross-correlation; no EEG copy) at 128 Hz, 1-15 Hz, from a standardised copy, loaded as the validator does; variants: shipped, onset moved (`--onset-delta`), trial halves (`--halves`) |
-| `trf_offset.py <stats> <ref_stats> <out>` | multichannel TRF template match against a reference's grand TRF: per subject (trial bootstrap), pooled (subject bootstrap), per group, block of trial positions, condition token and trial half; reference leave-one-subject-out calibration; two figures |
+| `trf_offset.py <stats> <ref_stats> <out>` | multichannel TRF template match against a reference's grand TRF (channel names matched case-insensitively, 2026-11-29): per subject (trial bootstrap), pooled (subject bootstrap), per group, block of trial positions, condition token and trial half; reference leave-one-subject-out calibration; two figures |
 
 ## Scripts of the 2026-11-28/29 investigations
 Moved from `tmp/review/scripts/investigation/` with machine paths removed; logic unchanged. They ran against the
@@ -69,3 +69,6 @@ Several read caches or downloads that are deleted; they document how the numbers
 | `libribrain100_word_erf.py`, `libribrain100_moth_match.py` | libribrain100 | word-onset evoked field (sub-0); TheMoth word onsets vs ds003020 TextGrids |
 | `libribrain100_validate_subset.py`, `libribrain100_validate_sss.py` | libribrain100 | validator on a subset of adaptor trials (with tSSS in the validation only) |
 | `libribrain100_segmap_plot.py` | libribrain100 | per-segment lags from `alignment/segmap.csv` (the maps themselves: `libribrain100/alignment/`) |
+| `momenian2024_match.py`, `momenian2024_gaps.py`, `momenian2024_steps_plot.py` | momenian2024 | sentence-trigger matching, inter-sentence gaps, per-subject trigger timelines |
+| `momenian2024_warpcheck.py`, `momenian2024_warpcheck_plot.py`, `momenian2024_lagcheck.py`, `momenian2024_lagsummary.py` | momenian2024 | EEG check of the alignment models; adaptor stimulus vs concatenated wavs |
+| `momenian2024_summary.py` | momenian2024 | validation summary, P1/N1 latencies vs herrmann2025 / weissbart2019 |

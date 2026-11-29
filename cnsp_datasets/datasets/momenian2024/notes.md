@@ -366,6 +366,15 @@ Average reference (62 scalp channels), regressor = the placed-sentence track. **
 Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **poor**: Software sentence triggers (~7 ms jitter), no stimtrack; DNN -21 ms and TRF +23/+26 ms later documented, not applied; trigger latency vs older listeners 'not separable'; low tier.
 
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). Sentence-by-sentence playback (gaps median 8.5 ms, 0.8-1.9 s per Part): the stimulus
+is rebuilt per participant by placing each sentence at its trigger; the EEG ridge is then vertical at +0.20 s in every
+Part (continuous wav: slides to ~1 s). New 1-15 Hz TRF match on the run-2 copy (18 participants vs fuglsang2018):
++31.8 ms (CI 27.9-36.1), the same per Part and trial half (no drift); consistent with DNN -21 ms and P1/N1 +23/+26 ms;
+early components nearly aligned, later ones late (ageing?). Not corrected. Scripts:
+`data_campaign/scripts/investigation/momenian2024_*.py`, `trf_stats.py`, `trf_offset.py`. Grade poor.
+
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - dataset.json: participants 51, listening_hours 15.78 (were 52 / 17.3; size section, after the truncated files).
 - TextGrid written by `iohelpers.textgrid` (was a hand-rolled writer): same intervals (overlaps trimmed as before),

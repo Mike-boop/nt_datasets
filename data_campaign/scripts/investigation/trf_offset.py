@@ -6,8 +6,9 @@ per-trial statistics of trf_stats.py, with consistency splits.
         [--window -0.05,0.3] [--max-shift 0.5] [--n-boot 200] [--block 8] [--groups "A=1-8;B=9-17"]
         [--delta-label marker] [--condition-tokens fL,fR]
 
-Match (as hf_trf.py): Pearson r between the reference grand TRF (mean of its subjects' TRFs; channels in common, lags
-in --window) and the subject's TRF read at the same lags + d, |d| <= --max-shift; offset = parabolic peak.
+Match (as hf_trf.py): Pearson r between the reference grand TRF (mean of its subjects' TRFs; channels in common,
+names matched case-insensitively; lags in --window) and the subject's TRF read at the same lags + d,
+|d| <= --max-shift; offset = parabolic peak.
 d > 0: the dataset's response comes d later than the reference's (the stated onset is earlier than the sound, or
 the response is slower), the sign of docs/VALIDATION.md (offset).
 Reported: per subject and variant (trf_stats.py `shipped`, `delta`) with a bootstrap CI over trials; pooled (peak
@@ -30,11 +31,14 @@ import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+from mne.channels import make_standard_montage  # noqa: E402
 from scipy.linalg import solve_toeplitz  # noqa: E402
 
 C = {"shipped": "#2a78d6", "delta": "#eb6834", "ref": "#333333", "muted": "#8a8a8a", "half": "#1baf7a"}
 FRONTO_CENTRAL = ("Fz", "FCz", "Cz", "FC1", "FC2")
 MIN_CI = 11  # finite bootstrap values needed for a CI
+# channel names matched case-insensitively (Neuroscan 'FZ', 'FP1' = 'Fz', 'Fp1'): spelled as in standard_1005
+STANDARD = {c.upper(): c for c in make_standard_montage("standard_1005").ch_names}
 
 
 def load(stats_dir):
@@ -43,6 +47,7 @@ def load(stats_dir):
     for f in sorted(Path(stats_dir).glob("sub-*.npz"), key=lambda q: (len(q.stem), q.stem)):
         with np.load(f) as z:
             out.append({k: z[k] for k in z.files})
+        out[-1]["ch_names"] = np.array([STANDARD.get(str(c).upper(), str(c)) for c in out[-1]["ch_names"]])
     return out
 
 
