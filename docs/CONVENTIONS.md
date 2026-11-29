@@ -31,7 +31,7 @@ The "Deferred" list is in `DEFERRED.md`.
 ## Code conventions
 - **Dataset metadata.** Every dataset folder has `dataset.json` (`cnsp_datasets/registry.py`: schema, loader).
   Its `downloads` replace the old `download/dataset_registry.json`; extra downloads of one dataset are extra keys
-  (`<name>_audio`, ...). Folders with only shared code (`simon_base`, `maddox_base`, `jehn2025_base`) have none.
+  (`<name>_audio`, ...). Folders with only shared code (`simon_base`, `maddox_base`, `jehn2025_base`, `nmed_base`) have none.
 - **Non-public datasets** live in the private repository `cnsp_datasets_fau` (same folder layout), found through
   `CNSP_DATASET_PACKAGES=cnsp_datasets_fau.datasets`. No `internal` branch.
 - **Secrets and local paths.** `cnsp_datasets.config.get_secret(NAME)` / `get_path(NAME)`: environment variable
