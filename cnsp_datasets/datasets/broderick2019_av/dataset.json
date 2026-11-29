@@ -20,7 +20,7 @@
   "stimuli": "degraded (speech in noise, audiovisual)",
   "alignment_quality": "medium",
   "validation_tier": "low",
-  "participants": 45,
+  "participants": 21,
   "listening_hours": 15.75,
   "task": "audiovisual_speech"
 }
