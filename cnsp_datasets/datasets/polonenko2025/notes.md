@@ -107,3 +107,16 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
 
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - Adaptor on `BaseAdaptor`. No other change.
+
+## Continuous layout (opted in, dataset.json `layout`; user 2026-11-29)
+- What changes: one file per run as recorded (click trials and gaps included; 29 files instead of 107,988), the
+  speech trials as events.tsv rows with the exact onset (S 1 + 0.81 ms). Each run is stored at 1 kHz **without**
+  drift correction; the run's drift is in the sidecar (`CnspDriftPpm`, `CnspDriftApplied: false`) and in each
+  trial's provenance (`hw_trigger`, "(not applied)"). Trial cuts, numbering and stimuli are unchanged.
+- Drift left in the file (docs/FORMAT.md table): 24.0-25.9 ppm, d·L = 0.26 ms over a 10 s trial, gain 0.97 at
+  500 Hz. `reader.load_trial(row, align="drift")` corrects it (what the validator uses).
+- Pilot (sub-04/07/19): sliced trials match the per-trial copy (30-250 Hz corr 1.000000 median with `drift`);
+  validation identical within 0.2 % (docs/FORMAT.md, "Pilot").
+- Standardise: `python -m cnsp_datasets.standardise.format_dataset polonenko2025 <download> <out>` (per-trial layout:
+  `--layout trial`); validate with `--align drift` (the validator's default), so the results compare with
+  per-trial validations.

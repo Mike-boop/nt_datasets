@@ -112,3 +112,15 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
 
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - Adaptor on `BaseAdaptor`; dataset.json: participants 15, paper DOI. No other change.
+
+## Continuous layout (supported, not opted in: pilot first; user 2026-11-29)
+- What changes with `--layout continuous`: one file per subject as recorded (click trials and gaps included; 15
+  files instead of 64,800), the speech trials as events.tsv rows with the exact onset (S 1 + 0.81 ms). Stored at
+  1 kHz **without** drift correction; the drift is in the sidecar (`CnspDriftPpm`, `CnspDriftApplied: false`) and
+  each trial's provenance (`hw_trigger`, "(not applied)"). Both layouts now record that provenance (it was empty).
+- Drift left in the file (docs/FORMAT.md table): 25.2 ppm, d·L = 0.25 ms over 10 s, gain 0.97 at 500 Hz.
+  `align="drift"` corrects it.
+- Adaptor: `maddox_base.recording_ref` / `recording_loader` (synthetic test:
+  `tests/test_datasets/test_maddox_continuous.py`); not yet run on the real data. Pilot: sub-01, 02, 08.
+- Standardise: `python -m cnsp_datasets.standardise.format_dataset polonenko2024 <download> <out> --layout continuous`;
+  validate with `--align drift` (the validator's default), so the results compare with per-trial validations.

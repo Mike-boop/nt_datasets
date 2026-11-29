@@ -109,3 +109,19 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
 - Adaptor on `BaseAdaptor`; stimulus audio through `iohelpers.audio_loader` (the float64 wavs become float32 as before;
   int16 would be scaled); `anm_regressors.py` raises instead of asserting the rate; dataset.json: participants 22 (24
   labels, 2 missing).
+
+## Continuous layout (supported, not opted in: pilot first; user 2026-11-29)
+- What changes with `--layout continuous`: one file per recording as recorded (22 files instead of 63,360; the
+  click phase, the undocumented 7-bit trials and the gaps included; sub-03/19 run-01 hold only clicks and get no
+  file, their run-02 is `run-002`), the clips as events.tsv rows with the exact onset (S 1 + 0.81 ms). All 34
+  channels, the same template positions (MNE `standard_1020`, none for EP1/EP2; provenance `positions`), 1 kHz,
+  **without** drift correction; the drift is in the sidecar (`CnspDriftPpm`, `CnspDriftApplied: false`) and each
+  trial's provenance (`hw_trigger`, "(not applied)", the tube-delay caveat of section 6). Both layouts now record
+  that provenance (it held only `positions`).
+- Drift left in the file (docs/FORMAT.md table): 24.8-31.4 ppm, d·L = 0.38 ms over 12 s, gain 0.94 at 500 Hz:
+  the largest of the four; `align="drift"` corrects it.
+- Memory: the whole recording is loaded at 1 kHz before writing (34 channels x ~2 h: ~2 GB float64, ~4 GB peak).
+- Adaptor: `maddox_base.recording_ref` / `recording_loader` (synthetic test:
+  `tests/test_datasets/test_maddox_continuous.py`); not yet run on the real data. Pilot: sub-01, 03, 19.
+- Standardise: `python -m cnsp_datasets.standardise.format_dataset shan2024 <download> <out> --layout continuous`;
+  validate with `--align drift` (the validator's default), so the results compare with per-trial validations.
