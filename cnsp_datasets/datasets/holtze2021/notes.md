@@ -281,7 +281,7 @@ Evidence in `/data_storage/gu08wuvu/datasets/tmp/review/holtze2021/{validation,d
     match in **21/21**. The 4 missing (bjh_s04, 07, 10, 16) are the authors' excluded subjects (`incl` = excl), and
     the cross-correlation of the two files (section 13) confirms every pairing (peak z 5-880, all at -30..-70 ms).
   - sub-001..015 = **Jaeger et al. (2020)** `maj_s07, 08, 09, 10, 12, 14, 15, 18, 20, 22, 23, 24, 25, 26, 27`
-    (Front. Neurosci. 14:603, doi:10.3389/fnins.2020.00603): the recordings behind the results-only jaeger2025 entry
+    (Front. Neurosci. 14:603, doi:10.3389/fnins.2020.00603): the recordings behind the results-only jaeger2025 entry (`data_campaign/not_incorporated/jaeger2025.md`)
     (attended side matches its code in 15/15). Their 94-channel BrainAmp cap was never shared. Free-field
     loudspeakers at -45/+45 deg, 1.1 m, 70 dB SPL, both talkers at equal level, six 10-min blocks separated by ~5 min
     breaks; no names inserted (Jaeger 2020).

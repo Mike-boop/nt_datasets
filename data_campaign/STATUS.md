@@ -164,6 +164,9 @@ the table from another session's run.
 | dauer2021 | dauer2021 | dev | none (EEG only; Tremolo trials: 30-60 Hz, weak) | none | standardised in tmp | NMED-M, 30 subj, 12.7 h @1 kHz; the published Tremolo wav attached to its trials; S11 re-referenced/high-passed upstream (included, flagged); S02 playback stall cut at 121 s (+1227 ms); click-track onsets/drift as losorelli2017 |
 | zhu2025 | (not in the sheet) | - | merged into yan2024 (its around-ear montage) | - | - | same 16 sessions as yan2024 (identical trigger sequences) |
 
+Results-only releases (no dataset folder since 2026-11-29; notes in `data_campaign/not_incorporated/`):
+cervantesconstantino2018 (sheet tab results_only; raw data requested from the authors), jaeger2025 (its cEEGrid sessions are in holtze2021).
+
 Not in the campaign sheet: mai2023 (dev, iEEG, not reviewed), jehn2024 (removed 2026-11-29: superseded by jehn2025, note in jehn2025_base/notes.md), karengal2025 / koelbl2021 /
 schuller2022full (internal).
 
@@ -171,9 +174,7 @@ schuller2022full (internal).
 | repo name | sheet id | branch | state | next |
 |---|---|---|---|---|
 | lin2024 | lin2024 | dev (notes) | **dropped (user 2026-11-24)**: no stimulus audio or envelopes in Zenodo 11541114; EEG 500 Hz, 1 Hz high-passed, cut per trial; 20 subj × 20 trials, 8.09 h; documented in notes.md | tmp deleted; woody keeps the copy; revive only if the authors share the 40 HSK stories |
-| jaeger2025 | jaeger2025 | dev (notes) | results-only release (TRF results, no EEG/stimuli); its sessions' cEEGrid (15/20 subj) is now in holtze2021 (subjects 107-127, from ds004015) | merged into holtze2021 |
 | broderick2019_reverse | broderick2018-rev | dev (3035508) | adaptor added 2026-11-29 (user: needed): natural adaptor in mode reverse, Dryad "Natural Speech - Reverse"; shares broderick2019_natural's download | run 2 queue D (shared Broderick download), then validate, grade, README |
-| cervantesconstantino2018 | cervantesconstantino2018 | dev (registry ba87fef, notes b371434) | deleted 2026-11-24 (user; results, figures, logs kept; raw on woody/vault or re-downloadable) | ask the Simon lab for the raw KIT data + wavs + probe times (draft in upstream_issues.md); R2434 = copy of R2433 |
 
 ## Open items across datasets
 - **Push `main` / `dev`**: dev merged wholesale into main 2026-11-29 (user), nothing pushed; pushes need the
