@@ -47,7 +47,7 @@ def download(tmp_path):
 
 
 def test_records(download):
-    recs = list(A.Simon2024Adaptor(download_dir=str(download)).parse())
+    recs = list(A.Simon2024Adaptor(download_dir=str(download), envelope_phase="shipped").parse())
     assert [r.trial for r in recs] == TRIALS
     assert [r.condition for r in recs] == ["MD", "SF", "MC"]
     assert [r.task for r in recs] == ["music_listening", "foreign_speech", "music_listening"]
@@ -62,8 +62,8 @@ def test_records(download):
     assert raw.get_data()[3, 0] == pytest.approx(1000e-6)  # µV -> V, trial starts at 5 s
 
 
-def test_zero_phase(download):
-    recs = list(A.Simon2024Adaptor(download_dir=str(download), envelope_phase="zero_phase").parse())
+def test_zero_phase_default(download):
+    recs = list(A.Simon2024Adaptor(download_dir=str(download)).parse())
     x = np.zeros(A.N_ENV)
     x[A.N_ENV // 2] = 1
     sos = butter(5, [0.5, 8], "bandpass", fs=A.ENV_FS, output="sos")  # mirrors the authors' forward filter
@@ -71,7 +71,7 @@ def test_zero_phase(download):
     assert np.argmax(np.abs(y)) == A.N_ENV // 2
     np.testing.assert_allclose(y[A.N_ENV // 2 - 300:A.N_ENV // 2], y[A.N_ENV // 2 + 300:A.N_ENV // 2:-1], atol=1e-6)
     np.testing.assert_allclose(recs[0].stimulus[0].data_fn()["data"][0], A.zero_phase(np.full(A.N_ENV, 1.2)),
-                               rtol=1e-5, atol=1e-7)  # option applied (subject 1, item 2)
+                               rtol=1e-5, atol=1e-7)  # default applied (subject 1, item 2)
 
 
 def test_bad_option(download):
