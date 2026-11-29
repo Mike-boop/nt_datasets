@@ -1,5 +1,14 @@
 # armeni2022: notes
 
+**Investigation report** (WORKFLOW 6b, 2026-11-29): [`investigation/report.md`](investigation/report.md), with
+figures. Shipped `wav_onset` (trigger + the authors' UADC003 delay) agrees with UADC003 to -0.3 +- 0.8 ms (Theil-Sen
+onset, 196 story parts), drift +5.73 ppm corrected. The one departure: run 3 of sub-003 ses-008 (crashed and
+restarted, no event) is added with its onset measured on UADC003 (2022.901 s); on the standardised copy its
+UADC003 matches 08_3.wav at +1 ms (r 0.98; other wavs <= 0.08), like the other parts (-2..+2 ms). Its TextGrid
+(from sub-001, the released sub-003 words being shifted by one part) fits the recorded sound as well as every other
+part (word-envelope peak at +10..+30 ms in both participants). 30-250 Hz TRF spike at ~0 ms = stimulus artefact.
+Grade good. Scripts: `data_campaign/scripts/investigation/armeni2022_*.py`.
+
 Findings that explain `adaptor.py`. Review scripts and results: `tmp/review/armeni2022/`,
 `tmp/review/scripts/meg/armeni_*.py` (2026-11-21).
 
