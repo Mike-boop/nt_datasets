@@ -1,5 +1,15 @@
 # simon2024: notes
 
+**Investigation report** (WORKFLOW 6b, 2026-11-29): [`investigation/report.md`](investigation/report.md), with
+figures. The shipped envelope was filtered causally (0.5-8 Hz Butterworth, order 10; group delay 137 / 92 ms at
+2 / 4 Hz) to match the authors' causally filtered 128 Hz EEG; against the zero-phase-filtered Preprocessed EEG that
+the adaptor uses it lags the sound by ~0.1 s. Default since 2026-11-29 (user): `envelope_phase="zero_phase"` runs the
+authors' filter backwards on the shipped envelope (net zero-phase, no brain-based estimate); `"shipped"` undoes it.
+Run 2: the shipped envelope gives TRF lobes at about -50 and +110 ms (MC, SD, SF peaks at negative lags), the
+zero-phase one peaks at ~90 and ~260 ms (r 0.0201 -> 0.0228, 15/18 -> 17/18); per-subject GFP peaks move by
++102 ms (median). The trial start itself (Preprocessed sample 2560 = envelope sample 0) is verified by reproducing
+the authors' Processed EEG (r 0.99). Grade medium.
+
 Scripts of this exploration: `tmp/review/scripts/newds/simon2024/` (R = `/data_storage/gu08wuvu/datasets/tmp/review`).
 
 ## 1. Source

@@ -1,5 +1,16 @@
 # wang2025: Le Petit Prince multi-talker, EEG part (OpenNeuro ds005345)
 
+**Investigation report** (WORKFLOW 6b, 2026-11-29): [`investigation/report.md`](investigation/report.md), with
+figures. Only section 1 has a (software) trigger in 20 of 26 recordings; `alignment/onsets.csv` (rebuilt within 1 ms
+by its rules, `alignment/onsets.py`) places the other sections on a timeline, and +164 ppm drift (EEG slope) is
+corrected. With those onsets the 1-15 Hz TRF matches fuglsang2018 at +180 ms [172, 180] (sound ~0.18 s after the
+onset), varying per section (DNN SD ~50 ms within and between subjects; positions 2-4 correlate across subjects,
+rho 0.74-0.80, position 1 does not). Per-section DNN onsets (`alignment/dnn_onsets.csv`, median shift +0.197 s)
+are applied by default since 2026-11-29 (user; `onset="none"` undoes them): grand TRF match r 0.49 -> 0.67 at -8 ms
+(a constant +0.19 s: r 0.48), pilot (3 subjects) match 0 ms, N1 94 ms. Four sections have weak lag scans (z < 2:
+sub-05 p3, sub-08 p1 -0.310 s, sub-08 p2 +0.361 s, sub-11 p2) and are applied as given; a subject-median fallback
+is the user's pending decision. Circular (estimated from the EEG it corrects). Grade poor.
+
 Explorer notes, 2026-11-22. Scratch scripts, tables and figures: `/data_storage/gu08wuvu/datasets/tmp/review/wang2025/`
 (`scripts/*.py`, `*.txt`, `*.json`, `proposed_onsets.csv`, `drift_windows_per_subject.png`, `supp.pdf`). That folder
 is temporary; every number that explains a choice is copied here.

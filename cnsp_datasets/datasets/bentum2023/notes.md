@@ -2,6 +2,16 @@
 
 Full review notes: `tmp/review/bentum2023/notes.md` (download, block construction, triggers, drift).
 
+## Investigation report (2026-11-29)
+[`investigation/report.md`](investigation/report.md) (figures alongside; scripts `data_campaign/scripts/investigation/
+bentum2023_*.py`). Software onset/end markers give a per-recording drift of 33.6 ppm (IQR 28-37.5; stimulus-PC logs
+show the end marker follows the sound card), corrected by default. A per-block classifier grid finds 16-24 ppm more
+drift, uncorrelated with the marker drift and without TRF support (45 subjects), so the marker drift stays. The
+accou2023 DNN puts the response 65-71 ms late in all three conditions (grid onsets median -62..-65 ms, block SD
+24-36 ms): documented, not applied (likely playback latency; no stimtrack). Per-block grid onsets improve 8-16 Hz
+TRFs (62-73% of subjects) but not 0.5-8 Hz: a candidate, not applied. All tests predate the 2026-11-25 restructure and
+the run-2 copy. Grade poor.
+
 ## Set-up (corpus audio paths)
 `parse()` needs the IFADV and CGN audio: set `CNSP_IFADV_DIR` and `CNSP_CGN_DIR` (environment variables or the paths
 file, see `cnsp_datasets/config.py`; or pass `ifadv_dir` / `sdc_dir`). Run 2 (2026-11-28) failed with "no trials"

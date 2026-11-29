@@ -1,5 +1,13 @@
 # fuglsang2020: selective attention in hearing-impaired and normal-hearing listeners (DTU, ds-eeg-snhl)
 
+**Investigation report** (WORKFLOW 6b, 2026-11-29): [`investigation/report.md`](investigation/report.md), with
+figures. Onsets are the target triggers (generation undocumented); the trial-end trigger is a constant -11.7 ms
+(SD 1.2) before the envelope end, 0 ppm over 2112 trials. Maskers are stored per listener with the trigger-derived
+3.0-5.0 s delay built in (`masker_delay_s`; trigger interval = shipped masker `t[0]` to the sample in all 1408
+two-talker trials); the same masker content is heard at different delays by different listeners. The ignored-stream
+lag sweep confirms the delays (subject-median offset -1.7 ms, IQR -16..+17; target +0.7 ms). Ear-EEG: low tier only.
+Grade medium. Scripts: `data_campaign/scripts/investigation/fuglsang2020_*.py`.
+
 Notes from exploration, standardisation and validation (worker agents, 2026-11-24). Scripts:
 `/data_storage/gu08wuvu/datasets/tmp/review/scripts/fuglsang2020/`; logs, json and figures:
 `/data_storage/gu08wuvu/datasets/tmp/review/fuglsang2020/` (`agent_log.md`). That folder is temporary.

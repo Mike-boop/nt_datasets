@@ -1,5 +1,14 @@
 # thornton2025: two competing talkers, dry-contact in-ear EEG (Zenodo 10260082)
 
+**Investigation report** (WORKFLOW 6b, 2026-11-29): [`investigation/report.md`](investigation/report.md), with
+figures. The shipped onsets come from the authors' offline cross-correlation of the ear-module microphone recordings
+with the audio; the microphone signals are not released, so onset and drift cannot be re-measured and the DNN offset
+cannot be computed (two in-ear channels). The EEG is consistent with the shipped timing: run-2 low tier passes
+(r 0.021, 10/19), forward TRF peak 172 ms with nothing before 0 ms, attended > ignored in 17/19 (envelope) and 16/19
+(onset envelope), and the backward-decoder lag sweep peaks at 0 ms in every participant (relative check only). The
+absolute offset against a reference is not measurable (template match CI -97..+86 ms). Timing kept as shipped; grade
+medium.
+
 Explorer and standardiser notes (2026-11-24). Evidence, logs and figures: `/data_storage/gu08wuvu/datasets/tmp/review/thornton2025/`
 (temporary; the numbers that matter are copied here).
 
