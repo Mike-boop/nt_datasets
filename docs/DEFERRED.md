@@ -21,6 +21,8 @@ Engineering work agreed with the user but not done yet (from `data_campaign/ENGI
   `validate-fast` (one stream per check, spawned per subject); 50 shifts kept (resolution 0.02).
 - Option names across adaptors (`drift_correction`, `onset`, `sfreq`, `subjects`): harmonise during the second
   pass, dataset by dataset, together with each README.
+- Montages, scalp caps (second pass, user 2026-11-26): give template positions to scalp files that ship none;
+  ear-EEG templates are done (`standardise/ear_templates.py`, 2026-11-29).
 - Validation files: a schema for `validation.json` (user-facing format not decided yet).
 - DNN alignment code (`cnsp_datasets/align/`, torch): integrate properly in a later round; until then adaptors
   read precomputed tables only (zhang2023, bentum2023, kern2022, li2022, hassan2026, ...).
