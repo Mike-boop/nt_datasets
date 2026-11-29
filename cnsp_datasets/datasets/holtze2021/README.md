@@ -8,7 +8,7 @@ German. Two studies of the Oldenburg lab with the same stories, combined:
   concurrent **cEEGrid** (around-ear, 18 channels) for the 21 the authors included.
 - **Jaeger et al. (2020)**, 15 participants: free-field loudspeakers at +-45 deg, both talkers at equal level, no
   names. **cEEGrid only** (their scalp cap was never shared). These are the recordings behind the results-only
-  jaeger2025 entry.
+  jaeger2025 entry (`data_campaign/not_incorporated/jaeger2025.md`).
 
 Each montage is stored in its own file per trial (`ns_type` `eeg` = scalp, `around-ear-eeg` = cEEGrid), both on
 the same stimulus timeline.

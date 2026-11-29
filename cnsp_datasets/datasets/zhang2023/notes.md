@@ -295,3 +295,26 @@ Not used: the authors' envelopes and `recordWav` (a room recording not on the EE
   cnsp_datasets.datasets.zhang2023.alignment.<script>`). The adaptor reads the precomputed tables only (no torch /
   cnsp_datasets.align at import). dnn_scan takes the classifier path from $ZHANG2023_DNN only (no machine default; a
   clear error if unset). No change to the data.
+
+## Investigation 2026-11-28/29 (full report `investigation/report.md`)
+Verdict (user, 2026-11-29): **per-pair misalignment confirmed; only the confident subset is usable; grade poor.**
+- S01-S17: no constant offset within +-3 s; per-subject and per-trial offsets scatter; the shipped pairing is at
+  chance (own stimulus above the others in 6/17; rank 1 in 2.4% vs 3.1% chance; per-trial offsets within +-0.25 s in
+  6% vs 8% for uniform).
+- S18-S21 track the stimulus but ~100 ms late (fixed-model +87..+101 ms for S18-S20, 1-15 Hz match +70..+125 ms; this
+  explains the late ~420 ms TRF peak; S21 unclear; own stimulus above others 4/4). Documented only, not corrected.
+- Independent check of the DNN pair offsets (linear per-trial scan against the accou2023 TRF, +-3 s): agrees within
+  0.25 s on 14/32 trials of the 16 confident pairs (~8% by chance), several within ~40 ms (S05 +1.53/+1.46 vs DNN
+  +1.49 s; S16 -1.65/-1.71 vs -1.66 s). Outside the confident pairs there is no power (agreement 10% vs 10% for
+  non-pairs).
+- The -961 ppm "drift" is half-trial offsets at noise level on spliced trials, not a drift measurement.
+- Limitation: the wide-TRF null is NaN for 10-s trials at +-3 s lags (r-vs-shift, fixed-model and mapping unaffected).
+- No change to the adaptor: `pairs="confident"` (0.84 h) is the usable timing; the default stays documented as
+  failing 17/21 subjects.
+
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). The shipped trials do not track the envelope in 17/21 subjects at any constant lag;
+DNN pair offsets of ~1-3 s are confident for 16 of 313 pairs (0.84 h; 1 of 626 null pairs) and an independent TRF scan
+agrees for those pairs only. Default `pairs="all"` (shipped, documented as failing), option `pairs="confident"`
+(DNN-timed, stimuli rebuilt); S18-S21 track ~100 ms late (documented). Grade poor.

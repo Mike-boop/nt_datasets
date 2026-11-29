@@ -20,6 +20,13 @@ datasets, `piazza2025_l1l` and `piazza2025_l2l` (shared code in `piazza2025_base
 - Shared code: `.mat Files/forwardTRF.m` (the CNSP forward-TRF example adapted to this dataset), R analysis
   scripts, stimulus statistics script. Read, not run.
 
+## Download keys (2026-11-29)
+`piazza2025` fetches the whole OSF project (162 files, 7.63 GB, both groups). For the queue each group has its own key
+in its dataset.json, with `include` patterns: `piazza2025_l1l` = `data_CND/L1L/*` + `STIMULI/Audio/*` (84 files, 3.89
+GB) and `piazza2025_l2l` = `data_CND/L2L/*` + `STIMULI/Audio/*` (84 files, 4.13 GB); the 30 wavs (0.41 GB) are in
+both, the `.mat Files`, `R analysis`, xlsx and `data_CND/ReadMe.txt` are not needed by the adaptor and skipped. Each
+group needs its own download dir (or one dir with both keys: the shared wavs are skipped when present).
+
 ## 2. Layout
 - `data_CND/{L1L,L2L}/pre_dataSub<N>.mat` (N = 1-25): `eeg.data` {1 x 15 (13 for L2L 16)} of [samples x 64]
   float64, `eeg.fs` = 100, `eeg.deviceName` ('Biosemi' / 'BrainVision ActiCap'), `eeg.processingPipeline`
@@ -195,6 +202,15 @@ with `scripts/piazza2025_run.sh`. Results in `R/piazza2025/validation_<group>[_<
 Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 - piazza2025_l1l: **medium**: Authors' 100 Hz epochs at the PsychoPy (software) start trigger; per-subject TRFs peak 0-270 ms, flat at negative lags; drift not estimable; low tier.
 - piazza2025_l2l: **medium**: As piazza2025_l1l; low tier (21/25).
+
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats; covers `piazza2025_l1l` and `piazza2025_l2l`). The stimulus files of L1L 13-15 belong
+to other subjects: the EEG trial lengths fit the designs of `dataStim14/15/16`, and a LOO forward model agrees (r 0.035
+vs 0.004, 0.049 vs -0.005, 0.013 vs 0.011); the length-derived mapping is the default (`stim_file_mismatch` flag).
+L2L 6-25 channel order unknown (shipped order neighbour score 0.08-0.22 vs 0.97-1.00 for L2L 1-5; a data-derived
+order 0.69-0.83, not adopted): neutral names E01-E64. Timing as shipped (sample 0 = audio start; TRF peaks 0-270 ms
+in 48/50). Scripts: `data_campaign/scripts/investigation/piazza2025_*.py`. Grade medium (both).
 
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - BaseAdaptor; `group` checked with `choice`; piazza2025_l1l / _l2l are subclasses (`Piazza2025L1LAdaptor`,

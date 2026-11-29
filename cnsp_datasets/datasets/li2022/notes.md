@@ -1,6 +1,6 @@
 # li2022: ESAA Mandarin two-talker auditory attention EEG
 
-Scratch: `R/li2022/` (`R = /data_storage/gu08wuvu/datasets/tmp/review`); scripts `R/scripts/li2022/`; figures
+Scratch: `R/li2022/` (`R = /data_storage/gu08wuvu/datasets/tmp/review`); scripts `R/scripts/li2022/` (marker and DNN ones now in `alignment/`); figures
 `R/li2022/figures/`; progress log `R/li2022/agent_log.md`.
 
 ## 1. Source
@@ -202,3 +202,14 @@ both onsets (`R/li2022/pilot_{dnn,marker}/`), validator tiers low, mlr, brainste
   twice for one subject raises (was: the later file in walk order won). Clean talkers still read as the left (0) /
   right (1) channel of the clean wav, now through iohelpers.read_wav(channel=...) (float32, unchanged values;
   synthetic test). Bads via iohelpers.mark_bads (strict).
+
+## Investigation 2026-11-29 (report)
+[`investigation/report.md`](investigation/report.md) (question, data, method, results with figures, alternatives,
+decision, caveats; scripts in `alignment/` and `data_campaign/scripts/investigation/`). DNN: sound 0.216 s (CI
+0.210-0.219) after the S marker, constant over subjects, 8-trial blocks and within trials (section 6). Independent
+1-15 Hz TRF template match against fuglsang2018, all 17 subjects: with the default onset -5.6 ms (CI -12.4..+0.1;
+reference LOSO calibration -10..+14 ms), with `onset="marker"` +210.5 ms (CI 205-217); groups A/B -6/-5 ms, attended
+left/right -4/-7 ms, trial-position blocks -13..+7 ms, trial halves -6.6/-4.4 ms (no drift). Against the three-dataset
+hardware template (method study) -12.7 ms (CI -18.6..-5.3). So +0.216 s is confirmed; if anything the sound starts
+~5-15 ms earlier (cf. the HRTF-stimulus DNN, 0.202 s), within the references' spread and the marker jitter. Default
+and grade (poor) unchanged.

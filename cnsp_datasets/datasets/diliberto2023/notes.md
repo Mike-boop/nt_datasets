@@ -169,7 +169,7 @@ and drift by 64/50) was fixed on main (commit "validate: low tier uses the nativ
 the buggy first run is in `R/pooled_buggy64/`.
 
 The infants keep one subject id across sessions, so a default validation pools 4, 7 and 11 months into one model
-per infant. Grading uses one run per age group (`tmp/review/scripts/diliberto2023/validate_ages.py`, which
+per infant. Grading uses one run per age group (`data_campaign/scripts/diliberto2023_validate_ages.py`, which
 filters the records by `condition`; average reference, bads none) as well as the pooled run:
 
 | group | subjects | mean r | p circular / mismatch | subjects sig. | TRF GFP peak | figure |
@@ -191,9 +191,41 @@ filters the records by `condition`; average reference, bads none) as well as the
   +-2000-5500 ppm SE). No correction is proposed.
 
 ## Alignment grade
-**medium**: trigger source unknown and onsets are the authors' epochs (kept, no correction); every age group
-passes the low tier (r above circular-shift and mismatch nulls) with a plausible adult TRF peak (180 ms) and no
-evidence of an offset, but the TRFs are too weak to verify the latency closely, and drift is not measurable.
+**medium (adults; user decision, 2026-11-29)**: trigger source unknown and onsets are the authors' epochs (kept, no
+correction); every age group passes the low tier (r above circular-shift and mismatch nulls) with a plausible adult
+TRF peak (180 ms), but the infant data cannot confirm or refute the onsets (see the investigation below), and drift
+is not measurable. Only the adults support the grade: with the envelope-derivative regressor their TRF matches
+fuglsang2018 within -40 ms (1-2 samples at 50 Hz). The dataset is not excluded (the infant data as published is its
+value).
+
+## Investigation 2026-11-29 (BAD-FIT; full report `investigation/report.md`)
+Data: 50 Hz, 0.1-8 Hz, repetition-averaged, per age group; reference fuglsang2018 0.5-8 Hz TRF, channels paired by
+position. No adaptor bug found.
+- **Infants (4/7/11 mo): weak and not stimulus-specific.** CV r 0.007-0.008 (64-74% of infants > 0). Mapping test:
+  the own rhyme ranks first in 5.9/6.3/4.7% of trials (chance 6.5/6.0/5.7%), mean relative rank 0.46-0.47 (chance
+  0.5). The wide-TRF GFP is a broad hump (-200..+300 ms) that exceeds the null 95th percentile only at 4mo (~+50 ms).
+  r vs shift is a plateau of about +-300 ms (peaks -37, -101, +5 ms, flat within SE); template matching cannot
+  resolve a shift (CIs +-300 ms). Nothing confirms or refutes the onsets.
+- **Adults: near normal.** CV r 0.015 (envelope) and **0.021 (envelope derivative)**; 13/17 above 0. Mapping: rank 1
+  in 7.5% of trials (chance 5.6%). Multichannel match with fuglsang2018: derivative **-40 ms** [-40, -20] (r 0.64,
+  r at 0 = 0.60); envelope -80 ms [-270, -60]. That is 1-2 samples at 50 Hz, not a clear onset error.
+- **Why the TRF rises before 0 ms:** the rhymes are strongly rhythmic (envelope autocorrelation first side peak at
+  0.5-1.0 s, median 0.69 s), so responses to the previous beat leak into negative lags and cannot be deconvolved at
+  0.5-8 Hz; the stimuli are audio-visual (visual motion correlates with the envelope, peak |r| 0.16-0.36; adults
+  track it, r 0.006 at +100 ms). A late-onset error of 40-80 ms cannot be excluded either.
+- **Drift is not measurable.** The validator's -192 ppm trend fits per-trial offsets against trial order, but trials
+  are rhymes 1-18 in index order (presentation order is not shipped); SE ~400 ppm per subject, offset SD 260 ms
+  (393/2616 at the +-0.5 s search edge).
+- **Recommended regressor: the envelope derivative** (the authors' own; half-wave rectify it as they do) and/or the
+  phonetic features, rather than the Sgram-sum `envelope`. Adults only, if a timing-validated subset is wanted.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - BaseAdaptor only (no other change).
+
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). The authors' repetition-averaged 50 Hz epochs are kept as shipped (no trigger
+information). The infant data neither confirm nor refute the onsets (weak, not stimulus-specific tracking; TRF inside
+the null band; matches spanning ±300 ms); the adults' envelope-derivative TRF matches fuglsang2018 within -40 ms [-40,
+-20]. Drift is not measurable. No correction; grade medium on the adults' evidence (user; the investigation suggested
+`none`).

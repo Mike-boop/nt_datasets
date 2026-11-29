@@ -46,6 +46,18 @@ Findings that explain `adaptor.py`. Review scripts and results: `tmp/review/libr
   `desc-firstquarter`). Standardised from the h5 (user's decision 2026-11-21: if only preprocessed data exists,
   standardise that).
 
+## 2b. Session numbers
+- Every task folder numbers its sub-0 sessions from 1 (Sherlock9 from 0), and the standard format names files by
+  (subject, session, task, trial) with one task (`speech_in_quiet`) for all, so the adaptor numbers sessions
+  across tasks (`TASK_SESSIONS`, `session_number`): Sherlock1 1-12, Sherlock2 13-24, Sherlock3 25-36, Sherlock4
+  37-48, Sherlock5 49-63, Sherlock6 64-77, Sherlock7 78-91, Sherlock8 92-101, Sherlock9 102-114, MOCHA-TIMIT
+  115-118, TheMoth 119-148, TIMIT 149-162. Sherlock1 keeps its numbers, so sub-1-32's sessions 11 and 12 are the
+  same chapters as sub-0's. The released task and session stay in the condition and the stimulus name.
+- *Fix (2026-11-29):* the adaptor used the released session number, so the run-2 standardisation failed with
+  131 file-name clashes (e.g. Sherlock2 ses-1 vs Sherlock1 ses-1).
+  Of the 80 trials written then, sub-0 ses-013-015 (Sherlock5 ses-13-15) and ses-000 (Sherlock9 ses-0) are under
+  numbers that now belong to other sessions (or none) and must be deleted before resuming.
+
 ## 3. Stimuli
 | task | audio in the release | adaptor |
 |---|---|---|
@@ -120,7 +132,10 @@ Findings that explain `adaptor.py`. Review scripts and results: `tmp/review/libr
   between two forced aligners. Story lengths agree (wav 0.2-17 s longer than the last LibriBrain word). So
   `timepodcast` is ds003020 wav time to within ~10 ms; the presented audio is rebuilt from these wavs as in
   section 4. Residual constant offsets of a few ms per story cannot be excluded by word alignment.
-- Download: registry entry `libribrain100_moth` (the 30 wavs) into `<libribrain100 download>/ds003020`.
+- Download: registry entry `libribrain100_moth` (the 30 wavs), `subdir` ds003020, i.e. into
+  `<libribrain100 download>/ds003020/stimuli`. *Fix (2026-11-29):* the entry had no `subdir` (the description
+  only said where to put the files), so the run-2 fetch placed them in `<download>/stimuli` and the adaptor could
+  not open them (15 failed trials).
 
 ## 7. Neural data
 - MEGIN (Elekta) 306 channels (102 magnetometers, 204 planar gradiometers), 1000 Hz, 0.03-330 Hz online; EOG001-002,
@@ -197,6 +212,16 @@ the annotation TRF test, the artefact at 0 ms and the low tier.
 ## Alignment grade
 Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **medium**: Authors' events from software segment triggers (PsychoPy), no audio channel; segment starts within 3 ms; raw sub-0 shows a stimulus artefact at 0 ms; drift not measurable; low tier.
+
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). Audio rebuilt per session from segments placed at `timemeg`. wavmap (91 sessions):
+k = 1 within 20 ppm, c 0-20 ms, after fixing the 22.05 kHz frame-rate bug (220 vs 220.5 hop, a spurious 0.227%
+rescaling, ~1.4 s drift per 10 min, found by the annotation TRF test). segalign (Sherlock3 ses-1-8, Sherlock4 ses-2/9,
+Sherlock6 ses-3/10/14): edited pauses make the wav drift to -9..-30 s non-linearly; per-segment lags (median local r
+0.76-0.79, 100% of segments) fix it; the annotation TRF test passes. Open: no MEG-based check of the segalign
+sessions yet (run-2 validation). Scripts: `alignment/` and `data_campaign/scripts/investigation/libribrain100_*.py`.
+Grade medium.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - `wavmap.py`, `segalign.py` and their tables `wavmap.csv`, `segmap.csv` moved to `alignment/`

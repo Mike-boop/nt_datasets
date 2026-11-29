@@ -4,6 +4,15 @@ Explorer notes, 2026-11-22. Scratch scripts, tables and figures are in `tmp/revi
 (`scripts/*.py`; `scratch/*.tsv`, `scratch/*.png`). Everything that explains a choice is recorded here because tmp
 gets deleted.
 
+**Investigation report (2026-11-29):** [`investigation/report.md`](investigation/report.md) (figures alongside;
+scripts `data_campaign/scripts/investigation/pkueeg2025_*.py`). Onset = start marker + 23.02 ms (mp3 encoder delay,
+inferred from marker intervals vs full-frame mp3 lengths); drift 76.8 ppm on the NeuroScan days from the marker
+intervals, kept by the user (2026-11-22) although the DNN estimator (unbiased on weissbart2019) gives 47 ppm
+[37, 57] and a decoder 22-24 ppm, and TRF/decoder validation cannot separate 47 from 76.8; Neuracle day 3 (27 ppm,
+markers and DNN agree) not corrected. Two day-3 sessions (sub-01 -12.660 s, sub-11 -10.443 s) get a
+decoder-measured constant offset, verified by LOTO r afterwards; sub-25 day 3 flagged suspect. The DNN puts the
+response 74-79 ms (NeuroScan) and 42 ms (Neuracle) late: documented, not applied. Grade poor.
+
 ## 1. Source
 - OpenNeuro ds008834 v1.0.4 "PKUEEG", doi:10.18112/openneuro.ds008834.v1.0.4, **CC0** (`dataset_description.json`,
   `LICENSE`). Authors: Xiao B, Xu X, Yan Y, Li S, Zhang Z, Zheng L, Liang J, Wu X, Cheng H, Chen J (Peking University,

@@ -61,10 +61,11 @@ class Simon2024Adaptor(BaseAdaptor):
     one loudspeaker: Disney song excerpts with a synthetic cello melody (MC), Danish (MD) or Finnish (MF) lyrics,
     and Danish (SD) or Finnish (SF) audiobook speech, 5 excerpts each (430 trials kept by the authors). Authors'
     preprocessed 64-channel EEG at 512 Hz from 5 s into the trial; stimulus = the authors' 128 Hz envelope, named
-    e.g. `MD_5`. envelope_phase: "shipped" (default) or "zero_phase" (undo the causal filter's delay). See notes.md.
+    e.g. `MD_5`. envelope_phase: "zero_phase" (default since 2026-11-29: undo the causal filter's delay) or
+    "shipped" (the envelope as published). See notes.md.
     """
 
-    def __init__(self, download_dir: str, envelope_phase: str = "shipped"):
+    def __init__(self, download_dir: str, envelope_phase: str = "zero_phase"):
         super().__init__(download_dir)
         self.envelope_phase = self.choice("envelope_phase", envelope_phase, PHASE_NOTES)
         files = self.sorted_glob(download_dir, "**/Preprocessed/S*_preprocessed.mat")

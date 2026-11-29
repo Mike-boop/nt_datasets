@@ -1,4 +1,4 @@
-"""jehn2025 / jehn2024 adaptors on a synthetic HDF5 archive in the shipped layout."""
+"""jehn2025 adaptors on a synthetic HDF5 archive in the shipped layout."""
 import json
 
 import h5py
@@ -6,7 +6,6 @@ import mne
 import numpy as np
 import pytest
 
-from cnsp_datasets.datasets.jehn2024.adaptor import Jehn2024Adaptor
 from cnsp_datasets.datasets.jehn2025_base.adaptor import MONTAGE_JSON, read_montage
 from cnsp_datasets.datasets.jehn2025_ci.adaptor import Jehn2025CIAdaptor
 
@@ -49,13 +48,6 @@ def test_jehn2025_option(tmp_path):
     with pytest.raises(ValueError, match="drift_correction"):
         Jehn2025CIAdaptor(tmp_path, drift_correction="trial")
 
-
-def test_jehn2024(tmp_path):
-    _archive(tmp_path / Jehn2024Adaptor.H5_FNAME, 125)
-    trials = list(Jehn2024Adaptor(tmp_path).parse())
-    assert trials[0].condition == "natural_fR_ci"  # no swapped sides in jehn2024
-    assert [s.name for s in trials[1].stimulus] == ["polarnacht_1", "elbenwald_1"]
-    assert trials[0].neural_data_fn().info["sfreq"] == 125
 
 
 def test_jehn_montage():

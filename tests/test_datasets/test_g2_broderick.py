@@ -141,3 +141,15 @@ def test_natural_audio_dir(tmp_path):
     soundfile.write(tmp_path / "ds" / "stimuli" / "audio01.wav", np.roll(audio, fs // 2), fs, subtype="FLOAT")
     with pytest.raises(ValueError, match="does not match"):  # 0.5 s late
         _ = nat.stimulus[2].stim_data
+
+
+def test_reverse_dataset(tmp_path):
+    """broderick2019_reverse = the natural adaptor in mode "reverse" (Dryad "Natural Speech - Reverse" only)."""
+    from cnsp_datasets.datasets.broderick2019_reverse import adaptor as reverse
+    root = tmp_path / "Natural Speech"
+    _run(root / "EEG" / "Subject1" / "Subject1_Run1.mat")
+    _save(root / "Stimuli" / "Envelopes" / "audio1_128Hz.mat", {"env": np.arange(384.0)[:, None]})
+    _words(root / "Stimuli" / "Text" / "Run1.mat")
+    _run(tmp_path / "Natural Speech - Reverse" / "EEG" / "Subject2" / "Subject2_Run1.mat")
+    trials = list(reverse.ADAPTOR(str(tmp_path), audio_dir=None).parse())
+    assert [(t.subject, t.condition) for t in trials] == [(2, "reverse")]

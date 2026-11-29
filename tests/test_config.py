@@ -41,3 +41,22 @@ def test_world_readable_secrets_warn(tmp_path, monkeypatch, caplog):
     with caplog.at_level("WARNING"):
         config.get_secret("HF_TOKEN")
     assert "readable by other users" in caplog.text
+
+
+def test_unreadable_location_falls_back(tmp_path, monkeypatch):
+    """A location that raises (e.g. a network home briefly unreadable) is skipped, not fatal."""
+    blocked, repo = tmp_path / "blocked" / "secrets.json", tmp_path / "secrets.json"
+    repo.write_text(json.dumps({"HF_TOKEN": "repo"}))
+    repo.chmod(0o600)
+    monkeypatch.delenv("CNSP_SECRETS", raising=False)
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.setattr(config, "_candidates", lambda env_var, fname: [blocked, repo])
+    real = type(blocked).is_file
+
+    def is_file(self):
+        if self == blocked:
+            raise PermissionError(13, "Permission denied")
+        return real(self)
+
+    monkeypatch.setattr(type(blocked), "is_file", is_file)
+    assert config.get_secret("HF_TOKEN") == "repo"

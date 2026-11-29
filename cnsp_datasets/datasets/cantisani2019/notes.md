@@ -89,6 +89,8 @@ Figures/json in `tmp/review/cantisani2019/run2/` (`validation/`, `validation_ens
 - Onset ERP (all repetition onsets, 1-20 Hz, fronto-central mean): N1 at 120-150 ms in 0002, 0004, 0007, 0008 (first
   repetition), no clear N1 in 0001, 0005, 0009; consistent with onsets within some tens of ms, not a proof.
 - Offsets vs accou2023 (0.5-8 Hz): +76 ms [-36, +91] (6 subj): uninformative.
+- **Accepted by the user 2026-11-29: grade `medium` (provisional, weak evidence); the stereo ("stereo_lcr") wavs hold
+  one loudspeaker channel and are kept as shipped; the instrument stems stay unscaled (gains only in stems.csv).**
 - **Alignment grade: medium (provisional, weak evidence)**: software (audio-detected) onsets kept; the low tier passes
   at population level with a plausible N1 latency, but only 2-4 of 8 subjects are significant and the periodic TRF of
   the repeated excerpts leaves activity at negative lags. A user decision (alternative: flag as unverified).

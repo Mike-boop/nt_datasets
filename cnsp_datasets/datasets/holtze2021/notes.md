@@ -23,6 +23,21 @@ Explorer notes (2026-11-22). Evidence scripts and plots: `/data_storage/gu08wuvu
 - Narratives previously used in Mirkovic et al. (2016) and Jaeger et al. (2020) (paper, "Narratives").
 - Related: Mirkovic et al. (2016), no data released; see "Related work" below.
 
+## Download (registry, 2026-11-29)
+One download dir holds all three sources; the adaptor finds them there with default arguments:
+`fetch_registry.sh <dir> holtze2021 holtze2021_audio holtze2021_ceegrid` (or `download_dataset(key, dir)` per key).
+- `holtze2021`: ds003516 v1.1.3 at the root of `<dir>`, **without `sourcedata/`** (the authors' ICA derivatives, 63
+  files, 5.9 GB, unused by the adaptor; `exclude`): 222 files, 8.15 GB.
+- `holtze2021_audio`: ds003516 v1.1.1 `stimuli/Block_{1..5}_32k.wav` placed in `<dir>/stimuli_v1.1.1/stimuli/` (registry
+  `subdir`; `AUDIO_DIR`): 5 files, 0.39 GB. Local use only.
+- `holtze2021_ceegrid`: ds004015 v1.0.2 placed in `<dir>/ds004015/` (`subdir`; includes its `sourcedata/subj_info.mat`,
+  which the adaptor reads): 308 files, 6.48 GB. `ceegrid_dir=` still overrides.
+- `holtze2021_ceegrid_audio` (ds004015 v1.0.1 wavs, only for the equality check of section 12) goes to
+  `<dir>/ds004015/stimuli_v1.0.1/stimuli/`; the queue does not need it.
+Total about 15.0 GB. File counts and sizes are those of the OpenNeuro listings of 2026-11-29 (listing only, not
+downloaded for this change; test: `tests/test_download/test_registry_layouts.py`). Validation of the two montages
+needs one validator run each (`--ns-type eeg` / `--ns-type around-ear-eeg`).
+
 ## 2. Layout
 - `sub-0NN/eeg/sub-0NN_task-AttendedSpeakerParadigmOwnName_eeg.{set,fdt}`: **the raw data** (EEGLAB, one
   continuous file per subject, 25 subjects), plus `_channels.tsv`, `_electrodes.tsv`, `_coordsystem.json`,
@@ -266,7 +281,7 @@ Evidence in `/data_storage/gu08wuvu/datasets/tmp/review/holtze2021/{validation,d
     match in **21/21**. The 4 missing (bjh_s04, 07, 10, 16) are the authors' excluded subjects (`incl` = excl), and
     the cross-correlation of the two files (section 13) confirms every pairing (peak z 5-880, all at -30..-70 ms).
   - sub-001..015 = **Jaeger et al. (2020)** `maj_s07, 08, 09, 10, 12, 14, 15, 18, 20, 22, 23, 24, 25, 26, 27`
-    (Front. Neurosci. 14:603, doi:10.3389/fnins.2020.00603): the recordings behind the results-only jaeger2025 entry
+    (Front. Neurosci. 14:603, doi:10.3389/fnins.2020.00603): the recordings behind the results-only jaeger2025 entry (`data_campaign/not_incorporated/jaeger2025.md`)
     (attended side matches its code in 15/15). Their 94-channel BrainAmp cap was never shared. Free-field
     loudspeakers at -45/+45 deg, 1.1 m, 70 dB SPL, both talkers at equal level, six 10-min blocks separated by ~5 min
     breaks; no names inserted (Jaeger 2020).
@@ -431,6 +446,16 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides); scalp accepted by
 Evidence line: "scalp: software markers with the authors' 102 ms delay, validated (low tier, DNN -7.9 ms, no
 correction); cEEGrid: carried onto the scalp timeline by cross-correlating the concurrent recordings (-37 ms, IQR
 4 ms), Jaeger by the same lag plus the paper's constants."
+
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). The cEEGrid markers of ds004015 carry the authors' N1-matched shift; cross-correlating
+shared artefacts with the concurrent scalp file puts the cEEGrid **-37.0 ms** off the scalp timeline (105 blocks, IQR
+-39.0..-34.9, per-block precision ~1 ms; bjh_s06 steps to -58..-70 ms after the XDF merge), drift +4 ppm (not
+corrected). Default: Holtze cEEGrid onset = StartTrigger + the block's lag (`alignment/ceegrid_onsets.csv`), Jaeger
+-35.0 ms (Holtze median + the papers' constants); `ceegrid_onset="shipped"` undoes it. Validation (low tier, both
+halves) is relative only and cannot check the absolute cEEGrid onset. Scripts:
+`data_campaign/scripts/investigation/holtze2021_ceegrid_*.py`. Grade medium.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - BaseAdaptor; `ceegrid_onset` checked with `choice`.

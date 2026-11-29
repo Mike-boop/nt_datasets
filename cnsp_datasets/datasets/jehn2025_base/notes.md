@@ -64,3 +64,10 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
   Channel names, order, types, locs and dig are bitwise identical to the fif-based Info.
 - The EEG now carries a provenance (`onset_only`, or `stimtrack_xcorr` with the drift correction; aux drift estimate
   in `drift_ppm`; `positions="template (...)"`, so coordsystem.json gets `CnspPositionSource: template`).
+
+## jehn2024 removed (user, 2026-11-29)
+The jehn2024 record (Zenodo 10980117: one 125 Hz HDF5 archive, `ci_attention_final_l_1,1_h_32,50_out_125_130_incl_ica.hdf5`,
+1-32 Hz filtered with ICA, read by a subclass of this adaptor) is superseded by the jehn2025 releases (nh / hi / ci:
+unfiltered 1 kHz archives with aux loudspeaker channels, verified onsets and drift). Its dataset folder was removed
+from the repository (last version in git history before this commit). A copy of the record is on woody
+(`zenodo/jehn2024/10980117`, pulled 2026-11-29).

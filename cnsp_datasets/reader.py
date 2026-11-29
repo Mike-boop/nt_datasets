@@ -21,10 +21,6 @@ Datasets differ in which factors, provenance fields, stimulus slots and features
         raw = load_neural(row["trial", "neural_path"])  # bads, channel types, positions, annotations restored
         env = load_feature(row["attended", "envelope"])  # {"fs": ..., "data": float32 (n_channels, n_times)}
 
-Automatic transcriptions and forced alignments (python -m cnsp_datasets.annotate, model-derived, only where
-someone ran it) appear as the stimulus fields `textgrid_asr` / `transcript_asr` (read_dataset(annotations=False)
-hides them; DefaultSource never passes them on).
-
 `stimuli_long(df)` unfolds the stimulus slots into one row per trial x stimulus; `read_events` gives the
 non-stimulus events (switch cues, BAD spans); `read_datasets` concatenates datasets; `DefaultSource(root)` yields
 TrialRecords (validator, alignment code). Only the small text files are read; data are loaded on demand.
@@ -117,40 +113,8 @@ def _subjects(root: Path) -> Dict[str, Any]:
     return out
 
 
-ANNOTATIONS = "derivatives/cnsp_annotations"  # cnsp_datasets.annotate output (model-derived TextGrids)
-ANNOTATION_FEATURES = {"textgrid": "textgrid_asr", "transcript": "transcript_asr"}
-
-
-def _annotations(root: Path) -> Dict[tuple, Dict[str, Path]]:
-    """
-    (modality, name) -> {"textgrid_asr": path, "transcript_asr": path} from derivatives/cnsp_annotations (written
-    by python -m cnsp_datasets.annotate). An annotation of different audio (sha1 not the one in stimuli.tsv) is
-    skipped with a warning.
-    """
-    index, table = root / ANNOTATIONS / "annotations.tsv", root / "stimuli.tsv"
-    if not index.exists():
-        return {}
-    sha1 = {}
-    if table.exists():
-        stim = _read_tsv(table)
-        sha1 = {(r.modality, r.name): r.sha1 for r in stim[stim.feature == "audio"].itertuples()}
-    out = {}
-    for r in _read_tsv(index).to_dict("records"):
-        key = (r["modality"], r["name"])
-        if key in sha1 and isinstance(r.get("source_sha1"), str) and r["source_sha1"] != sha1[key]:
-            log.warning("%s: annotation of %s/%s is for other audio (sha1 differs); ignored", index, *key)
-            continue
-        out[key] = {feature: root / ANNOTATIONS / r[col] for col, feature in ANNOTATION_FEATURES.items()
-                    if isinstance(r.get(col), str)}
-    return out
-
-
-def _stimuli(root: Path, events: pd.DataFrame, annotations: Dict[tuple, Dict[str, Path]] | None = None
-             ) -> List[Dict[str, Any]]:
-    """
-    Stimulus rows of events.tsv -> {"role", "name", "modality", "onset", "duration", <feature>: path}, plus the
-    model-derived features in `annotations` ({(modality, name): {feature: path}}).
-    """
+def _stimuli(root: Path, events: pd.DataFrame) -> List[Dict[str, Any]]:
+    """Stimulus rows of events.tsv -> {"role", "name", "modality", "onset", "duration", <feature>: path}."""
     out = []
     for s in events[events.stim_name.notna()].to_dict("records"):
         entry = {"role": s["role"] if isinstance(s["role"], str) else None, "name": s["stim_name"],
@@ -161,7 +125,6 @@ def _stimuli(root: Path, events: pd.DataFrame, annotations: Dict[tuple, Dict[str
             m = re.fullmatch(r"stim_feature_(.+)_file", k)
             if m and isinstance(v, str):
                 entry[m.group(1)] = root / v
-        entry.update((annotations or {}).get((entry["modality"], entry["name"]), {}))
         out.append(entry)
     return out
 
@@ -183,15 +146,11 @@ def _typed(value: Any, t: str) -> Any:
     return int(number) if t == "int" else number
 
 
-def _trials(root: Path, annotations: bool = False) -> tuple[List[Dict[str, Any]], dict]:
-    """
-    One dict per trial file: {"trial": {...}, "condition": {...}, "provenance": {...}, "stimuli": [...]}.
-    annotations: add the model-derived stimulus features of derivatives/cnsp_annotations (textgrid_asr, ...).
-    """
+def _trials(root: Path) -> tuple[List[Dict[str, Any]], dict]:
+    """One dict per trial file: {"trial": {...}, "condition": {...}, "provenance": {...}, "stimuli": [...]}."""
     description = json.loads((root / "dataset_description.json").read_text(encoding="utf-8"))
     dataset = description.get("CnspDataset", root.name)
     scans, subjects, types = _scans(root), _subjects(root), _factor_types(root)
-    annotated = _annotations(root) if annotations else {}
     out = []
     for path in _neural_files(root):
         m = ENTITY.match(path.name.rsplit(".", 1)[0])
@@ -200,7 +159,7 @@ def _trials(root: Path, annotations: bool = False) -> tuple[List[Dict[str, Any]]
         channels = _read_tsv(Path(f"{base}_channels.tsv"))
         scan = dict(scans.get(path.resolve(), {}))
         sfreq = float(sidecar["SamplingFrequency"])
-        stimuli = _stimuli(root, _read_tsv(Path(f"{base}_events.tsv"), floats=("onset", "duration")), annotated)
+        stimuli = _stimuli(root, _read_tsv(Path(f"{base}_events.tsv"), floats=("onset", "duration")))
         trial = {
             "dataset": dataset, "subject": subjects.get(m["sub"], m["sub"]), "session": int(m["ses"]),
             "run": int(m["run"]),
@@ -275,15 +234,13 @@ def _typed_conditions(df: pd.DataFrame, root: Path) -> pd.DataFrame:
     return df
 
 
-def read_dataset(root: str | Path, annotations: bool = True) -> pd.DataFrame:
+def read_dataset(root: str | Path) -> pd.DataFrame:
     """
     The dataset at `root`: one row per trial file, MultiIndex columns (group, field) as in the module docstring.
-    annotations: include the automatic (model-derived) annotations of derivatives/cnsp_annotations, if any, as
-    the stimulus fields `textgrid_asr` and `transcript_asr` (python -m cnsp_datasets.annotate); shipped
-    TextGrids stay in `textgrid`. df.attrs: "dataset" (the dataset.json metadata), "root".
+    df.attrs: "dataset" (the dataset.json metadata), "root".
     """
     root = Path(root).resolve()
-    trials, description = _trials(root, annotations)
+    trials, description = _trials(root)
     rows = []
     for t in trials:
         row = {(g, k): v for g in FIXED_GROUPS for k, v in t[g].items()}

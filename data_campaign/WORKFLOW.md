@@ -157,6 +157,26 @@ For residual drift, run `scripts/dnn_drift_check.py`, which compares early and l
   - Store the estimates as a json/csv in the dataset's repo folder. They are normally not applied.
   - The values are circular: they come from the same EEG they would correct, so say so.
 
+## 6b. Investigation report (whenever the alignment departs from the shipped timing)
+User, 2026-11-29: every dataset whose alignment departs from the shipped or hardware timing gets an investigation
+report in the repository. That covers brain-based onsets or drift (applied or opt-in), rebuilt onsets, mappings or
+stimuli, and timing decisions taken on ambiguous evidence. `tmp` is deleted, so the report, its figures and the
+code that made them must be in the repository.
+- **Where.** `cnsp_datasets/datasets/<d>/investigation/`: `report.md` plus its figures (PNG, ~100-300 KB each,
+  at most ~6 per dataset; downsize with `data_campaign/scripts/shrink_png.py`). The scripts that compute the
+  numbers go in `<d>/alignment/` (if they make a table the adaptor reads) or `data_campaign/scripts/` (analyses).
+  `notes.md` links the report and keeps a one-paragraph summary.
+- **Template** (`report.md`, dated, numbers first, no raw data):
+  1. *Question*: what looked wrong, or why the shipped timing could not be used.
+  2. *Data*: subjects/trials used, standardised copy and commit, reference dataset(s).
+  3. *Method*: each test in one or two lines, with the script path and the exact command.
+  4. *Results*: numbers per test (per-subject spread, CIs), each figure with a one-line caption saying what it
+     shows and what to look for.
+  5. *Alternatives considered* and why they were rejected.
+  6. *Decision*: what the adaptor does by default, the option that undoes it, who decided and when, the grade.
+  7. *Caveats*: circularity (estimates from the same data they correct), what is not verifiable, open items.
+- **Sign convention** as in `docs/ALIGNMENT.md` / `docs/VALIDATION.md`; state it at the top.
+
 ## 7. Document (agent `data-documenter`) and record
 - **Alignment grade.** Settle the grade (`good`/`medium`/`poor`/`none`, `../docs/ALIGNMENT.md`; the weakest part
   decides) with one line of evidence, and record it in `notes.md`, the README, `STATUS.md` (`alignment`) and the

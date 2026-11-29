@@ -1,5 +1,15 @@
 # simon2024: notes
 
+**Investigation report** (WORKFLOW 6b, 2026-11-29): [`investigation/report.md`](investigation/report.md), with
+figures. The shipped envelope was filtered causally (0.5-8 Hz Butterworth, order 10; group delay 137 / 92 ms at
+2 / 4 Hz) to match the authors' causally filtered 128 Hz EEG; against the zero-phase-filtered Preprocessed EEG that
+the adaptor uses it lags the sound by ~0.1 s. Default since 2026-11-29 (user): `envelope_phase="zero_phase"` runs the
+authors' filter backwards on the shipped envelope (net zero-phase, no brain-based estimate); `"shipped"` undoes it.
+Run 2: the shipped envelope gives TRF lobes at about -50 and +110 ms (MC, SD, SF peaks at negative lags), the
+zero-phase one peaks at ~90 and ~260 ms (r 0.0201 -> 0.0228, 15/18 -> 17/18); per-subject GFP peaks move by
++102 ms (median). The trial start itself (Preprocessed sample 2560 = envelope sample 0) is verified by reproducing
+the authors' Processed EEG (r 0.99). Grade medium.
+
 Scripts of this exploration: `tmp/review/scripts/newds/simon2024/` (R = `/data_storage/gu08wuvu/datasets/tmp/review`).
 
 ## 1. Source
@@ -81,7 +91,8 @@ Scripts of this exploration: `tmp/review/scripts/newds/simon2024/` (R = `/data_s
   `filter_delay.py`). TRF latencies read off the shipped envelope are therefore ~0.1 s too short. Option
   `envelope_phase="zero_phase"` applies the same Butterworth backwards at 128 Hz, which makes the net envelope
   filter zero-phase (|H|^2, as filtfilt) without any estimate from the brain; it leaves a backward-filter transient
-  in the last ~1 s of the 60 s envelope. Default: `shipped` (as published; a user decision, see 8).
+  in the last ~1 s of the 60 s envelope. Default: `zero_phase` since 2026-11-29 (user decision, see 8 and 10);
+  `envelope_phase="shipped"` keeps the envelope as published.
 - Drift: not measurable (no triggers, one epoch per trial, no audio).
 
 ## 7. Cross-subject duration check
@@ -95,6 +106,7 @@ Scripts of this exploration: `tmp/review/scripts/newds/simon2024/` (R = `/data_s
 1. Envelope phase: keep the shipped causal envelope (default, as published) or make it zero-phase
    (`envelope_phase="zero_phase"`)? Recommended: switch the default to `zero_phase` if the validation below confirms a
    ~0.1 s TRF latency shift; it removes a documented processing delay, not a brain-based estimate.
+   **Decided by the user (2026-11-29): `zero_phase` is the default**; `shipped` stays available (section 10).
 2. Licence: none stated on Zenodo. Recommended: list as "no licence stated; cite paper + record" and ask the
    authors (the user sends upstream issues).
 3. Audio: not published (copyright). Recommended: envelope-only, low tier.
@@ -103,20 +115,29 @@ Scripts of this exploration: `tmp/review/scripts/newds/simon2024/` (R = `/data_s
 ## 9. Validation and grade
 Run-2 validator (average reference, all 18 subjects, bads interpolated), 2026-11-28; results in
 `tmp/review/simon2024/run2/validation{,/cond_<c>}` (shipped envelope) and `validation_zero_phase{,/music,/speech}`.
-- **Shipped envelope (default):** low tier passes (mean r 0.0201, 15/18 subjects above the circular-shift null,
-  coherence 17/18), grand-TRF GFP peak 109 ms, **but with a second lobe at about -50 ms**, and per condition the
-  TRF peak sits at negative lags for MC (-141 ms), SD (-125 ms) and SF (-109 ms) (MD/MF +94 ms). Offset vs the
-  accou2023 template at 0.5-8 Hz: -68.7 ms [-82.8, +12.9]. This is what the causal 0.5-8 Hz filter on the
-  envelope (section 6: ~0.1 s group delay) predicts.
-- **`envelope_phase="zero_phase"`:** mean r 0.0228, 17/18 subjects, coherence 17/18; grand TRF with peaks at ~90
-  and ~260 ms and nothing large at negative lags; music peak 266 ms, speech 172 ms (both 17/18 and 16/18
-  subjects). Offset vs accou2023 -72.7 ms [-83.2, -7.7] (the 0.5-8 Hz offset is coarse and template-sensitive,
-  LESSONS; read the TRF shapes rather than this number).
+- **Shipped envelope (default until 2026-11-29, now `envelope_phase="shipped"`):** low tier passes (mean r
+  0.0201, 15/18 subjects above the circular-shift null, coherence 17/18), grand-TRF GFP peak 109 ms, **but with
+  a second lobe at about -50 ms**, and per condition the TRF peak sits at negative lags for MC (-141 ms), SD
+  (-125 ms) and SF (-109 ms) (MD/MF +94 ms). Offset vs the accou2023 template at 0.5-8 Hz: -68.7 ms [-82.8,
+  +12.9]. This is what the causal 0.5-8 Hz filter on the envelope (section 6: ~0.1 s group delay) predicts.
+- **`envelope_phase="zero_phase"` (default since 2026-11-29):** mean r 0.0228, 17/18 subjects, coherence 17/18;
+  grand TRF with peaks at ~90 and ~260 ms and nothing large at negative lags; music peak 266 ms, speech 172 ms
+  (both 17/18 and 16/18 subjects). Offset vs accou2023 -72.7 ms [-83.2, -7.7] (the 0.5-8 Hz offset is coarse and
+  template-sensitive, LESSONS; read the TRF shapes rather than this number).
 - No mlr/brainstem tiers (512 Hz EEG but envelope-only, 128 Hz).
-- **Grade: `medium`** with `zero_phase` (authors' epochs, trigger source unknown, a documented processing delay of
-  the shipped envelope removed by running the authors' own filter backwards; no brain-based estimate). With the
-  shipped envelope as default the negative-lag peaks would argue for flagging it; **recommendation to the user:
-  make `zero_phase` the default** (decision pending; the standardised copy with the shipped default is in
-  `run2/standardised`, the zero-phase copy in `run2/standardised_zero_phase`).
+- **Grade: `medium`** with `zero_phase`, the default (authors' epochs, trigger source unknown, a documented
+  processing delay of the shipped envelope removed by running the authors' own filter backwards; no brain-based
+  estimate). The zero-phase copy is in `run2/standardised_zero_phase` (the shipped-envelope copy
+  `run2/standardised` was deleted on 2026-11-29; its validation stays in `run2/validation`).
 - Figures: `tmp/review/simon2024/run2/validation/validation.png`,
   `tmp/review/simon2024/run2/validation_zero_phase/validation.png` (+ per-condition folders).
+
+## 10. Default changed to `zero_phase` (user decision 2026-11-29)
+- `envelope_phase="zero_phase"` is the default; `envelope_phase="shipped"` gives the envelope as published. Reason:
+  the shipped envelope is causally filtered (~0.1 s group delay at 2-4 Hz, section 6), which puts TRF peaks at
+  negative lags (section 9); the zero-phase version removes that delay with the authors' own filter, without any
+  estimate from the EEG. Grade `medium` (section 9).
+- Check (2026-11-29): one trial (S1, presentation 2, `MD_5`) standardised with the new default is byte-identical to
+  `tmp/review/simon2024/run2/standardised_zero_phase` (made with `envelope_phase="zero_phase"`) in its EEG, envelope,
+  events and channels; the sidecar differs only by the `reference`, `montage` and `bad_channels` fields added to
+  the adaptor after that copy was made (and `EEGReference`, filled from `reference`).

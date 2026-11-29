@@ -1,5 +1,13 @@
 # rotaru2026: KUL-AAD-NFB, closed-loop auditory attention decoding with neurofeedback (KU Leuven)
 
+**Investigation report** (WORKFLOW 6b, 2026-11-29): [`investigation/report.md`](investigation/report.md), with
+figures. Onset and drift from the 1-s pulse bursts of the stimulus sound card (hardware): drift +6.0 ppm (4.4-6.9 per
+trial), grid-fit residual 0.25-0.30 ms (the 1024 Hz quantisation). 12 of 118 trials have a playback stall (9 of
+~12.5 ms at audio s 236-412, 3 of ~2 ms); each is split into playback runs with one common slope and one onset per
+run, EEG during the stall dropped. Run-2 validation on the current adaptor: low and mlr pass (Pa ~30 ms), offset vs
+accou2023 +4.8 ms (30-250 Hz); DNN -9.7 ms (OL-CAL). Grade good. Scripts:
+`data_campaign/scripts/investigation/rotaru2026_*.py`.
+
 Notes from exploration, standardisation and validation (worker agents, 2026-11-24). Scripts:
 `/data_storage/gu08wuvu/datasets/tmp/review/scripts/rotaru2026*` and `.../scripts/rotaru2026/`; logs, json and
 figures: `/data_storage/gu08wuvu/datasets/tmp/review/rotaru2026/` (`agent_log.md`). That folder is temporary.

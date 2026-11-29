@@ -98,6 +98,7 @@ one-off scripts in `R/scripts/peng2026_*.py`.
   default as the better trigger reconstruction.
 - **User decision (2026-11-24):** keep the correction on by default for now; revisit it at the next run of this
   dataset (e.g. against a stimtrack-like check, or the DNN offset of sub-01..08 vs sub-10..30 per run).
+  **Closed (2026-11-29): the default Net Station log onsets are kept for sub-01..08** (see the investigation below).
 - The absolute sound onset relative to OnsetTime (audio output latency, Windows/E-Prime) is unknown; no stimtrack.
 - In-ear tubes: none (Sony MDR-EX15LP earbuds).
 
@@ -187,3 +188,34 @@ _aad_plot.py, peng2026_dnn.py / _dnn_plot.py. Logs and outputs next to the resul
   without meas_date raises a clear ValueError (run order comes from it). Audio through iohelpers.audio_loader (same
   float32 stereo as the old soundfile reader). Bads from bads.json via iohelpers.mark_bads (strict: a stale name
   raises).
+
+## Investigation 2026-11-29 (BAD-FIT; full report `investigation/report.md`)
+Verdict: **usable as is; the grade stays medium** (user, 2026-11-29). Reference: fuglsang2018 (hardware triggers) on
+1-15 Hz TRFs at 128 Hz (its own leave-one-subject-out calibration -8..+16 ms), EGI channels paired with 10-20 by
+nearest neighbour (<= 15 deg). No adaptor bug.
+- **Onsets right: grand TRF match +23 ms** (r 0.58) for every regressor (+23..+31 ms); per group sub-10..30 +23 ms
+  [23, 31], sub-09 +39 [23, 47], sub-01..08 (default onsets) +23. About +25 ms is the expected latency of a mixture
+  in 15-dB noise relative to clean attended speech (the DNN gave -26 ms in its own sign).
+- **The validator's "no P1/N1" is a 0.5-8 Hz smoothing artefact:** at 1-15 Hz the fronto-central TRF has P1 ~55 ms,
+  N1 ~115, P2 ~180, N2 ~290 ms (fuglsang2018's sequence, ~25 ms later). Use 1-15 Hz for latency work.
+- **Per-subject offsets are not reliable:** strong subjects (match r >= 0.4) sit at +8..+47 ms; "negative" ones (sub-01
+  -125 ms, sub-26 -164 ms) are one cycle (~125 ms) of the ~8 Hz P1-N1-P2 ripple (cycle ambiguity). No per-subject or
+  per-trial correction is supported.
+- **Default (log-reconstructed) onsets beat `onset="authors"` for sub-01..08.** Pooled match at trials 6-10 of a run:
+  default +23 ms [16, 39] vs authors -23 ms [-31, -4], i.e. the shipped onsets are ~46 ms late late in a run (the
+  ~+65 ppm Mac-clock ramp of section 6); overall match r 0.47 vs 0.39; low-tier r higher with the default in 7/8
+  subjects (0.0090 vs 0.0077). Keep `onset="corrected"` as the default.
+- **Stimulus choice is not the problem:** low-tier CV r (lags -200..600 ms) mixture 0.0083, left 0.0081, right
+  0.0078, cued ear 0.0093, other ear 0.0083 (cued > other, Wilcoxon p 0.035; not > mean, p 0.11). No per-talker
+  streams are shipped, so the cued-ear channel is only a proxy.
+- **Mapping:** the trial's own scene ranks first among 25 in 9.1% of 750 trials (chance 4%): tracking real but weak.
+  Low r comes from the regressor (2-talker mixture + 15-dB noise) and the paradigm, not from alignment (the authors'
+  backward r_attend was ~0.026).
+
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). The shipped sub-01..08 onsets drift ~+65 ppm within runs (Mac log clock); the
+adaptor rebuilds them from the acquisition logs (default `onset="corrected"`, `onset="authors"` restores them). The
+DNN (84 ms ramp with the shipped onsets, none with the rebuilt ones) and the 1-15 Hz TRF match against fuglsang2018
+(+23 ms for every group, the expected speech-in-noise latency; shipped onsets -23 ms late in runs) confirm the
+reconstruction. The BAD-FIT verdict is the weak mixture regressor and 0.5-8 Hz smoothing, not timing. Grade medium.

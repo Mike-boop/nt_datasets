@@ -1,5 +1,16 @@
 # wang2025: Le Petit Prince multi-talker, EEG part (OpenNeuro ds005345)
 
+**Investigation report** (WORKFLOW 6b, 2026-11-29): [`investigation/report.md`](investigation/report.md), with
+figures. Only section 1 has a (software) trigger in 20 of 26 recordings; `alignment/onsets.csv` (rebuilt within 1 ms
+by its rules, `alignment/onsets.py`) places the other sections on a timeline, and +164 ppm drift (EEG slope) is
+corrected. With those onsets the 1-15 Hz TRF matches fuglsang2018 at +180 ms [172, 180] (sound ~0.18 s after the
+onset), varying per section (DNN SD ~50 ms within and between subjects; positions 2-4 correlate across subjects,
+rho 0.74-0.80, position 1 does not). Per-section DNN onsets (`alignment/dnn_onsets.csv`, median shift +0.197 s)
+are applied by default since 2026-11-29 (user; `onset="none"` undoes them): grand TRF match r 0.49 -> 0.67 at -8 ms
+(a constant +0.19 s: r 0.48), pilot (3 subjects) match 0 ms, N1 94 ms. Four sections have weak lag scans (z < 2:
+sub-05 p3, sub-08 p1 -0.310 s, sub-08 p2 +0.361 s, sub-11 p2) and are applied as given; a subject-median fallback
+is the user's pending decision. Circular (estimated from the EEG it corrects). Grade poor.
+
 Explorer notes, 2026-11-22. Scratch scripts, tables and figures: `/data_storage/gu08wuvu/datasets/tmp/review/wang2025/`
 (`scripts/*.py`, `*.txt`, `*.json`, `proposed_onsets.csv`, `drift_windows_per_subject.png`, `supp.pdf`). That folder
 is temporary; every number that explains a choice is copied here.
@@ -390,8 +401,8 @@ later than in accou2023. Lag curves z-scored per trial, pooled over subjects per
   Clean single-talker speech scores within +-5 ms in hand-aligned datasets and competing speech ~-15..-45 ms, so most
   of this is timing, not response latency. Largest offset in the collection (das2019 -81 ms, bentum2023 -68 ms).
   **Not applied** (same handling as das2019/bentum2023); open question for the user: shift all onsets by ~+0.19 s
-  Decided by the user (2026-11-22): document only, no onset correction for now.
-  (sound later)?
+  (sound later)? Decided by the user (2026-11-22): document only, no onset correction for now. **Superseded
+  2026-11-29: per-section DNN onsets applied by default (section 16).**
 - Timeline-derived positions 2 and 3 deviate from position 1 by -51 and +29 ms: the timeline is good to tens of ms
   (explorer: 19-40 ms SD), consistent with the validator's per-section lag spread. A per-section DNN refinement
   (PLAN alignment_method `dnn`) would be possible; not done.
@@ -425,9 +436,9 @@ subject's live channels (64, or 33 for the 10 dead-channel subjects).
   16 subjects without dead channels) gives +180..+219 ms for mixed/pos1-3 but +86..+94 ms for single/pos4
   (secondary early maximum at ~130-140 ms); fc2 is the better-powered estimate.
 - **DNN** (section 14; `dnn_offsets_log_tail`): all -197 ms [-270, -184]; early/late halves -210/-189 ms.
-  Together with the TRF: constant offset, the sound most likely started ~0.18-0.20 s after the markers. **Not
-  corrected** (pending the user's decision; same handling as das2019/bentum2023); the README tells users to shift
-  the stimulus by ~+0.19 s for absolute latencies.
+  Together with the TRF: the sound most likely started ~0.18-0.20 s after the markers. Not corrected at the
+  time; since 2026-11-29 per-section DNN onsets are applied by default (section 16). The numbers in this section
+  are for the onsets.csv onsets (`onset="none"`).
 - **Talker tracking in mixed sections** (`mixed_talker_tracking`, decoder trained on the single sections): median r
   female 0.0213, male 0.0307 (Wilcoxon male > female p 0.0022); significant female 17/50 sections, male 27/50,
   both 13/50; female > male in 17/50. Female-minus-male changes sign between p1 and p2 in 9/25 subjects (binomial
@@ -444,8 +455,10 @@ subject's live channels (64, or 33 for the 10 dead-channel subjects).
   Native and 128 Hz agree within 0.01 below 60 Hz; the two highest bands are native only.
 
 ## Alignment grade
-Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
-**poor**: Software triggers for section 1, the rest from a timeline; drift +164 ppm brain-derived applied; DNN ~-200 ms documented, 'mostly timing'; low tier.
+Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24, unchanged on
+2026-11-29. **poor**: onsets estimated from the EEG (per-section DNN, applied by default since 2026-11-29; before:
+software trigger for section 1, a timeline for the rest, ~0.19 s early); drift +164 ppm brain-derived, applied;
+low tier.
 
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - `onsets.csv` moved to `alignment/`. The script that made it (the explorer's `proposed_onsets.csv`) was in
@@ -470,3 +483,56 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
 - Check: on the 26 `.vmrk` files (OpenNeuro ds005345 S3; sub-01..03 equal to the run-2 download) with
   `classify.json`, the output is byte-identical to the shipped `onsets.csv` (CRLF line ends kept); without
   `--decoding` the first six columns are identical. Output in `tmp/review/wang2025/leftovers_check/`.
+
+## 16. Per-section DNN onsets, applied by default (user decision 2026-11-29)
+- **Decision.** The user approved on 2026-11-29: `onset="dnn"` is the default and `onset="none"` gives the
+  onsets.csv onsets alone (the timing before 2026-11-29); grade stays `poor`. This is the docs/ALIGNMENT.md
+  exception for datasets unusable without a brain-based alignment (precedents li2025, chen2026, hassan2026): with
+  the onsets.csv onsets the sound starts on average ~0.18 s after the onset used (0-0.29 s per section in the
+  investigation's summary), and the per-section spread smears the TRF.
+- **Evidence** (BAD-FIT investigation 2026-11-28/29, `tmp/review/wang2025/investigation/report.md`; scripts in
+  `tmp/review/scripts/investigation/wang2025_*.py`):
+  - onsets.csv is not at fault: its rules (section 6, `alignment/onsets.py`) rebuild all 101 rows within 1 ms
+    (`onsets_recon.csv`);
+  - 1-15 Hz TRF matched to fuglsang2018 (hardware triggers): +180 ms overall [172, 180]; per position +180 / +242 /
+    +164 / +188 ms. No residual drift within sections after the +164 ppm correction;
+  - the offset varies per section: per-section TRF-match offsets with tight CIs (n = 21) agree with the per-section
+    DNN offsets within 40 ms in 81% (median difference -8 ms; `match_vs_dnn.json`). DNN offsets of positions 2-4
+    correlate across subjects (Spearman 0.74-0.80), position 1 does not (0.13-0.21): a session-specific latency,
+    with a different one for the triggered first section; SD ~50 ms between and within subjects
+    (`consistency.json`);
+  - correction test on all 26 subjects (`apply_test.json`, `apply_test.png`): grand 1-15 Hz TRF vs fuglsang2018,
+    shipped onsets match r 0.49 at +172 ms; a constant +0.19 s r 0.48 at -16 ms; per-position medians r 0.50 at
+    -8 ms; **per-section DNN r 0.67 at -8 ms**, GFP peak/mean 4.3 vs 2.7, with a sharp P1 / N1 (~90 ms) / P2. Only
+    the per-section shifts sharpen the TRF.
+- **Circularity.** The shifts come from the EEG they correct (accou2023 match-mismatch DNN, a different model from
+  the TRF match used to judge them). Part of the sharpening (r 0.48 -> 0.67) can be template fitting; the agreement
+  of the two methods and the correlation across independently estimated sections argue that the variation is real.
+  The shifts include any response-latency difference to accou2023 (competing speech ~15-45 ms later).
+- **Table** `alignment/dnn_onsets.csv` (sub, pos, condition, dnn_offset_ms, z, onset_shift_s), made by
+  `python -m cnsp_datasets.datasets.wang2025.alignment.dnn_onsets <standardised> <fs128_1020-64_broadband.pt>` on a
+  standardisation with `onset="none"` (+164 ppm drift): per section, the classifier's lag scan over +-0.5 s (5-s
+  windows, 1-s hop, the played sound: the talker, or `mix` in mixed sections), averaged over windows; offset = the
+  sub-sample peak (negative = EEG later than in accou2023), `onset_shift_s` = -offset, z = (peak - median) / SD of
+  the curve. Run 2026-11-29 on `tmp/review/wang2025/run2/standardised` (GPU, ~20 min): the 101 offsets equal the
+  2026-11-22 DNN check's per-trial values (`tmp/review/wang2025/dnn_drift/per_trial.json`, section 14, whose
+  script was not kept) to 0.0 ms, z to the rounding. The adaptor reads only the table.
+- **Values.** onset_shift_s median 0.197 s, mean 0.184 s, IQR 0.163-0.228, range -0.310..+0.361 s; per position
+  median 0.198 / 0.247 / 0.163 / 0.186 s. Applied as given, without a fallback (as in the apply test). Weak lag
+  scans (z < 2): sub-05 p3 (z 1.59, +0.112 s), sub-08 p1 (1.77, **-0.310 s**, the only negative shift, and opposite
+  to the subject's other sections), sub-08 p2 (1.92, +0.361 s), sub-11 p2 (1.53, +0.211 s). The investigation's
+  fallback idea for weak sections (the subject's median of positions 2-4) is not implemented: it was not part of
+  the tested correction.
+- **Adaptor.** Onset = onsets.csv `onset_s` + `onset_correction_s`, with the +164 ppm drift corrected from there in
+  the same interpolation (the DNN offsets were measured after that correction, so they are section-mean = onset
+  values). Sidecar: `alignment_method` `dnn` (`onset="none"`: `sw_trigger` / `onset_only` as before), `onset_s`
+  and `onset_source` (onsets.csv), `onset_correction_s`, `onset_correction_method`, `dnn_offset_ms`, `dnn_z`.
+- **Pilot** (2026-11-29, sub-01..03, the subjects left in the pruned run-2 download;
+  `tmp/review/wang2025/run2/pilot_dnn_onsets`, check in `run2/pilot_check/`, script
+  `tmp/review/scripts/dataset_defaults/wang2025_pilot_check.py`): 12 trials, 0 failed, 500 Hz, 1.5 GB (77 MB per
+  trial + 0.38 GB stimuli; all 101 trials ~8 GB). Sidecar `onset_correction_s` equals the table in every trial, and
+  the shift measured from the data (pilot vs run-2 EEG, best-correlating lag) equals it within 0.9 ms (one 2-ms
+  sample; shifts 0.094-0.289 s). Grand 1-15 Hz TRF of the 3 subjects vs fuglsang2018: run-2 (onsets.csv) match
+  +180 ms, r 0.52; pilot match 0 ms, r 0.61 (the run-2 copy re-paired by the table's shifts: 0 ms, r 0.60);
+  fronto-central N1 at 94 ms (fuglsang2018 86 ms) and P2 at 156 ms, vs a P2-like peak at 227 ms with onsets.csv
+  (`pilot_trf_onsets.png`, `pilot_check.json`).

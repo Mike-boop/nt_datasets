@@ -1,5 +1,13 @@
 # rotaru2024: explorer and alignment notes
 
+**Investigation report** (WORKFLOW 6b, 2026-11-29): [`investigation/report.md`](investigation/report.md), with
+figures. `randomization` rows are not in trial order (9 of 13 participants); trials are mapped by `conditionID`
+(30 podcasts = 30 envelope clusters; backward decoder attended > ignored in 97/99 trials). Audio for 10 of 30
+podcasts from SparrKULee at one constant offset (18.000 / 17.964 s), 0 ppm, residual <= 0.4 ms; the rest shipped
+envelopes. Epochs as shipped: decoder +3.8 ms (CI 0.8-7.0) in the 69 trials without a pulse anomaly; 11
+first-buffer stall trials (+34..+43 ms pooled, decaying through the trial) and sub04 MovingTargetNoise2 (-994 ms)
+flagged, not corrected. Grade poor. Scripts: `data_campaign/scripts/investigation/rotaru2024_*.py`.
+
 Scratch: `R=/data_storage/gu08wuvu/datasets/tmp/review/rotaru2024/` (scripts in `R/../scripts/rotaru2024/`).
 
 ## 1. Source

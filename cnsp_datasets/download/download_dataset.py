@@ -3,6 +3,7 @@ import json
 from typing import Dict,  List, Optional, Iterable, Callable, Any
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
+from pathlib import Path
 from cnsp_datasets import registry as dataset_registry
 from cnsp_datasets.download import download_helpers
 from cnsp_datasets.download.data_downloader import DEFAULT_READ_TIMEOUT, DataDownloader
@@ -37,10 +38,17 @@ class Dataset:
     url: Optional[str] = None
     exclude: List[str] = field(default_factory=list)
     include: List[str] = field(default_factory=list)
+    subdir: str = ""
 
     def resolve_downloadables(self) -> List[dict]:
-        """Files to download: those matching an `include` glob pattern (all if none), minus `exclude` matches."""
-        return _filter(self._resolve(), self.include, self.exclude)
+        """Files to download after `include`/`exclude`, placed under `subdir` of the download dir if set."""
+        files = _filter(self._resolve(), self.include, self.exclude)
+        return [{**f, "name": str(Path(self.subdir) / f["name"])} for f in files] if self.subdir else files
+
+    def __post_init__(self):
+        sub = Path(self.subdir)
+        if sub.is_absolute() or ".." in sub.parts:
+            raise ValueError(f"[{self.key}] subdir {self.subdir!r} must be a relative path inside the download dir")
 
     def _resolve(self) -> List[dict]:
         if self.source == "zenodo":
@@ -134,6 +142,7 @@ def load_registry(path: Optional[str] = None) -> Dict[str, Dataset]:
             url=url,
             exclude=entry.get("exclude", []),
             include=entry.get("include", []),
+            subdir=entry.get("subdir", ""),
         )
     return registry
 
@@ -164,7 +173,8 @@ def download_dataset(
     - skip_existing (bool): Skip files that already exist and match the expected checksum.
     - extract_archives (bool): Whether to extract archives after download.
     - verify_checksum (bool): Whether to verify checksums if provided in the metadata.
-    - include, exclude (glob patterns): further filters on top of the registry entry's own, e.g. a pilot subset
+    - include, exclude (glob patterns on the names as placed, i.e. with the entry's `subdir`): further filters on top of
+      the registry entry's own, e.g. a pilot subset
       `exclude=["sub-0[7-9]/*", "sub-1*/*"]`; `include` keeps only matching files.
     - read_timeout (float): seconds a stalled transfer may wait for data (default SOURCE_READ_TIMEOUT, else
       DEFAULT_READ_TIMEOUT).
@@ -178,7 +188,7 @@ def download_dataset(
     ds = registry[dataset_name]
     cap = SOURCE_MAX_WORKERS.get(ds.source, DEFAULT_MAX_WORKERS)
     max_workers = min(max_workers or cap, cap)
-    downloadables = _filter(ds.resolve_downloadables(), include, exclude)
+    downloadables = _filter(ds.resolve_downloadables(), include, exclude)  
 
     download_manager = DataDownloader(
         download_dir,

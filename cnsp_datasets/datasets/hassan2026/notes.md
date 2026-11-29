@@ -247,3 +247,10 @@ Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the u
 - Adaptor subclasses BaseAdaptor; onset checked with choice(). FLACs read with iohelpers.read_wav (float32 as before;
   rate and mono checked); bads from bads.json via iohelpers.mark_bads (strict). The DNN onset constant stays in the
   adaptor (no alignment table).
+
+## Investigation report
+[`investigation/report.md`](investigation/report.md) (2026-11-29; question, data, method, results with figures,
+alternatives, decision, caveats). Software timestamps only; the per-device playback stamps (0/80/160 ms) are not
+acoustic. The accou2023 DNN puts the sound 0.718 s (CI ±1 ms) after the earliest playback stamp, in all 16 subjects
+and for both talker devices (lag sweep ~0.8 s); with it the low tier goes from 5/16 to 11/16 subjects and the TRF
+peaks at ~60 / 230 ms. Applied by default (`onset="dnn"`; `onset="none"` undoes it). Grade poor.

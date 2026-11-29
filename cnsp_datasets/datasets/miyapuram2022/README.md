@@ -26,7 +26,7 @@ Onsets come from E-Prime software markers (`stm+`). There is no hardware trigger
 (Harman Kardon SoundSticks, which the paper calls Bluetooth) add an unknown latency. The marker jitter is about one
 display frame (about 17 ms peak to peak). Drift is not estimated.
 
-**Alignment grade: medium (provisional).** Tracking of the songs is weak. At 0.5-8 Hz only 6 of 20 subjects score
+**Alignment grade: medium (user exception to the grade rule, 2026-11-29: the low tier fails per subject and the population test passes only against the circular-shift null, but the TRF latencies of 95/220 ms are plausible).** Tracking of the songs is weak. At 0.5-8 Hz only 6 of 20 subjects score
 above the circular-shift null, although the population is significant (p 0.02) and 13/20 subjects show significant
 envelope coherence. The grand TRF peaks at a plausible ~95 ms, so there is no sign of a large speaker latency, but
 the onsets are not confirmed by validation. No high-frequency response. Details: `notes.md` section 9.

@@ -63,7 +63,7 @@ class Bentum2023Adapter(BaseAdaptor):
     read-aloud stories, fn*.wav), which must be obtained separately. Their locations
     are passed as ifadv_dir / sdc_dir or configured as the paths CNSP_IFADV_DIR /
     CNSP_CGN_DIR (environment variable or paths.json; cnsp_datasets.config.get_path).
-    Blocks whose corpus directory is not configured are skipped (logged).
+    Blocks whose corpus directory is not configured are skipped (logged); parse() raises if neither is.
 
     Expected layout:
       <download_dir>/
@@ -123,6 +123,7 @@ class Bentum2023Adapter(BaseAdaptor):
         dirs = {corpus: given[corpus] or get_path(name) for corpus, (_, name) in CORPUS_DIRS.items()}
         self.corpus_dirs = {corpus: str(d) if d else None for corpus, d in dirs.items()}
         self.exclude_usability = set(exclude_usability)
+        self._samples: Dict[str, int] = {}
 
         self.choice("drift_correction", drift_correction, DRIFT_MODES)
         self.drift_correction = drift_correction
@@ -132,6 +133,10 @@ class Bentum2023Adapter(BaseAdaptor):
     # ----------------------------- Public API -----------------------------
 
     def parse(self) -> Iterable[TrialRecord]:
+        if not any(self.corpus_dirs.values()):
+            settings = " and ".join(name for _, name in CORPUS_DIRS.values())
+            raise FileNotFoundError(f"bentum2023: no corpus audio directory is configured; set {settings} "
+                                    "(environment variable or paths.json) or pass ifadv_dir / sdc_dir.")
         skipped: Counter = Counter()
 
         for pp_dir in self._participant_dirs():
@@ -300,7 +305,15 @@ class Bentum2023Adapter(BaseAdaptor):
         ]
         if missing:
             return "EEG files missing from download"
+        if int(block["et_sample"]) - 1 > self._n_samples(block["vhdr_fn"]):
+            return "recording ends before the block ends (stopped early upstream; pp002_o, pp006_o, pp035_ifadv)"
         return None
+
+    def _n_samples(self, vhdr_fn: str) -> int:
+        """Samples in the recording, from its header (no data read; cached per file)."""
+        if vhdr_fn not in self._samples:
+            self._samples[vhdr_fn] = _read_brainvision(os.path.join(self.root, vhdr_fn)).n_times
+        return self._samples[vhdr_fn]
 
     def _participant_dirs(self) -> List[str]:
         dirs = glob.glob(os.path.join(self.xml_root, "PP*"))  # sorted below
