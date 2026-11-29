@@ -35,6 +35,144 @@ NaN where absent). Datasets differ in which columns exist. Helpers: `with_stimul
 `stimulus_slots`, `stimuli_long` (one row per trial x stimulus), `read_events`, `read_datasets`, `load_neural`,
 `load_feature`, and `DefaultSource` / `open_source` (TrialRecords for the validator). One sink per output
 directory at a time. The old flat format is read-only (`standardise/legacy_flat.py`); the CND sink was removed.
+Datasets with ~10k+ short trials can opt into the continuous layout (next section).
+
+## Continuous layout (opt-in, for datasets with ~10k+ short trials)
+Decided with the user on 2026-11-29. The per-trial layout stays the default; this one is an opt-in alternative.
+`standardise/continuous_sink.py` (`ContinuousSink`) writes it and `cnsp_datasets.reader` reads it.
+
+**Why.** polonenko2025 has 17,998 trials of 10 s, each 6 files. On the shared NFS one file open costs
+100-200 ms. The validator opens ~20 files per trial, so a validation takes 5-10 h, ~98 % of it waiting on opens.
+In scope: polonenko2024, polonenko2025, polonenko2026, shan2024 (10,560-46,604 trials of 10-12 s).
+
+**Design: one file per recording as recorded; the trials are events.** It is the natural BIDS form. Users can
+filter or re-reference the continuous data and then epoch, and the only joins are the recording's real pauses.
+An earlier prototype concatenated the aligned trials instead. It was rejected: every join is a discontinuity,
+and filter edge artefacts would dominate each trial.
+
+**Files.**
+- **Recording file:** `sub-<sub>/ses-<ses>/<datatype>/sub-<sub>_ses-<ses>_task-<task>[_acq-<montage>]_run-<run>_<datatype>.vhdr|.fif`,
+  one per recording as the hardware wrote it. Inter-trial gaps and non-speech trials are included (polonenko2025:
+  the click trials).
+- **`_<datatype>.json`:**
+  - `RecordingType: "continuous"`, `CnspLayout: "continuous"`, `CnspNTrials`, `CnspRecording` (the source
+    file);
+  - the recording's drift estimate `CnspDriftPpm` with `CnspDriftApplied: false`;
+  - `Provenance`: the fields every trial shares.
+- **`_events.tsv`, column `cnsp_kind`:**
+  - `trial`: one row per trial:
+    - `onset`: the exact onset in s, sub-sample (e.g. trigger + 0.81 ms tube delay; stored to 1 ns);
+    - `sample`: the nearest sample;
+    - `duration`, `cnsp_trial` (the run number of the per-trial layout), `condition`, one column per factor;
+    - `cnsp_bads`: the trial's own bads (JSON);
+    - `cnsp_provenance`: only the fields that differ from the sidecar.
+  - `stimulus`: as in the default layout, at the trial's onset.
+  - `annotation`: the recording's pauses and BAD spans only (`BAD boundary` + `EDGE boundary` at each pause).
+- **Raw triggers are not carried over** (user, 2026-11-29), neither in events.tsv nor in the data file's markers.
+  The trial rows replace them: polonenko2025 has ~40 trigger markers per trial (start, end and ID bits), which
+  would bury the trials in tens of thousands of rows. The original release keeps them.
+- The data file's markers are the same rows, plus `trial/<n>` spanning each trial.
+- `_channels.tsv` marks a channel `bad` if it is bad in the recording or in any trial.
+- Root `events.json` describes the columns and records each factor's `CnspType`. `scans.tsv` has one row per
+  recording.
+
+**Writing.**
+- Each TrialRecord carries a `RecordingRef` (`standardise/trial_record.py`): the recording key and run, a loader
+  of the whole recording at the output rate, the exact onset, the duration, the drift estimate, the bads and the
+  provenance.
+- The sink never loads or resamples a trial. It writes each recording once, through the loader.
+  `maddox_base.load_recording` resamples 10 kHz -> 1 kHz with the same anti-alias FIR as the per-trial cut, in
+  chunks, and applies no drift.
+- Opt in with dataset.json `"layout": "continuous"` (or `--layout continuous`); adaptors without a `RecordingRef`
+  are refused.
+- A failed trial fails its recording, and resuming works per recording.
+- Implemented for polonenko2025 only. The other three need the same few lines in their adaptors.
+
+**Reading.** `read_dataset` returns the per-trial table, plus `("trial", "onset_s")`, `("trial", "start")` and
+`("trial", "recording_run")`. `DefaultSource`, `load_trial(row)` and `load_neural(path, trial=n)` slice the trial at
+read time, from a cached recording read whole once. `load_neural(path)` returns the whole recording. The trial is
+sliced as `align` says (`reader.ALIGN`):
+- `shift` (default for users): sub-sample shift to the exact onset (quintic spline, the package resampler).
+- `round`: the stored samples from the nearest sample. Error up to ±0.5 sample (±0.5 ms at 1 kHz, SD 0.29 ms),
+  different for every trial. A uniform ±0.5 ms jitter keeps sinc(f · 1 ms) of a response: 0.90 at 250 Hz,
+  0.64 at 500 Hz. Fine for the 0.5-8 Hz tier, too coarse for brainstem responses.
+- `drift`: shift, and the recording's drift applied over the trial. This is what the per-trial layout stores, so
+  the validator CLI uses it (`--align`, default `drift`, recorded in `validation.json`): results stay comparable
+  with per-trial validations.
+
+Storing at the native rate would make rounding exact, but it costs 10× the size and the reading (table below).
+Sub-sample onsets are therefore resolved at read time.
+
+**Drift (not corrected in the file).** A constant drift d grows the timing error from 0 at the trial onset to
+d·L at its end. The response is then smeared over [0, d·L]: its latency is biased by d·L/2 and its gain is
+sinc(f·d·L). For the datasets in scope the error is within what the user accepts. Users correct it with
+`align="drift"`.
+
+| dataset | trials | L | drift (notes.md) | d·L | gain at 500 Hz |
+|---|---|---|---|---|---|
+| polonenko2024 | 10,800 | 10 s | 25.2 ppm | 0.25 ms | 0.97 |
+| polonenko2025 | 17,998 | 10 s | 24.0-25.9 ppm | 0.26 ms | 0.97 |
+| polonenko2026 | 46,604 | 10 s | 8.5-10.2 ppm | 0.10 ms | 1.00 |
+| shan2024 | 10,560 | 12 s | 24.8-31.4 ppm | 0.38 ms | 0.94 |
+
+Not in scope, for reference: polonenko2021 / stoll2025 (64-171 s trials) have 0.3-2 ms, and gao2024 (490 ppm,
+11-34 s) has 5-17 ms. They would need `align="drift"` for anything above the 0.5-8 Hz tier.
+
+**Sizes** (float32 EEG; native rate 10 kHz).
+
+| dataset | channels | native | continuous at 1 kHz | per-trial copy (1 kHz) | neural files, per-trial layout |
+|---|---|---|---|---|---|
+| polonenko2024 | 2 | 10 GB | 1.0 GB | 0.86 GB | 64,800 |
+| polonenko2025 | 2 | 16 GB | 1.6 GB | 1.44 GB | 107,988 |
+| polonenko2026 | 3 | 57 GB | 5.7 GB | 5.6 GB | 279,624 |
+| shan2024 | 34 | 229 GB | 23 GB | 17.2 GB | 63,360 |
+
+The continuous copies are 2-35 % larger than the per-trial ones, because they keep the gaps and the click trials
+(+13 % for the pilot subjects). They need a few dozen files per dataset.
+
+**What plain MNE / BIDS users see.**
+- A normal continuous recording per run with events: `RecordingType` continuous, trial and stimulus rows in
+  events.tsv, pauses as `BAD boundary` / `EDGE boundary`.
+- `mne.io.read_raw_brainvision` shows the markers as `Comment/trial/<n>`, `Comment/EDGE boundary`, ...;
+  mne-bids reads events.tsv as annotations.
+- Plain readers see `onset` as the exact time and `sample` as the nearest sample; any epoching tool works from
+  either.
+- Not run through the bids-validator (not installed). All fields used are BIDS 1.9 fields.
+
+**Pilot (polonenko2025, sub-004/007/019, 2026-11-29; `tmp/review/polonenko2025/session_pilot/`).**
+- Setup: re-downloaded raw data for 3 subjects (5 runs); the adaptor wrote the continuous layout (753 s).
+  Every one of the 2,158 trials sliced back was compared with the run-2 per-trial copy. Script:
+  `tmp/review/scripts/polonenko2025_continuous_pilot.py`; results in `continuous.json`.
+- Result: 30 files instead of 12,948, 195 MB. Trial counts match (720 / 720 / 718), and so do conditions and
+  stimuli. Provenance now `hw_trigger` with the per-run drift (24.0-25.4 ppm). Onset fractions of a 1 kHz sample:
+  -0.49..+0.41 ms, SD 0.29 ms.
+- Sliced trials against the per-trial copy, per trial (median / worst; correlation averaged over channels;
+  RMS error relative to the per-trial trial's RMS):
+
+| align | 0.5-8 Hz corr | 30-250 Hz corr | 30-250 Hz RMS error | 250-450 Hz corr | broadband corr |
+|---|---|---|---|---|---|
+| `drift` | 0.999999 / 0.9982 | 1.000000 / 0.99997 | 0.09 % / 0.8 % | 0.997 / 0.994 | 0.99993 / 0.998 |
+| `shift` | 0.999993 / 0.9982 | 0.9947 / 0.983 | 10 % / 19 % | 0.954 / 0.867 | 0.9992 / 0.987 |
+| `round` | 0.99994 / 0.916 | 0.982 / 0.863 | 19 % / 53 % | 0.854 / 0.228 | 0.9977 / 0.904 |
+
+  - `drift` reproduces the per-trial layout. What remains is the second interpolation: slicing on the 1 kHz grid
+    instead of the 10 kHz one. It shows only above 250 Hz (0.997) and in the 0.5-8 Hz trial edges of a few
+    trials (worst 0.998).
+  - `shift` leaves the 24-25 ppm drift (≤ 0.25 ms) uncorrected; `round` adds the ±0.5 ms rounding on top.
+- Index + load: 13.7 ms per trial with `drift`, 13.2 ms with `shift` and 6.0 ms with `round`, against 769 ms in
+  the per-trial layout (306 ms index + 463 ms load, measured earlier on the same subjects). That is 56× / 128×
+  less. Most of the 13 ms is the spline (CPU), not I/O.
+- Full dataset: about 4 min of index and loads (17,998 × 13.7 ms) against about 6 h. Stimulus files are untouched by
+  the layout and stay the main I/O, at up to one open per unique stimulus.
+- Validator (`align="drift"`) on the same 3 subjects, same code, against the per-trial copy (run 2's own validation
+  was stopped unfinished, so there is no run-2 result to compare with). No trial failed in either run, and every
+  tier passes in both.
+  - 0.5-8 Hz: r 0.03857 vs 0.03854, the same p and peak (+31 ms).
+  - mlr: SNR 2.028 vs 2.027.
+  - brainstem: SNR 3.027 vs 3.028, both flagged `artefact` (the ER-2 artefact near 0 ms).
+  - Per subject the values agree to ≤ 0.2 %, the brainstem offset to ≤ 0.004 ms.
+  - Wall time: 370 s vs 3,622 s (9.8×). For all 25 subjects that is about 50 min instead of about 8.4 h.
+  - Results: `session_pilot/validation_{continuous,trial}/validation.{json,png}`.
 
 ## Neural data
 - **Sample rate:** native rates up to 1024 Hz are kept (never upsample). Higher rates are resampled to 1000 or

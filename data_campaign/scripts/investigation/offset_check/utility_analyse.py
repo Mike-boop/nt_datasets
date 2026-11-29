@@ -9,7 +9,6 @@ Usage: utility_analyse.py  (writes utility/table.md, utility/results.json, utili
 import csv
 import json
 import re
-import os
 import sys
 from pathlib import Path
 
@@ -18,7 +17,10 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-R = Path(os.environ.get("CNSP_REVIEW", "/data_storage/gu08wuvu/datasets/tmp/review"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import paths  # noqa: E402  (../paths.py: the repository on sys.path, the scratch root paths.R)
+
+R = paths.R
 P = R / "phase_offsets"
 U = P / "utility"
 BLUE, ORANGE, INK, GREY = "#257de0", "#f47230", "#191919", "#666666"
@@ -38,12 +40,15 @@ GROUP = {  # group, truth (ms, our sign) or None, truth source
     "wang2025": ("known", None, "DNN per section, subject medians (circularity: same EEG)"),
     "peng2026": ("known", 27.0, "DNN +25 (markers) / +32 (log); TRF match vs fuglsang2018 +23"),
     "hassan2026": ("known", 0.0, "DNN +718 ms already applied -> ~0 (circular: DNN on same EEG)"),
-    "li2022": ("known", 0.0, "believed fine (no independent truth)"),
+    "li2022": ("known", 0.0, "DNN-corrected onset -> ~0 (circular: DNN on same EEG)"),
     "zhang2025": ("weak", None, "no offset known, weak signal"),
     "zhang2023": ("weak", None, "per-pair misalignment (no single truth)"),
     "diliberto2023": ("hard", None, "infants + adults, 50 Hz"),
 }
 ORDER = list(GROUP)
+NOT_ESTIMABLE = {}
+SPLITS = {"diliberto2023": [("diliberto2023 adults", lambda k: int(k) > 100),
+                            ("diliberto2023 infants", lambda k: int(k) < 100)]}
 
 
 def dnn(name):
@@ -90,13 +95,14 @@ def load(d):
         return None
     res = json.loads(f.read_text())
     if "validator" in str(f):  # earlier-study run: recompute against the current templates (in-template: circular)
-        sys.path.insert(0, str(Path(__file__).resolve().parents[4]))  # repository (study ran on branch phase-offsets)
         from cnsp_datasets.validate import offset
         res["summary"]["offset"] = offset.offsets(res["subjects"])
     if "validator" not in str(f) and "offset_update" not in res["config"]:
         return None  # copy not updated yet
     t = res["summary"]["offset"]["eeg"].get("eeg_hw", {}).get("trf")
     if not t:
+        errs = {(s.get("offset_trf") or {}).get("error", "no offset_trf") for s in res["subjects"]}
+        NOT_ESTIMABLE[d] = "; ".join(sorted(errs))
         return None
     chans = [len(s["offset_trf"]["channels"]) for s in res["subjects"] if (s.get("offset_trf") or {}).get("trf")]
     fs = [s["offset_trf"]["fs"] for s in res["subjects"] if (s.get("offset_trf") or {}).get("trf")]
@@ -134,6 +140,18 @@ def main():
             old_err=None if truth is None or o is None else o - truth,
         ))
         per[d] = dict(subjects_ms=sub, subjects_r=sr, subjects_secondary=sec, truth=st)
+        for name, sel in SPLITS.get(d, []):
+            from cnsp_datasets.validate import offset
+            t2 = offset.trf_offsets([q for q in res["subjects"] if sel(str(q["subject"]))],
+                                    offset.load_templates()["eeg_hw"]["trf"])
+            v2 = np.array([x for x in t2["subjects_ms"].values() if x is not None], float)
+            rows.append(dict(rows[-1], dataset=name, n=t2["n_subjects"], n_est=t2["n_estimated"],
+                             new_ms=t2["pooled_ms"], new_ci=t2["ci95_ms"], new_r=t2["pooled_r"],
+                             new_median_subj=t2["median_subject_ms"],
+                             subj_iqr=float(np.subtract(*np.percentile(v2, [75, 25]))),
+                             frac_jump=t2["frac_boot_jump"], secondary=t2["secondary_ratio"],
+                             subj_r_med=float(np.nanmedian([x for x in t2["subjects_r"].values() if x is not None])),
+                             old_ms=None, old_ci=[None, None], old_median_subj=None))
     (U / "results.json").write_text(json.dumps(dict(rows=rows, per_subject=per), indent=1, default=float))
     table(rows)
     overview(rows)
@@ -157,6 +175,7 @@ def table(rows):
             f(r["frac_jump"], "{:.2f}"), f(r["secondary"], "{:.2f}"),
             f"{f(r['old_ms'])} [{f(r['old_ci'][0])}, {f(r['old_ci'][1])}]", f(r["truth_ms"]),
             f(r["new_err"]), f(r["old_err"])]) + " |")
+    lines += ["", "Not estimable: " + "; ".join(f"{k} ({v})" for k, v in NOT_ESTIMABLE.items())]
     (U / "table.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 
@@ -234,7 +253,8 @@ def subjects_fig(per, rows):
     axes[0].set_ylabel("per-subject offset (ms); edge/NaN drawn at +300")
     axes[0].legend(fontsize=7, frameon=False, loc="lower left")
     fig.colorbar(sc, ax=axes, shrink=0.6, label="subject match r")
-    fig.suptitle("Per-subject 'trf' offsets (dots, colour = match r); diamonds = per-subject DNN truth", fontsize=10)
+    fig.suptitle("Per-subject 'trf' offsets (dots, colour = match r); diamonds = per-subject DNN truth", fontsize=10,
+                 y=1.05)
     fig.savefig(U / "subjects_known.png", dpi=130, bbox_inches="tight")
     plt.close(fig)
 
@@ -248,9 +268,12 @@ def calibration(per, rows):
             pts.append((d, r, abs(v - t) if np.isfinite(v) else 300.0, _num(p["subjects_secondary"].get(k))))
     if not pts:
         return
-    r = np.array([q[1] for q in pts])
-    e = np.array([q[2] for q in pts])
-    sec = np.array([q[3] for q in pts])
+    # bins: controls + das2019 only (template subjects are in the template; wang2025's per-subject DNN truth has
+    # a within-subject SD of ~55 ms, so it is drawn but not binned)
+    use = np.array([GROUP[q[0]][0] != "template" and q[0] != "wang2025" for q in pts])
+    allr = np.array([q[1] for q in pts])
+    alle = np.array([q[2] for q in pts])
+    r, e = allr[use], alle[use]
     bins = [0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 1.0]
     stats = []
     for lo, hi in zip(bins[:-1], bins[1:]):
@@ -258,15 +281,21 @@ def calibration(per, rows):
         if m.sum():
             stats.append(dict(r_lo=lo, r_hi=hi, n=int(m.sum()), med_abs_err=float(np.median(e[m])),
                               frac_gt50=float(np.mean(e[m] > 50)), frac_gt25=float(np.mean(e[m] > 25))))
-    (U / "calibration.json").write_text(json.dumps(dict(bins=stats, n=len(pts),
-                                                        datasets=sorted({q[0] for q in pts})), indent=1))
+    (U / "calibration.json").write_text(json.dumps(dict(bins=stats, n=int(use.sum()),
+                                                        datasets=sorted({q[0] for q, u in zip(pts, use) if u})),
+                                                   indent=1))
     fig, ax = plt.subplots(1, 2, figsize=(10, 4))
-    ax[0].scatter(r, np.minimum(e, 300), s=14, color=BLUE, alpha=0.6, edgecolor="none")
+    for m, col, lab in ((use, BLUE, "controls + das2019 (binned)"),
+                        (np.array([GROUP[q[0]][0] == "template" for q in pts]), GREY, "template datasets (circular)"),
+                        (np.array([q[0] == "wang2025" for q in pts]), ORANGE, "wang2025 vs per-subject DNN")):
+        ax[0].scatter(allr[m], np.minimum(alle[m], 300), s=14, color=col, alpha=0.7, edgecolor="none", label=lab)
+    ax[0].legend(fontsize=7, frameon=False)
     ax[0].axhline(50, color=GREY, lw=0.8, ls="--")
     ax[0].set_xlabel("subject match r")
     ax[0].set_ylabel("|subject offset - truth| (ms)")
     ax[0].set_yscale("symlog", linthresh=10)
-    ax[0].set_title(f"{len(pts)} subjects with per-subject truth", fontsize=9, loc="left")
+    ax[0].set_ylim(0, 400)
+    ax[0].set_title(f"{len(pts)} subjects with per-subject truth (+300 = NaN/edge)", fontsize=9, loc="left")
     mid = [(s["r_lo"] + s["r_hi"]) / 2 for s in stats]
     ax[1].plot(mid, [s["frac_gt50"] for s in stats], "o-", color=BLUE, lw=2, label="> 50 ms (cycle jump)")
     ax[1].plot(mid, [s["frac_gt25"] for s in stats], "o-", color=ORANGE, lw=2, label="> 25 ms")

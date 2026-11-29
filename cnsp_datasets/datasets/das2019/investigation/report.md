@@ -22,8 +22,8 @@ latency?
   ~2 min), 64-channel BioSemi at 128 Hz, average reference; attended envelope.
 - Reference: fuglsang2018 (two talkers, HRTF, hardware triggers verified against a stimtrack, grade good), 6 of 18
   subjects (2, 5, 8, 9, 13, 14) for the 1-15 Hz match; the validator's 0.5-8 Hz grand TRFs of accou2023 and
-  fuglsang2018. The method study (`phase_offsets`) used a hardware template built from accou2023 (20 subjects),
-  fuglsang2018 (18) and etard2019 (20).
+  fuglsang2018. The method study (`docs/investigations/offset_check/report.md`) used a hardware template built
+  from accou2023 (20 subjects), fuglsang2018 (18) and etard2019 (20).
 
 ## 3. Method
 Scripts in `data_campaign/scripts/investigation/` (README there); outputs were in `tmp/review/das2019/investigation/`.
@@ -38,7 +38,7 @@ Scripts in `data_campaign/scripts/investigation/` (README there); outputs were i
 4. **1-15 Hz multichannel TRF match** against fuglsang2018 (ridge alpha 1, lags -0.7..1.1 s, reference window
    -0.05..0.3 s, |d| ≤ 0.5 s, trial bootstrap 200): `python -I hf_trf.py das2019 fuglsang2018`.
 5. Method study against the multi-dataset hardware template (leave-one-dataset-out template, subject bootstrap):
-   `phase_offsets/extract_pw.py`, `compute_stats.py`, `analyse.py 1-15`, `plot.py`.
+   `data_campaign/scripts/investigation/offset_check/extract_pw.py`, `compute_stats.py`, `analyse.py 1-15`, `plot.py`.
 6. DNN (2026-11-22): `data_campaign/scripts/dnn_offsets.py` (accou2023 classifier `fs128_1020-64_broadband`, ±500 ms).
 7. Consistency splits of the 1-15 Hz match (positions, conditions, halves): `trf_stats.py` + `trf_offset.py`,
    see 4.6.
