@@ -177,6 +177,12 @@ schuller2022full (internal).
 | broderick2019_reverse | broderick2018-rev | dev (3035508) | adaptor added 2026-11-29 (user: needed): natural adaptor in mode reverse, Dryad "Natural Speech - Reverse"; shares broderick2019_natural's download | run 2 queue D (shared Broderick download), then validate, grade, README |
 
 ## Open items across datasets
+- **EEG offset check replaced** (user 2026-11-29; dev): the run-2 table's 0.5-8 Hz GFP offsets (columns
+  offset_accou2023_low) are cycle-ambiguous for EEG; the new default is the multichannel 1-15 Hz `trf` offset with a
+  trust label (`docs/investigations/offset_check/report.md`). It clears the old false alarms on weissbart2019 (+29),
+  fuglsang2020 (+29), broderick2019_natural_openneuro (+38), diliberto2020 (+89) and jehn2025_ci (-61 ms), confirms
+  das2019 +80 and peng2026 +23 ms (trusted, flagged), and reads diliberto2023 -103 ms (inconclusive, probably a
+  shape mismatch). Run-2 validations still carry the old numbers; recompute with `--update-offset` when convenient.
 - **Investigation reports** (WORKFLOW 6b, user 2026-11-29): in the repo for li2022, das2019, peng2026, zhang2023,
   zhang2025, diliberto2023, hassan2026, li2025, chen2026 (batch A); chen2023, holtze2021, momenian2024 (+31.8 ms vs
   fuglsang2018, likely older listeners' latency), piazza2025, wang2022, kulasingham2021, rogachev2024, libribrain100
