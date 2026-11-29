@@ -69,7 +69,21 @@ stay marked there.
      datasets, averaged: accou2023 (20-subject pilot, Flemish stories), fuglsang2018 (18, Danish, two talkers,
      attended) and etard2019 (20, English/Dutch, noise levels) (`make_templates --trf eeg_hw`; sources and commits
      in templates.json).
-     Why (study in `tmp/review/phase_offsets/report.md`): the 0.5-8 Hz TRF rings at ~5 Hz, so a GFP-curve match is
+     **Trust label** (`offset.TRUST`, `offset.trust`; rule from the utility study on 15 EEG datasets, where every
+     estimate passing it was within 15 ms of its truth and none of 8 hardware-aligned controls was flagged):
+     `label` = `trusted` if `pooled_r` >= 0.6, the 95 % CI is <= 30 ms wide and `frac_boot_jump` <= 0.05, else
+     `inconclusive` (failed criteria in `label_reasons`; report, do not act on it alone); `flag_offset` = trusted and
+     |`pooled_ms`| > 20 ms (resolution about +-15 ms: a trusted |offset| <= 20 ms means no evidence of an offset, not
+     0); `warnings`: secondary/main match peak ratio (`secondary_ratio`) > 0.65 = cycle ambiguity;
+     `subjects_untrusted`: subjects with match r < 0.5 (with r >= 0.5, 0 of 105 control/das2019 subjects were > 50
+     ms off; below, 21-56 %). The figure title and the run summary (`offset_eeg_hw_trf_ms`) show value, CI and label.
+     **Montage pre-check:** before any data are read, the channels that `--picks` selects are taken from the
+     standardised dataset's sidecars (channels.tsv, electrodes.tsv; `load.sidecar_montage`) and mapped as above; with
+     fewer than 8 mapped channels (around-ear / cEEGrid montages, e.g. zhang2025) the subject's `offset_trf` is
+     `{"error": "not estimable: montage (...)"}` and the summary `trf` has `label: "not estimable"`; an offset-only
+     run (`--update-offset`) then reads nothing. Sources without sidecars (adaptors) decide on the first trial.
+     Why (study: [`docs/investigations/offset_check/report.md`](investigations/offset_check/report.md)): the 0.5-8
+     Hz TRF rings at ~5 Hz, so a GFP-curve match is
      cycle-ambiguous (das2019: +97 ms at the old search edge). On the hardware-aligned datasets (truth 0), the
      multichannel 1-15 Hz match had a median |error| of 7.5 ms within a dataset (leave one subject out; 5 % of
      subjects > 50 ms off) and 10 ms across datasets (template from the other datasets; 12 %), per-subject bootstrap

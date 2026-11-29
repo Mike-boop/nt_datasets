@@ -40,7 +40,7 @@ def update_offset(old, new, path):
     summary = old["summary"]
     summary.setdefault("pre_offset_update", summary.get("offset"))
     summary["offset"] = offset.offsets(old["subjects"])
-    old["config"]["OFFSET_TRF"] = offset.TRF
+    old["config"].update(OFFSET_TRF=offset.TRF, OFFSET_TRUST=offset.TRUST)
     old["config"]["offset_update"] = dict(commit=_commit(), n_subjects=sum(v is not None for v in by_sub.values()))
     open(path, "w").write(json.dumps(old, indent=1))
     return old
@@ -62,7 +62,9 @@ def main(argv=None):
                         "offset = the 1-15 Hz TRF for the 'trf' offset)")
     p.add_argument("--update-offset", action="store_true",
                    help="only compute the 'trf' offset TRFs (as --tiers offset) and merge them into the existing "
-                        "--json (its subjects' offset_trf and summary.offset); nothing else is re-validated")
+                        "--json (its subjects' offset_trf and summary.offset); nothing else is re-validated. "
+                        "Montages with too few channels mapping onto the template (around-ear, cEEGrid) are "
+                        "decided from the sidecars and give 'not estimable: montage' without reading the data")
     p.add_argument("--coh-reject-neural", type=float, default=5.0,
                    help="coherence (both): reject windows with neural power above this x the trial median (0: off)")
     p.add_argument("--coh-reject-stim", type=float, default=20.0,

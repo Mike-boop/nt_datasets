@@ -34,7 +34,7 @@ from scipy.stats import zscore
 from cnsp_datasets.validate import offset as offset_mod
 from cnsp_datasets.validate.coherence import COH, COH_HF, pool_trials, rejection_summary, spectrum_stats, trial_coherency
 from cnsp_datasets.validate.load import (INTERPOLATE_BADS, NoGoodChannels, bandpass, load_neural, pick_stimulus,
-                                         resampled, stimulus_feature)
+                                         resampled, sidecar_montage, stimulus_feature)
 from cnsp_datasets.validate.models import autocorr, convolve, forward_trf, p_value, peak_shift, score, xcorr
 
 # TRFs are fitted over `lags` but only `valid` is plotted and scored: the edges of the fitted window are unreliable
@@ -195,7 +195,12 @@ def _accumulate_trf(acc, raw, feature, cfg=None):
     acc["acorr"] = acc["acorr"] + autocorr(sb, len(lags))
     acc["xcorr"] = acc["xcorr"] + xcorr(xb, sb, lags, [0])[0]
     acc["fs"] = fs
-    acc["pos"] = {c["ch_name"]: np.asarray(c["loc"][:3], float) for c in raw.info["chs"]}
+    acc["pos"] = _positions(raw)
+
+
+def _positions(raw):
+    """{channel name: xyz} of a Raw (zeros / NaN where unknown; canonical_map drops those)."""
+    return {c["ch_name"]: np.asarray(c["loc"][:3], float) for c in raw.info["chs"]}
 
 
 def _subject_seed(seed, subject):
@@ -227,6 +232,15 @@ def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_
     # spawn(4)[:3] equals spawn(3): adding the hf-coherence stream left the other checks' nulls unchanged
     rng_low, rng_hf, rng_coh, rng_coh_hf = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(4))
     neural, stims, names, trials, coh, coh_hf = [], [], [], [], [], []
+    # 'trf' offset montage pre-check: from the sidecars before any data are read (default format), else on the
+    # first trial's channels; an offset-only run (--update-offset) of an unmappable montage stops there
+    trf_error = None
+    if "offset" in tiers:
+        montage = sidecar_montage(records[0], picks)
+        trf_error = None if montage is None else offset_mod.montage_error(*montage)
+    offset_only = set(tiers) <= {"offset"}
+    if trf_error and offset_only:
+        return dict(subject=records[0].subject, trials=[], modality="eeg", offset_trf=dict(error=trf_error))
     subject_bads = _subject_bads(records)
     hf = {tier: dict(acorr=0, xcorr=0) for tier in TIERS}
     trf_acc = dict(acorr=0, xcorr=0, fs=None, pos=None)  # 1-15 Hz TRF for the 'trf' offset (EEG)
@@ -258,8 +272,14 @@ def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_
             fs_low = fs  # == LOW["fs"] unless the native rate is lower (never upsampled)
             info["low_index"] = len(neural) - 1
 
-            if "offset" in tiers and modality == "eeg":
-                _accumulate_trf(trf_acc, raw, lambda fs: stimulus_feature(stim, "low", fs, cache))
+            if "offset" in tiers and modality == "eeg" and trf_error is None:
+                if trf_acc["pos"] is None:
+                    trf_error = offset_mod.montage_error(channels, _positions(raw))
+                    if trf_error and offset_only:
+                        info["skipped"] = "offset-only run stopped: " + trf_error  # later trials not listed
+                        break
+                if trf_error is None:
+                    _accumulate_trf(trf_acc, raw, lambda fs: stimulus_feature(stim, "low", fs, cache))
 
             if "coherence" in tiers:
                 x, fs = resampled(raw, coh_cfg["fs"])
@@ -316,13 +336,14 @@ def validate_subject(records, picks, reference, cache, seed, tiers=CHECKS, save_
             if "low_index" in t:
                 t["r"] = out["low"]["r_trials"][t["low_index"]]
                 t["offset_s"] = out["low"]["trial_offsets_s"][t["low_index"]]
-    if np.ndim(trf_acc["xcorr"]) and (trf_acc["fs"] or -1) > 0:
+    if trf_error and modality == "eeg":
+        out["offset_trf"] = dict(error=trf_error)
+    elif np.ndim(trf_acc["xcorr"]) and (trf_acc["fs"] or -1) > 0:
         cfg = offset_mod.TRF
         lags = _lag_samples(cfg["lags"], trf_acc["fs"])
         w = forward_trf(trf_acc["acorr"], trf_acc["xcorr"], cfg["alpha"])
         rec = offset_mod.trf_record(w, lags / trf_acc["fs"], channels, trf_acc["pos"], cfg)
-        out["offset_trf"] = rec if rec is not None else dict(
-            error=f"fewer than {cfg['min_channels']} channels map onto the BioSemi 64 template channels")
+        out["offset_trf"] = rec if rec is not None else dict(error=offset_mod.montage_error(channels, trf_acc["pos"]))
     if fs_hf is not None:
         lags_s = _lag_samples(HF["lags"], fs_hf) / fs_hf
         keep = _valid(lags_s, HF["valid"])
@@ -607,7 +628,7 @@ def validate(subjects, picks="data", reference=None, n_jobs=4, seed=0, tiers=CHE
     config = dict(LOW=LOW, HF=HF, TIERS=TIERS, COH=coh_cfg, COH_HF=coh_hf_cfg, UNIT_RANGES=UNIT_RANGES,
                   interpolate_bads=INTERPOLATE_BADS, commit=_commit(), picks=picks,
                   reference=reference, seed=seed, tiers=list(tiers), OFFSET=offset_mod.OFFSET,
-                  OFFSET_TRF=offset_mod.TRF)
+                  OFFSET_TRF=offset_mod.TRF, OFFSET_TRUST=offset_mod.TRUST)
     summary = group_summary(results, tiers, coh_cfg, coh_hf_cfg)
     for key, p in pooled.items():
         if key in summary and p.result() is not None:

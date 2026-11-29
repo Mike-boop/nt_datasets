@@ -15,7 +15,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")
-sys.path.insert(0, str(Path(__file__).resolve().parents[4]))  # repository (study ran on branch phase-offsets)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import paths  # noqa: E402  (../paths.py: the repository on sys.path, the scratch root paths.R)
 
 import numpy as np  # noqa: E402
 
@@ -25,7 +26,7 @@ from cnsp_datasets.standardise.format_dataset import get_adaptor_class  # noqa: 
 from cnsp_datasets.validate.checks import _subject_bads  # noqa: E402
 from cnsp_datasets.validate.load import group_by_subject, load_neural, pick_stimulus, resampled, stimulus_feature  # noqa: E402
 
-OUT = Path(os.environ.get("CNSP_REVIEW", "/data_storage/gu08wuvu/datasets/tmp/review")) / "phase_offsets" / "cache"
+OUT = paths.R / "phase_offsets" / "cache"
 FS = 128
 
 

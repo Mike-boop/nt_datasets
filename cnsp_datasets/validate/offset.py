@@ -36,6 +36,7 @@ Drift. Per subject, from the low tier's per-trial offsets:
 Pooled: median over estimable subjects with a bootstrap CI.
 """
 import json
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -60,10 +61,18 @@ LOW_GFP_MODALITIES = {"meg"}
 # matched as a whole (channels x lags) against a multichannel template over `window`, |d| <= max_shift, on a `step`
 # grid. Channels are mapped onto the 64 BioSemi 10-20 names (by name, else the nearest electrode within max_deg after a
 # sphere fit), so templates and datasets with other montages compare. regressor: 'env' (band-passed envelope), or
-# 'phase' / 'psd' (spectrally whitened; whiten()). Chosen by tmp/review/phase_offsets (docs/VALIDATION.md, item 7).
+# 'phase' / 'psd' (spectrally whitened; whiten()). Chosen by docs/investigations/offset_check/report.md (study).
 TRF = dict(fs=128, min_fs=40, band=(1.0, 15.0), lags=(-0.5, 0.9), keep=(-0.4, 0.75), alpha=1.0, regressor="env",
            window=(-0.05, 0.35), max_shift=0.3, step=0.002, min_channels=8, max_deg=15.0, psd_smooth_hz=0.5,
            jump_s=0.05, n_boot=1000, seed=0)
+# Trust rule of the 'trf' offset (trust()), from the 2026-11-29 utility study (docs/investigations/offset_check/
+# report.md): on 15 EEG datasets, every estimate passing min_r, max_ci_ms and max_jump was within 15 ms of its
+# truth or expectation, and none of 8 hardware-aligned controls exceeded flag_ms (their resolution is about +-15 ms,
+# so a trusted |offset| <= flag_ms means "no evidence of an offset", not 0). A secondary match peak > max_secondary
+# x the main one warns of cycle ambiguity (jehn2025_ci 0.74, diliberto2023 0.72). Subjects with a match r below
+# min_subject_r are untrusted (with r >= 0.5, 0 of 105 control/das2019 subjects were > 50 ms off; below, 21-56 %).
+TRUST = dict(min_r=0.6, max_ci_ms=30.0, max_jump=0.05, flag_ms=20.0, max_secondary=0.65, min_subject_r=0.5)
+MONTAGE_ERROR = "not estimable: montage"  # prefix of a subject's offset_trf error when too few channels map
 
 
 def subject_curve(res, tier):
@@ -244,45 +253,6 @@ def drift(subjects, cfg=DRIFT):
     return _clean(out)
 
 
-def main(argv=None):
-    """Recompute offset and drift for an existing validation.json (summary keys offset, drift); optionally redraw."""
-    import argparse
-    p = argparse.ArgumentParser(description=main.__doc__)
-    p.add_argument("json")
-    p.add_argument("--templates", default=str(TEMPLATES))
-    p.add_argument("--write", action="store_true", help="write the keys back into the json")
-    p.add_argument("--fig-dir", help="also redraw the validation figure into this directory")
-    p.add_argument("--retier", action="store_true",
-                   help="also recompute the mlr/brainstem summaries and the tier with the current rules (checks.retier)")
-    args = p.parse_args(argv)
-    result = json.loads(Path(args.json).read_text())
-    if args.retier:
-        from cnsp_datasets.validate.checks import retier
-        retier(result)
-    summary = result["summary"]
-    if "OFFSET_TRF" not in result["config"]:  # validated before the 'trf' offset: keep the 0.5-8 Hz GFP estimates
-        summary.setdefault("pre_offset_update", summary.get("offset"))
-    summary["offset"] = offsets(result["subjects"], load_templates(args.templates))
-    if not any((s.get("offset_trf") or {}).get("trf") for s in result["subjects"]):
-        summary["offset_note"] = ("no subject has an offset_trf: run `python -m cnsp_datasets.validate <dataset> "
-                                     "... --json <this file> --update-offset` on the data for the 1-15 Hz 'trf' offset")
-    summary["drift"] = drift(result["subjects"])
-    if args.write:
-        Path(args.json).write_text(json.dumps(result, indent=1))
-    if args.fig_dir:
-        from cnsp_datasets.validate.report import plot
-        Path(args.fig_dir).mkdir(parents=True, exist_ok=True)
-        plot(result, Path(args.fig_dir) / "validation.png")
-    brief = {m: {t: {k: v.get("pooled_ms") for k, v in r.items() if isinstance(v, dict)} for t, r in d.items()}
-             for m, d in summary["offset"].items()}
-    print(json.dumps(dict(offset_pooled_ms=brief, drift={k: summary["drift"][k] for k in ("within", "trend")}),
-                     indent=1))
-
-
-if __name__ == "__main__":
-    main()
-
-
 # ---------------------------------------------------------------- multichannel 1-15 Hz TRF offset (EEG, 'trf')
 
 def _biosemi64():
@@ -320,6 +290,18 @@ def canonical_map(ch_names, pos, max_deg=TRF["max_deg"]):
         if ang[j] <= max_deg and ch_names.index(names[j]) not in out.values():
             out[c] = ch_names.index(names[j])
     return out
+
+
+def montage_error(ch_names, pos, cfg=TRF):
+    """
+    None if at least cfg min_channels of ch_names map onto the template's BioSemi 64 names (canonical_map), else
+    the 'not estimable: montage' reason (e.g. around-ear cEEGrid montages); decides before the TRF is computed.
+    """
+    n = len(canonical_map(list(ch_names), pos, cfg["max_deg"]))
+    if n >= cfg["min_channels"]:
+        return None
+    return (f"{MONTAGE_ERROR} ({n} of {len(ch_names)} EEG channels map onto the BioSemi 64 template channels by "
+            f"name or within {cfg['max_deg']:g} deg; {cfg['min_channels']} needed)")
 
 
 def whiten(s, band, fs, kind="env", smooth_hz=TRF["psd_smooth_hz"]):
@@ -431,7 +413,12 @@ def trf_offsets(subjects, tpl, cfg=TRF):
     Tm = _on_grid(tpl, names, G)[:, i0:i0 + len(t)]
     recs = {str(s["subject"]): s["offset_trf"] for s in subjects if (s.get("offset_trf") or {}).get("trf")}
     if not recs:
-        return None
+        errors = [s["offset_trf"]["error"] for s in subjects if (s.get("offset_trf") or {}).get("error")]
+        if not errors:
+            return None  # validated before the 'trf' offset
+        note = max(set(errors), key=errors.count)
+        return dict(n_subjects=len(errors), n_estimated=0, pooled_ms=None, label="not estimable",
+                    note=note if note.startswith(MONTAGE_ERROR) else f"{MONTAGE_ERROR}: {note}")  # older jsons
     F = {k: _on_grid(v, names, G) for k, v in recs.items()}
     per = {}
     for k, f in F.items():
@@ -440,7 +427,9 @@ def trf_offsets(subjects, tpl, cfg=TRF):
 
     def mean(fs):
         a = np.array(fs)
-        m = np.nanmean(a, 0)
+        with warnings.catch_warnings():  # channels no subject has: NaN, dropped below
+            warnings.simplefilter("ignore", RuntimeWarning)
+            m = np.nanmean(a, 0)
         m[np.isfinite(a).all(-1).sum(0) < len(a) / 2] = np.nan
         return m
 
@@ -451,7 +440,7 @@ def trf_offsets(subjects, tpl, cfg=TRF):
     boot = np.array([_peak(d, match_trf(mean([F[keys[i]] for i in rng.integers(0, len(keys), len(keys))]), Tm, d,
                                         len(t), j0, cfg))[0] for _ in range(cfg["n_boot"] if len(keys) > 1 else 0)])
     lags = np.array([v[0] for v in per.values()])
-    return _clean(dict(
+    return trust(_clean(dict(
         n_subjects=len(per), n_estimated=int(np.isfinite(lags).sum()), pooled_ms=1e3 * pooled, pooled_r=r_pooled,
         secondary_ratio=_secondary(d, r), ci95_ms=[1e3 * v for v in _ci(boot)],
         n_boot_at_edge=int(np.sum(~np.isfinite(boot))),
@@ -462,4 +451,74 @@ def trf_offsets(subjects, tpl, cfg=TRF):
         subjects_secondary={k: v[2] for k, v in per.items()},
         regressor=cfg["regressor"], band=list(cfg["band"]), window_ms=[1e3 * w for w in cfg["window"]],
         max_shift_ms=1e3 * cfg["max_shift"],
-    ))
+    )))
+
+
+def trust(res, cfg=TRUST):
+    """
+    Add the trust rule's verdict to a 'trf' offset result (JSON-ready, as trf_offsets returns it): label 'trusted'
+    if pooled_r >= min_r, the 95 % CI is at most max_ci_ms wide and frac_boot_jump <= max_jump, else 'inconclusive'
+    (reasons in label_reasons); flag_offset if trusted and |pooled_ms| > flag_ms; warnings (secondary match peak >
+    max_secondary x the main one: cycle ambiguity); subjects_untrusted (match r < min_subject_r, or none).
+    """
+    r, jump, p = res.get("pooled_r"), res.get("frac_boot_jump"), res.get("pooled_ms")
+    lo, hi = res.get("ci95_ms") or [None, None]
+    width = None if lo is None or hi is None else hi - lo
+    reasons = []
+    if p is None:
+        reasons.append("pooled match at the search edge")
+    if r is None or r < cfg["min_r"]:
+        reasons.append(f"r {'n/a' if r is None else f'{r:.2f}'} < {cfg['min_r']:g}")
+    if width is None or width > cfg["max_ci_ms"]:
+        reasons.append(f"CI {'n/a' if width is None else f'{width:.0f} ms'} > {cfg['max_ci_ms']:g} ms")
+    if jump is None or jump > cfg["max_jump"]:
+        reasons.append(f"jump {'n/a' if jump is None else f'{jump:.2f}'} > {cfg['max_jump']:g}")
+    sec = res.get("secondary_ratio")
+    warn = [f"secondary/main match peak {sec:.2f} > {cfg['max_secondary']:g}: cycle ambiguity"] \
+        if sec is not None and sec > cfg["max_secondary"] else []
+    sub_r = res.get("subjects_r", {})
+    untrusted = sorted(k for k, v in sub_r.items() if v is None or v < cfg["min_subject_r"])
+    label = "inconclusive" if reasons else "trusted"
+    return dict(res, label=label, label_reasons=reasons, flag_offset=label == "trusted" and abs(p) > cfg["flag_ms"],
+                warnings=warn, subjects_untrusted=untrusted, n_subjects_trusted=len(sub_r) - len(untrusted))
+
+
+def main(argv=None):
+    """Recompute offset and drift for an existing validation.json (summary keys offset, drift); optionally redraw."""
+    import argparse
+    p = argparse.ArgumentParser(description=main.__doc__)
+    p.add_argument("json")
+    p.add_argument("--templates", default=str(TEMPLATES))
+    p.add_argument("--write", action="store_true", help="write the keys back into the json")
+    p.add_argument("--fig-dir", help="also redraw the validation figure into this directory")
+    p.add_argument("--retier", action="store_true",
+                   help="also recompute the mlr/brainstem summaries and the tier with the current rules (checks.retier)")
+    args = p.parse_args(argv)
+    result = json.loads(Path(args.json).read_text())
+    if args.retier:
+        from cnsp_datasets.validate.checks import retier
+        retier(result)
+    summary = result["summary"]
+    if "OFFSET_TRF" not in result["config"]:  # validated before the 'trf' offset: keep the 0.5-8 Hz GFP estimates
+        summary.setdefault("pre_offset_update", summary.get("offset"))
+    summary["offset"] = offsets(result["subjects"], load_templates(args.templates))
+    result["config"]["OFFSET_TRUST"] = TRUST
+    if not any((s.get("offset_trf") or {}).get("trf") for s in result["subjects"]):
+        summary["offset_note"] = ("no subject has an offset_trf: run `python -m cnsp_datasets.validate <dataset> "
+                                     "... --json <this file> --update-offset` on the data for the 1-15 Hz 'trf' offset")
+    summary["drift"] = drift(result["subjects"])
+    if args.write:
+        Path(args.json).write_text(json.dumps(result, indent=1))
+    if args.fig_dir:
+        from cnsp_datasets.validate.report import plot
+        Path(args.fig_dir).mkdir(parents=True, exist_ok=True)
+        plot(result, Path(args.fig_dir) / "validation.png")
+    brief = {m: {t: {k: dict(pooled_ms=v.get("pooled_ms"), label=v.get("label"))
+                     for k, v in r.items() if isinstance(v, dict)} for t, r in d.items()}
+             for m, d in summary["offset"].items()}
+    print(json.dumps(dict(offset_pooled_ms=brief, drift={k: summary["drift"][k] for k in ("within", "trend")}),
+                     indent=1))
+
+
+if __name__ == "__main__":
+    main()

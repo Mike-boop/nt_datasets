@@ -354,12 +354,34 @@ def load_neural(path: str | Path, preload: bool = False) -> mne.io.BaseRaw:
     return raw
 
 
+def _electrodes_stem(path: Path) -> Path:
+    """'<dir>/sub-<s>_ses-<s>[_acq-<a>]': the stem of a recording's electrodes.tsv and coordsystem.json."""
+    m = ENTITY.match(path.name.rsplit(".", 1)[0])
+    return path.parent / (f"sub-{m['sub']}_ses-{m['ses']}" + (f"_acq-{m['acq']}" if m["acq"] else ""))
+
+
+def read_channels(path: str | Path) -> pd.DataFrame:
+    """
+    A recording's channels from its sidecars, without reading the data: channels.tsv (name, type, status, ...)
+    with the MNE channel type `mne_type` (as load_neural sets it) and the positions x, y, z from electrodes.tsv
+    (MNE head coordinates; NaN where absent).
+    """
+    path = Path(path)
+    channels = _read_tsv(Path(f"{_base(path)}_channels.tsv"))
+    mne_type = channels["cnsp_mne_type"] if "cnsp_mne_type" in channels else pd.Series(np.nan, channels.index)
+    channels["mne_type"] = [t if isinstance(t, str) else FROM_BIDS_TYPE.get(b, "misc")
+                            for t, b in zip(mne_type, channels["type"])]
+    electrodes = Path(f"{_electrodes_stem(path)}_electrodes.tsv")
+    pos = _read_tsv(electrodes, floats=("x", "y", "z")) if electrodes.exists() else pd.DataFrame(
+        columns=["name", "x", "y", "z"])
+    return channels.merge(pos[["name", "x", "y", "z"]], on="name", how="left")
+
+
 def _restore_positions(raw: mne.io.BaseRaw, path: Path) -> None:
     """Positions from electrodes.tsv (the `reference` row as the EEG reference position), fiducials from
     coordsystem.json, in MNE head coordinates."""
-    m = ENTITY.match(path.name.rsplit(".", 1)[0])
-    stem = f"sub-{m['sub']}_ses-{m['ses']}" + (f"_acq-{m['acq']}" if m["acq"] else "")
-    electrodes = path.parent / f"{stem}_electrodes.tsv"
+    stem = _electrodes_stem(path)
+    electrodes = Path(f"{stem}_electrodes.tsv")
     if not electrodes.exists():
         return
     pos = _read_tsv(electrodes, floats=("x", "y", "z"))
@@ -374,7 +396,7 @@ def _restore_positions(raw: mne.io.BaseRaw, path: Path) -> None:
             ch_pos[r["name"]] = xyz
     if not ch_pos:
         return
-    coordsystem = path.parent / f"{stem}_coordsystem.json"
+    coordsystem = Path(f"{stem}_coordsystem.json")
     landmarks = {}
     if coordsystem.exists():
         landmarks = json.loads(coordsystem.read_text(encoding="utf-8")).get("AnatomicalLandmarkCoordinates") or {}

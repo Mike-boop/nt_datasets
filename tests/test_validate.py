@@ -538,6 +538,7 @@ def test_trf_offset_recovers_known_shifts_without_cycle_jumps(tmp_path):
         assert abs(off["pooled_ms"] - 1e3 * shift) < 8, (shift, off["pooled_ms"])  # noise: ~5 ms
         assert all(abs(v - 1e3 * shift) < 30 for v in off["subjects_ms"].values()), off["subjects_ms"]  # no jumps
         assert off["ci95_ms"][0] <= off["pooled_ms"] <= off["ci95_ms"][1]
+        assert off["label"] == "trusted" and off["flag_offset"] == (shift != 0), off
 
 
 def test_trf_offset_channel_mapping_and_whitening():
@@ -554,3 +555,72 @@ def test_trf_offset_channel_mapping_and_whitening():
     f = np.fft.rfftfreq(len(s), 1 / 128)
     inb = X[(f > 3) & (f < 12)]
     assert inb.std() / inb.mean() < 0.05  # flat magnitude inside the band
+
+
+def test_trf_offset_trust_label_flag_and_untrusted_subjects():
+    from cnsp_datasets.validate.offset import TRUST, trust
+    good = dict(pooled_ms=23.0, pooled_r=0.74, ci95_ms=[18.0, 28.0], frac_boot_jump=0.0, secondary_ratio=0.3,
+                subjects_r={"1": 0.8, "2": 0.45, "3": None})
+    res = trust(good)
+    assert res["label"] == "trusted" and res["flag_offset"] and not res["label_reasons"] and not res["warnings"]
+    assert res["subjects_untrusted"] == ["2", "3"] and res["n_subjects_trusted"] == 1
+    assert not trust(dict(good, pooled_ms=-TRUST["flag_ms"]))["flag_offset"]  # |offset| <= 20 ms: no evidence
+    for bad in (dict(pooled_r=0.59), dict(ci95_ms=[0.0, 31.0]), dict(frac_boot_jump=0.06), dict(pooled_ms=None),
+                dict(ci95_ms=[None, None])):
+        res = trust(dict(good, **bad))
+        assert res["label"] == "inconclusive" and len(res["label_reasons"]) == 1 and not res["flag_offset"], bad
+    res = trust(dict(good, pooled_r=0.42, ci95_ms=[-172.0, 20.0], frac_boot_jump=0.12, secondary_ratio=0.74))
+    assert len(res["label_reasons"]) == 3 and "cycle ambiguity" in res["warnings"][0]
+
+
+def test_trf_offset_montage_precheck():
+    from cnsp_datasets.validate.offset import MONTAGE_ERROR, montage_error
+    m = mne.channels.make_standard_montage("biosemi64").get_positions()["ch_pos"]
+    scalp = ["Fp1", "Fz", "Cz", "Pz", "Oz", "C3", "C4", "T7"]
+    assert montage_error(scalp, {}) is None  # by name, no positions needed
+    assert montage_error([f"E{i}" for i in range(8)], {f"E{i}": m[c] for i, c in enumerate(scalp)}) is None
+    ear = [f"{s}{i}" for s in "LR" for i in range(1, 9)]  # cEEGrid: no 10-20 names, no positions
+    assert montage_error(ear, {}).startswith(MONTAGE_ERROR)
+    assert montage_error(scalp[:7], {}).startswith(MONTAGE_ERROR)  # fewer than min_channels
+
+
+def _write_std(tmp_path, names, montage=None, n_subjects=2):
+    """A default-format dataset of n_subjects one-trial subjects with these EEG channels (positions if montage)."""
+    from cnsp_datasets.standardise.default_sink import DefaultSink
+    sink = DefaultSink(tmp_path / "std", dataset_name="toy", default_task="competing_speakers")
+    for sub in range(1, n_subjects + 1):
+        raw = mne.io.RawArray(np.random.default_rng(sub).standard_normal((len(names), 2000)) * 1e-6,
+                              mne.create_info(names, 100.0, "eeg"), verbose="ERROR")
+        if montage:
+            raw.set_montage(montage)
+        stim = StimulusRecord("audio", f"s{sub}", lambda: {"fs": 1000, "data": np.zeros((1, 20000), np.float32)})
+        assert sink.save_record(TrialRecord(subject=sub, session=1, trial=1, condition="c", ns_type="eeg",
+                                            stimulus=[stim], neural_data_fn=lambda r=raw: r))
+    return tmp_path / "std"
+
+
+def test_trf_offset_montage_decided_from_sidecars_without_reading_data(tmp_path):
+    import json
+    from cnsp_datasets.reader import open_source
+    from cnsp_datasets.validate.__main__ import main
+    from cnsp_datasets.validate.load import sidecar_montage
+    scalp = _write_std(tmp_path / "scalp", ["Fp1", "Fz", "Cz", "Pz", "Oz", "C3", "C4", "T7", "T8"], "biosemi64")
+    names, pos = sidecar_montage(next(open_source(scalp).iter_trials()), "eeg")
+    assert len(names) == 9 and len(pos) == 9 and sidecar_montage(next(open_source(scalp).iter_trials()), "meg") is None
+    ear = _write_std(tmp_path / "ear", [f"{s}{i}" for s in "LR" for i in range(1, 9)])
+    for f in ear.rglob("*.eeg"):  # any read of the data now fails
+        f.unlink()
+    path = tmp_path / "validation.json"
+    old = dict(config={}, summary={"offset": {}}, subjects=[dict(subject=s, modality="eeg", trials=[]) for s in (1, 2)])
+    path.write_text(json.dumps(old))
+    main(["toy", "--standardised-dir", str(ear), "--picks", "eeg", "--reference", "average", "--json", str(path),
+          "--update-offset"])
+    res = json.loads(path.read_text())
+    trf = res["summary"]["offset"]["eeg"]["eeg_hw"]["trf"]
+    assert trf["label"] == "not estimable" and trf["note"].startswith("not estimable: montage"), trf
+    assert all(s["offset_trf"]["error"].startswith("not estimable: montage") for s in res["subjects"])
+    full = validate(group_by_subject(open_source(ear).iter_trials()), picks="eeg", n_jobs=1, tiers=["low", "offset"])
+    assert all(s["offset_trf"]["error"].startswith("not estimable: montage") for s in full["subjects"])
+    other = validate(group_by_subject(_records(n_subjects=1)), picks="eeg", n_jobs=1, tiers=["offset"])
+    sub = other["subjects"][0]  # adaptor records (no sidecars): decided on the first trial's channels, then stopped
+    assert sub["offset_trf"]["error"].startswith("not estimable: montage") and len(sub["trials"]) == 1

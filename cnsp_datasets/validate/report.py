@@ -97,18 +97,39 @@ def _coherence_panel(ax, spectrum, title, band, xlabel=True, legend=True):
     _style(ax, title, "frequency (Hz)" if xlabel else "", "|coherency|")
 
 
+def _fmt_ci(r):
+    """' [lo, hi]' of an offset result's 95% CI (ms), or ''."""
+    ci = r.get("ci95_ms") or [None, None]
+    return f" [{ci[0]:+.1f}, {ci[1]:+.1f}]" if None not in ci else ""
+
+
+def _fmt_trf(r):
+    """The 'trf' offset: pooled value, 95% CI, trust label (offset.trust), its reasons and warnings."""
+    if r.get("label") == "not estimable":
+        return f"trf {r.get('note') or 'not estimable'}"
+    value = "edge" if r.get("pooled_ms") is None else f"{r['pooled_ms']:+.1f}{_fmt_ci(r)} ms"
+    out = f"trf {value} ({r['n_estimated']} subj)"
+    if r.get("label"):
+        out += f" {r['label']}" + (" -> OFFSET" if r.get("flag_offset") else "")
+        out += f" ({', '.join(r['label_reasons'])})" if r.get("label_reasons") else ""
+    return out + "".join(f"; warning: {w}" for w in r.get("warnings", []))
+
+
 def _fmt_offset(summary):
-    """One line per modality: offset vs each template (pooled, 95% CI): trf (1-15 Hz), low (MEG) and brainstem."""
+    """
+    One line per modality: offset vs each template (pooled, 95% CI): trf (EEG, 1-15 Hz, with its trust label), low
+    (MEG) and brainstem.
+    """
     lines = []
     for modality, by_tpl in summary.get("offset", {}).items():
         for name, res in by_tpl.items():
             parts = []
             for tier in ("trf", "low", "brainstem"):
                 r = res.get(tier)
-                if r and r.get("pooled_ms") is not None:
-                    ci = r.get("ci95_ms") or [None, None]
-                    ci = f" [{ci[0]:+.1f}, {ci[1]:+.1f}]" if None not in ci else ""
-                    parts.append(f"{tier} {r['pooled_ms']:+.1f}{ci} ms ({r['n_estimated']} subj)")
+                if tier == "trf" and r:
+                    parts.append(_fmt_trf(r))
+                elif r and r.get("pooled_ms") is not None:
+                    parts.append(f"{tier} {r['pooled_ms']:+.1f}{_fmt_ci(r)} ms ({r['n_estimated']} subj)")
             if parts:
                 star = " (other modality: indicative)" if res.get("indicative") else ""
                 lines.append(f"{modality.upper()} offset vs {name}{star}: " + "; ".join(parts))

@@ -36,7 +36,7 @@ NOTES = {
     "eeg_hw": "EEG 1-15 Hz multichannel envelope TRF ('trf' offset), average reference, mean of the unit-RMS "
               "subject-mean TRFs of three hardware-aligned datasets: accou2023 (20-subject pilot; hardware trigger and "
               "audio copy, grade good), fuglsang2018 (hardware triggers) and etard2019 (grade good). Chosen over "
-              "phase-only regressors and the 0.5-8 Hz GFP template by tmp/review/phase_offsets (2026-11-29)",
+              "phase-only regressors and the 0.5-8 Hz GFP template by docs/investigations/offset_check (2026-11-29)",
 }
 
 
