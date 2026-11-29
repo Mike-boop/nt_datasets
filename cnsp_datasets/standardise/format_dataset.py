@@ -3,8 +3,8 @@ Standardise a download with its dataset's adaptor.
 
     python -m cnsp_datasets.standardise.format_dataset li2025 DOWNLOAD_DIR OUT_DIR --adaptor-opt onset=none
 
-The layout is the dataset.json `layout` ("trial", the default, or "session": one file per recording session,
-standardise/session_sink.py); --layout overrides it.
+The layout is the dataset.json `layout` ("trial", the default, or "continuous": one file per recording, trials
+as events, standardise/continuous_sink.py); --layout overrides it.
 """
 import argparse
 import ast
@@ -17,9 +17,9 @@ from cnsp_datasets import registry
 from cnsp_datasets.log import standardise_log
 
 from cnsp_datasets.standardise.default_sink import DefaultSink
-from cnsp_datasets.standardise.session_sink import SessionSink
+from cnsp_datasets.standardise.continuous_sink import ContinuousSink
 
-LAYOUTS = {"trial": DefaultSink, "session": SessionSink}
+LAYOUTS = {"trial": DefaultSink, "continuous": ContinuousSink}
 
 log = logging.getLogger(__name__)
 
