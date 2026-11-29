@@ -6,7 +6,7 @@ MEG of one participant (sub-0) listening to the whole Sherlock Holmes canon, TIM
 
 - **Source:** Hugging Face `pnpl/LibriBrain` (2025 release, Sherlock 1-7) and `pnpl/LibriBrain2` (the rest);
   together "LibriBrain100". Licence CC BY-NC 4.0. Registry entries `libribrain100` (MEG, events, audio) and
-  `libribrain100_moth` (The Moth audio from OpenNeuro ds003020, LeBel et al. 2023; download into
+  `libribrain100_moth` (The Moth audio from OpenNeuro ds003020, LeBel et al. 2023; placed in
   `<libribrain100 download>/ds003020`).
 - **Papers:** Özdogan M, Landau G, Elvers G, Jayalath D, Somaiya P, Mantegna F, Woolrich M, Parker Jones O (2025).
   LibriBrain: over 50 hours of within-subject MEG to improve speech decoding methods at scale. *NeurIPS Datasets &
@@ -28,7 +28,11 @@ MEG of one participant (sub-0) listening to the whole Sherlock Holmes canon, TIM
   - sub-1-32: the authors' preprocessed data (no raw data released): movement-corrected, SSS, 50/100 Hz notch,
     0.1-125 Hz, **250 Hz**. Sensor positions from the scanner; no head transform (the authors realigned all data to
     an undisclosed common head position).
-- **Stimuli:** one per session (`<task>_sub-<n>_ses-<n>`):
+- **Sessions:** sub-0's recordings are numbered across tasks, one session each: Sherlock1 1-12, Sherlock2
+  13-24, Sherlock3 25-36, Sherlock4 37-48, Sherlock5 49-63, Sherlock6 64-77, Sherlock7 78-91, Sherlock8 92-101,
+  Sherlock9 102-114 (released ses-0-12), MOCHA-TIMIT 115-118, The Moth 119-148, TIMIT 149-162. sub-1-32:
+  sessions 11 and 12 (Sherlock1 chapters 11 and 12, as for sub-0).
+- **Stimuli:** one per session (`<task>_sub-<n>_ses-<released session>`):
   - `audio`: **the audio as played**, rebuilt (see Alignment), at the source rate (22.05/44.1/48 kHz);
   - `textgrid`: word and phone tiers from the authors' annotations, on the trial's time axis.
 - **Conditions:** `sherlock1` ... `sherlock9`, `themoth`, `mochatimit`, `timit`.
