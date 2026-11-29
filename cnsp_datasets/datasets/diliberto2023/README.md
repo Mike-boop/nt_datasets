@@ -53,8 +53,11 @@ Averaged-trial time (each rhyme counted once; listeners heard 2-3 times as much)
   audio or video onset) is not documented. Shipped timing kept, no correction.
 - Drift is not measurable (no raw recordings or trigger times); at 50 Hz it is below a sample for plausible clock
   errors.
-- **Alignment grade: medium.** Trigger source unknown, authors' epochs kept; every age group passes the low tier
-  with no evidence of an offset (adult TRF peak 180 ms), but the TRFs are too weak to pin the latency down.
+- **Alignment grade: medium (adults).** Trigger source unknown, authors' epochs kept; every age group passes the low
+  tier (adult TRF peak 180 ms), but only the adults support the timing (envelope-derivative TRF within -40 ms of a
+  hardware-aligned dataset). Infant tracking is weak and not rhyme-specific, and the TRF at negative lags reflects the
+  rhythmic audio-visual stimuli. **Model with the `envelope_derivative` (half-wave rectified, as the authors do)
+  and/or the phonetic features rather than the `envelope`.**
 
 ## Validation
 Low tier only (0.5-8 Hz envelope forward model, average reference); the higher tiers are impossible at 50 Hz.

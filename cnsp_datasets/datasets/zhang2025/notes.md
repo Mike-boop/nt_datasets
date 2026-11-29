@@ -144,9 +144,9 @@ the low tier (mlr/brainstem need >= 500 Hz).
 Per task 3.9 h (task 3: 3.7 h; task 4: 4.3 h). Standardised: 3287 fif (~245 kB) + 126 audio npz, 1.5 GB.
 
 ## Alignment grade
-**medium** (not confirmed by the user, 2026-11-24: the forward TRF looks poor; it peaks at 156 ms but stays
-inside the null band, and only 14/66 subjects track individually, so the low-tier pass rests on the pooled
-statistic; revisit the grade, e.g. with a DNN check if a 16-channel ear model becomes available). The onset is the authors' cut, fixed 1.02 s after a screen photodiode (hardware, but a
+**medium** (2026-11-24 the forward TRF looked poor: it peaks at 156 ms but stays inside the null band, and only
+14/66 subjects track individually, so the low-tier pass rests on the pooled statistic; **resolved 2026-11-29 by the
+investigation below: no offset, the signal is just weak, grade stays medium**, "weak, ear-EEG"). The onset is the authors' cut, fixed 1.02 s after a screen photodiode (hardware, but a
 visual trigger on a separate LSL stream; the sound itself is not recorded, so the onset is not verified against
 audio); validation confirms it at the low tier (pooled pass, forward-TRF peak 156 ms, nothing at negative lags,
 attended > ignored p 0.008, backward lag sweep peaking at 0); no correction applied. Not `good`: no audio copy, and
@@ -201,3 +201,17 @@ attended > ignored p 0.008, backward lag sweep peaking at 0); no correction appl
 - Accuracy: +-10-15 mm (grid size and placement vary with the ear; the 4a/4b order of the standard naming, i.e. that
   position 5 is above 6, is confirmed by ds004015's shipped layout, holtze2021 notes 17). Good for plotting, rough
   topographies and neighbour logic, not for source modelling. Takes effect at the next standardisation.
+
+## Investigation 2026-11-28/29 (the review folder, `tmp/review/zhang2025/investigation/report.md`)
+- **No offset.** The group r-vs-shift peaks at 0 ms (CI -203..+172 ms), like fuglsang2018; the shipped GFP peak is at
+  156 ms, as fuglsang's (a +96 ms shift would put it at ~60 ms). Per-subject peaks are noise (median +80 ms, IQR
+  -159..+346). The validator's +96 ms is a GFP-template artefact at low SNR. Resolution ~+-200 ms.
+- **Mapping correct at subject level:** the own stimulus is above the median of the others in 53/66 subjects
+  (p 6e-7); single 30-s trials are too short to verify.
+- **Feature:** the three-talker mixture tracks better than the trial-start attended talker (r 0.0091 vs 0.0069, 44/66,
+  p 0.011); attended > unattended in 42/66 (p 0.018); attention switches within a trial blur the attended regressor.
+- **SNR is comparable to other ear-EEG:** zhang2025 r 0.0069 (23% of subjects significant, 0.44 h, ~16 channels per
+  subject; "7 channels" is the common set after bads), geirnaert2025 ear 0.0083 (50%, 1 h), nguyen2025 ear 0.0121
+  (26%, 0.5 h).
+- Conclusion (user: grade stays medium): keep the shipped timing, no correction; too little signal per subject, not
+  misalignment, so no exclusion on timing grounds. Validating with the mixture envelope is an option.

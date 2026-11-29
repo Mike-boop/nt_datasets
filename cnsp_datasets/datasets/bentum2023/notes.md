@@ -2,6 +2,12 @@
 
 Full review notes: `tmp/review/bentum2023/notes.md` (download, block construction, triggers, drift).
 
+## Set-up (corpus audio paths)
+`parse()` needs the IFADV and CGN audio: set `CNSP_IFADV_DIR` and `CNSP_CGN_DIR` (environment variables or the paths
+file, see `cnsp_datasets/config.py`; or pass `ifadv_dir` / `sdc_dir`). Run 2 (2026-11-28) failed with "no trials"
+because neither was configured after the restructure (no paths file). Now, if neither is set, `parse()` raises a
+`FileNotFoundError` naming both; if only one is missing, its blocks are skipped and logged.
+
 ## Drift (corrected by the adaptor)
 The EEG clock drifts ~33 ppm relative to the stimulus PC (per recording, IQR 28-37 ppm, from onset/end markers;
 `drift.py`). The adaptor resamples each block to the audio clock.
