@@ -174,5 +174,27 @@ narrative start/stop markers only. Neural data are raw (DC, unfiltered, original
 Grade under the docs/ALIGNMENT.md rule (weakest part decides), accepted by the user 2026-11-24.
 **none**: No stimulus shipped (software LSL markers, Android latency uncorrected); sanity checks only.
 
+## Inter-subject alignment check (2026-11-29; `investigation/report.md`)
+User question: are listeners of the same narrative precisely aligned? There is no audio, so each subject's EEG was
+cross-correlated with the mean of the other 19 on the same narrative. This used leave-one-out CorrCA, 1-8 Hz,
+Fp1/Fp2 left out (blink components), via `data_campaign/scripts/investigation/isc_{cache,alignment,figures}.py`.
+- **Shared response.** Strong at lag 0 in every subject: peak r 0.059 against a mismatched-narrative null p95 of
+  0.020, z ≥ 7.6.
+- **Subject offsets.** SD 11.8 ms, MAD 6.1 ms, range -14..+36 ms, median 95% CI width 14 ms.
+- **Calibration.** etard2019 (stimtrack) with the same pipeline and the same 24 channels gives SD 5.3 ms, MAD 5.6 ms,
+  range -9..+10 ms. This is the spread from inter-individual latency alone.
+- **Subjects.** 15 of 20 are inside that range. Outside it: sub-002 +36 ms (CI 20..57, noisy subject), sub-003
+  +18 ms (11..25, reproduced in odd and even narratives), sub-004 +17 ms, sub-001 -14 ms, sub-005 -14 ms.
+- **Single trials.** Only 44 of 120 are resolved (CI < 100 ms). Their deviation from the subject's own offset has
+  MAD 9.7 ms (etard2019: 7.7 ms); none exceeds 50 ms.
+- **Other checks.**
+  - Walking trials alone are weak: 6 of 20 subjects have no resolved peak.
+  - No drift is visible: per-subject precision is about ±50 ppm.
+  - Injected delays of 20, 50 and 100 ms are recovered as 19, 50 and 94 ms.
+- **What cannot be measured.** A latency or drift common to all subjects. No correction proposed; adaptor and grade
+  unchanged.
+- **Figures.** `investigation/isc_{curves,offsets,trials,injection,consistency}.png`. Working files are in
+  `tmp/review/straetmans2021/investigation/`.
+
 ## Restructure 2026-11-25 (not yet re-validated on data)
 - Adaptor subclasses BaseAdaptor; bads via iohelpers.mark_bads (strict). No stimulus, no other change.

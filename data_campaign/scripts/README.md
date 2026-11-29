@@ -16,6 +16,7 @@ Reusable analysis scripts for the per-dataset workflow (`../WORKFLOW.md`), copie
 | `dnn_drift_check.py <standardised> <out> <groupby>` | early vs late windows: residual drift |
 | `annot_trf.py` | TRF from annotation onsets to the audio envelope per 2-min window (checks rebuilt/retimed stimuli) |
 | `data_size.py [folders]` | participants and hours per participant, from the stimuli |
+| `investigation/isc_cache.py`, `isc_alignment.py`, `isc_figures.py` | stimulus-free check: relative onset offsets and drift between subjects who heard the same sound (leave-one-out CorrCA + cross-correlation lag; generic `Trial`/`prepare`/`run` API); straetmans2021 report |
 
 One-off, per-dataset scripts stay in `tmp/review/scripts/`.
 
