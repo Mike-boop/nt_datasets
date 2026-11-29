@@ -10,7 +10,7 @@ import os
 
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")  # threads otherwise race on ~/.mne/mne-python.json
 
-from cnsp_datasets.reader import open_source
+from cnsp_datasets.reader import ALIGN, open_source
 from cnsp_datasets.standardise.format_dataset import get_adaptor_class
 from cnsp_datasets.validate import group_by_subject, report, validate
 
@@ -50,6 +50,9 @@ def main(argv=None):
                    "subject in separate files are validated separately)")
     p.add_argument("--sessions", help="only these sessions (comma-separated), e.g. 1,2,3 (memory-bound datasets)")
     p.add_argument("--conditions", help="only these conditions (comma-separated), e.g. story")
+    p.add_argument("--align", default="drift", choices=ALIGN,
+                   help="continuous layout: how trials are sliced from the recordings (reader.ALIGN; default drift, "
+                        "as the per-trial layout stores them, so results compare with per-trial validations)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--json", required=True)
     p.add_argument("--fig-dir")
@@ -60,7 +63,8 @@ def main(argv=None):
     if args.download_dir:
         records = get_adaptor_class(args.dataset)(download_dir=args.download_dir).parse()
     else:
-        records = open_source(args.standardised_dir, assume_first_attended=args.first_attended).iter_trials()
+        records = open_source(args.standardised_dir, assume_first_attended=args.first_attended,
+                              align=args.align).iter_trials()
     records = select(records, args.ns_type, args.sessions, args.conditions)
     reference = args.reference.split(",") if args.reference and args.reference != "average" else args.reference
 
@@ -68,7 +72,7 @@ def main(argv=None):
     picks = args.picks.split(",") if "," in args.picks else args.picks  # channel lists, e.g. EP1,EP2
     coh = dict(reject_neural=args.coh_reject_neural or None, reject_stim=args.coh_reject_stim or None)
     result = validate(subjects, picks, reference, args.n_jobs, args.seed, args.tiers.split(","), args.save_trfs, coh)
-    result["config"].update(dataset=args.dataset, ns_type=args.ns_type, sessions=args.sessions,
+    result["config"].update(dataset=args.dataset, ns_type=args.ns_type, sessions=args.sessions, align=args.align,
                             conditions=args.conditions)
     report.save(result, args.json, args.fig_dir)
     summary = dict(result["summary"])

@@ -98,7 +98,7 @@ def test_one_file_per_recording_with_trials_as_events(both):
     assert trials.onset.tolist() == list(ONSETS) and trials["sample"].tolist() == [1234, 5679, 11000]
     assert json.loads(trials.cnsp_provenance.iloc[2]) == {"run_note": "trial 3"}
     assert json.loads(trials.cnsp_bads.iloc[0]) == ["M1"] and json.loads(trials.cnsp_bads.iloc[1]) == ["Cz", "M1"]
-    assert set(ev[ev.cnsp_kind == "annotation"].trial_type) == {"Stimulus/S  1", "BAD boundary", "EDGE boundary"}
+    assert set(ev[ev.cnsp_kind == "annotation"].trial_type) == {"BAD boundary", "EDGE boundary"}  # no triggers
     assert (ev.cnsp_kind == "stimulus").sum() == 6
     assert ev.onset.is_monotonic_increasing
     assert json.loads((root / "events.json").read_text())["snr_db"]["CnspType"] == "float"
@@ -158,11 +158,12 @@ def test_whole_recording_and_what_plain_mne_sees(both):
     raw = reader.load_neural(path)
     assert raw.n_times == 20000 and raw.info["bads"] == ["Cz", "M1"]
     desc = list(raw.annotations.description)
-    assert "trial/12" in desc and "EDGE boundary" in desc and "Stimulus/S  1" in desc
+    assert "trial/12" in desc and "EDGE boundary" in desc and not any("S  1" in d for d in desc)
     plain = mne.io.read_raw_brainvision(path, verbose="ERROR")
     assert plain.n_times == 20000 and any("trial/12" in d for d in plain.annotations.description)
+    assert not any("S  1" in d for d in plain.annotations.description)  # the data file's markers agree
     ev = reader.read_events(both[1])
-    assert set(ev.trial_type) == {"Stimulus/S  1", "BAD boundary", "EDGE boundary"}
+    assert set(ev.trial_type) == {"BAD boundary", "EDGE boundary"}
 
 
 def test_trial_keeps_overlapping_bad_and_edge_marks(both):
@@ -253,3 +254,19 @@ def test_layout_option():
     assert fd.LAYOUTS["continuous"] is ContinuousSink
     with pytest.raises(ValueError):
         reader.DefaultSource(".", align="nearest")
+
+
+def test_validator_slices_with_the_drift(both, monkeypatch):
+    """The validator CLI reads continuous-layout trials with align="drift" (comparable with per-trial results)."""
+    from cnsp_datasets.validate import __main__ as cli
+    seen = {}
+
+    def fake_validate(subjects, *args, **kwargs):
+        record = next(iter(subjects.values()))[0]
+        seen["align"] = json.loads(record.neural_data_fn().info["description"])["cnsp_align"]
+        return {"config": {}, "summary": {}}
+
+    monkeypatch.setattr(cli, "validate", fake_validate)
+    monkeypatch.setattr(cli.report, "save", lambda *a, **k: None)
+    cli.main(["toy", "--standardised-dir", str(both[1]), "--json", str(both[1] / "v.json")])
+    assert seen["align"] == "drift"

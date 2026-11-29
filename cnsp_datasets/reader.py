@@ -574,13 +574,14 @@ def load_feature(path: str | Path):
 # TrialRecords
 # ---------------------------------------------------------------------------------------------------------------
 
-def open_source(root: str | Path, assume_first_attended: bool = False):
+def open_source(root: str | Path, assume_first_attended: bool = False, align: str = "shift"):
     """
     A source of TrialRecords for a standardised directory: DefaultSource for the default format (it has a
-    dataset_description.json), else the legacy flat reader (FlatSourceV1, for outputs written before 2026-11-26).
+    dataset_description.json; align: how continuous-layout trials are sliced, ALIGN), else the legacy flat reader
+    (FlatSourceV1, for outputs written before 2026-11-26).
     """
     if (Path(root) / "dataset_description.json").exists():
-        return DefaultSource(root)
+        return DefaultSource(root, align=align)
     from cnsp_datasets.standardise.legacy_flat import FlatSourceV1
     return FlatSourceV1(root, assume_first_attended=assume_first_attended)
 

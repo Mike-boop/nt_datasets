@@ -15,10 +15,11 @@ rate):
         ..._channels.tsv      status bad if bad in the recording or in any trial (each trial's own: events.tsv)
         ..._events.tsv        cnsp_kind "trial": onset (exact, s), duration, sample (nearest), cnsp_trial, condition,
                               the factors, cnsp_bads, cnsp_provenance (fields that differ from the sidecar's);
-                              "stimulus" rows at the trial's onset; "annotation": the recording's own annotations
+                              "stimulus" rows at the trial's onset; "annotation": the recording's pauses and BAD
+                              spans (KEEP_ANNOTATIONS; trigger markers are not carried over)
     events.json (root)        descriptions and CnspType of the events.tsv columns (factor types)
 
-The data file's markers are the recording's annotations plus `trial/<n>` spanning each trial. Trials are
+The data file's markers are the same annotations plus `trial/<n>` spanning each trial. Trials are
 gathered until the next (subject, session) begins; a failed trial fails its whole recording, which is not
 written, and resuming works per recording. cnsp_datasets.reader slices the trials back out (reader.ALIGN).
 """
@@ -26,6 +27,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -43,6 +45,9 @@ from cnsp_datasets.standardise.trial_record import TrialRecord
 log = logging.getLogger(__name__)
 
 LAYOUT = "continuous"
+# annotations of a recording that are kept: pauses / joins and BAD spans (BAD boundary, EDGE boundary, BAD_...).
+# Trigger markers are not carried over: the trial rows replace them (thousands per recording; user, 2026-11-29)
+KEEP_ANNOTATIONS = r"(?i)^(bad|edge)"
 # events.tsv columns, in order (then the factors, then stim_feature_*); factor names must not reuse them
 EVENT_COLUMNS = ("onset", "duration", "sample", "trial_type", "cnsp_kind", "cnsp_trial", "condition", "cnsp_bads",
                  "cnsp_provenance", "stim_name", "stim_modality", "role", "stim_file")
@@ -199,6 +204,12 @@ class ContinuousSink(DefaultSink):
         common = {**_provenance(raw), **_common([t["provenance"] for t in rec.trials])}
         raw.info["bads"] = sorted(set(recording_bads).union(*(t["bads"] for t in rec.trials)))
         raw.info["description"] = json.dumps(common, default=_json_default) if common else None
+        ann = raw.annotations
+        keep = np.array([bool(re.match(KEEP_ANNOTATIONS, d)) for d in ann.description], bool)
+        if (~keep).any():
+            log.info("%s: %d trigger/marker annotations not carried over (trials are events)", rec.path.name,
+                     int((~keep).sum()))
+            raw.set_annotations(ann[keep] if keep.any() else None, verbose="ERROR")
         raw, clipped = _clip_annotations(raw)
         if clipped:
             log.warning("%s: %d annotation(s) clipped to the recording", rec.path.name,
