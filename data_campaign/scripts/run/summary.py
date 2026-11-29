@@ -1,6 +1,7 @@
 """
 Summary table over `<review>/<dataset>/run2/validation*/validation.json` -> `<review>/run_summary.tsv` (and stdout):
-tier, per-tier checks, offsets vs the accou2023 / schueller2024 templates, drift, failed/skipped trials, figure path.
+tier, per-tier checks, the EEG 'trf' offset (eeg_hw template, with its trust label) and the curve offsets vs the
+accou2023 / schueller2024 templates, drift, failed/skipped trials, figure path.
 usage: summary.py [--recompute] [--out FILE] [--review-tsv FILE]
 --recompute: offsets/drift from the current templates.json, written back into each json (validator repo on sys.path:
 $CNSP_VALIDATOR_REPO). --review-tsv: optional table (columns dataset, folder, verdict) of figure-review verdicts.
@@ -25,6 +26,16 @@ def fmt_off(r):
     lo, hi = r.get("ci95_ms") or [None, None]
     ci = f" [{lo:+.1f}, {hi:+.1f}]" if lo is not None and hi is not None else ""
     return f"{r['pooled_ms']:+.1f}{ci} ({r['n_estimated']}/{r['n_subjects']})"
+
+
+def fmt_trf(r):
+    """The EEG 'trf' offset (template eeg_hw): value [CI] (n), trust label, flag and warnings."""
+    if not r:
+        return "n/a"
+    if r.get("label") == "not estimable":
+        return r.get("note") or "not estimable"
+    out = fmt_off(r) + (f" {r['label']}" if r.get("label") else "") + (" OFFSET" if r.get("flag_offset") else "")
+    return out + "".join(f"; {w}" for w in r.get("warnings", []))
 
 
 def fmt_drift(r):
@@ -54,7 +65,8 @@ def row(label, path):
     out = dict(dataset=label, subjects=len(subs), hours=f"{hours:.1f}", reference=cfg.get("reference"),
                picks=cfg.get("picks"), tier=tier, checks="; ".join(checks),
                low_r=f"{s['low']['mean_r']:.4f}" if "low" in s else "")
-    for tpl in ("accou2023", "schueller2024"):
+    out["offset_eeg_hw_trf_ms"] = fmt_trf(s.get("offset", {}).get("eeg", {}).get("eeg_hw", {}).get("trf"))
+    for tpl in ("accou2023", "schueller2024"):  # 'low' only for MEG (EEG before the 'trf' offset: older jsons)
         for t in ("low", "brainstem"):
             vals = [f"{m}:{fmt_off(s['offset'][m].get(tpl, {}).get(t))}" for m in mods]
             out[f"offset_{tpl}_{t}_ms"] = "; ".join(vals) if vals else "n/a"

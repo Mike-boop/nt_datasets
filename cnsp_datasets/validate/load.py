@@ -7,6 +7,7 @@ import mne
 import numpy as np
 from scipy.signal import butter, sosfiltfilt
 
+from cnsp_datasets import reader
 from cnsp_datasets.preprocess.base import get_stim_array
 from cnsp_datasets.preprocess.stimulus import HalfWaveRectify, HilbertEnvelope, ResampleStimulus
 
@@ -32,6 +33,27 @@ def group_by_subject(records, n_subjects=None, seed=0):
     if n_subjects is not None and n_subjects < len(keys):
         keys = sorted(random.Random(seed).sample(keys, n_subjects))
     return {k: sorted(subjects[k], key=lambda r: (r.session, r.trial)) for k in keys}
+
+
+def sidecar_montage(record, picks):
+    """
+    (names, {name: xyz}) of the EEG channels that picks select in a record of the default format, from its sidecars
+    (channels.tsv, electrodes.tsv) without reading the data; None for other sources (adaptors, legacy flat
+    directories) or if picks select no EEG channel. Bads are included (they are interpolated).
+    """
+    fn = record.neural_data_fn
+    if getattr(fn, "func", None) is not reader.load_neural or not fn.args:
+        return None
+    ch = reader.read_channels(fn.args[0])
+    ch = ch[ch["mne_type"] == "eeg"]
+    if isinstance(picks, (list, tuple, np.ndarray)):
+        ch = ch[ch["name"].isin(picks)]
+    elif picks not in ("eeg", "data", "all"):
+        return None
+    if ch.empty:
+        return None
+    xyz = ch[["x", "y", "z"]].to_numpy(float)
+    return list(ch["name"]), {n: p for n, p in zip(ch["name"], xyz) if np.isfinite(p).all()}
 
 
 def pick_stimulus(record):

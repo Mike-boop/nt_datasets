@@ -19,7 +19,7 @@ Users who need absolute timing can shift the EEG ~80 ms earlier relative to the 
 `tmp/review/timing.md`, `tmp/review/dnn_offsets/`.
 
 TRF evidence (2026-11-28/29; full report `investigation/report.md`, method study
-`data_campaign/scripts/investigation/phase_offsets/`):
+`docs/investigations/offset_check/report.md`, scripts `data_campaign/scripts/investigation/offset_check/`):
 - The validator's old 0.5-8 Hz GFP-template offset (+97 ms) sat at its search edge: the 0.5-8 Hz TRF rings at
   ~5 Hz, so that estimate is cycle-ambiguous. A 1-15 Hz multichannel TRF match resolves it.
 - 1-15 Hz match against fuglsang2018 alone: +86 ms (13/16 subjects +70..+109 ms). Against the validator's

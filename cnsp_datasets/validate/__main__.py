@@ -29,6 +29,23 @@ def select(records, ns_type=None, sessions=None, conditions=None):
         yield r
 
 
+def update_offset(old, new, path):
+    """Merge the 'trf' offset TRFs of an offset-only run (new) into an existing result (old) and rewrite path."""
+    from cnsp_datasets.validate import offset
+    from cnsp_datasets.validate.checks import _commit
+    by_sub = {str(s["subject"]): s.get("offset_trf") for s in new["subjects"]}
+    for s in old["subjects"]:
+        if by_sub.get(str(s["subject"])) is not None:
+            s["offset_trf"] = by_sub[str(s["subject"])]
+    summary = old["summary"]
+    summary.setdefault("pre_offset_update", summary.get("offset"))
+    summary["offset"] = offset.offsets(old["subjects"])
+    old["config"].update(OFFSET_TRF=offset.TRF, OFFSET_TRUST=offset.TRUST)
+    old["config"]["offset_update"] = dict(commit=_commit(), n_subjects=sum(v is not None for v in by_sub.values()))
+    open(path, "w").write(json.dumps(old, indent=1))
+    return old
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("dataset")
@@ -40,8 +57,14 @@ def main(argv=None):
     p.add_argument("--reference", default=None, help="'average' or comma-separated channel names")
     p.add_argument("--n-subjects", type=int, default=20, help="pilot size (0: all subjects)")
     p.add_argument("--n-jobs", type=int, default=4)
-    p.add_argument("--tiers", default="low,mlr,brainstem,coherence,coherence_hf",
-                   help="comma-separated checks to run (tiers low, mlr, brainstem; and coherence, coherence_hf)")
+    p.add_argument("--tiers", default="low,mlr,brainstem,coherence,coherence_hf,offset",
+                   help="comma-separated checks to run (tiers low, mlr, brainstem; and coherence, coherence_hf, "
+                        "offset = the 1-15 Hz TRF for the 'trf' offset)")
+    p.add_argument("--update-offset", action="store_true",
+                   help="only compute the 'trf' offset TRFs (as --tiers offset) and merge them into the existing "
+                        "--json (its subjects' offset_trf and summary.offset); nothing else is re-validated. "
+                        "Montages with too few channels mapping onto the template (around-ear, cEEGrid) are "
+                        "decided from the sidecars and give 'not estimable: montage' without reading the data")
     p.add_argument("--coh-reject-neural", type=float, default=5.0,
                    help="coherence (both): reject windows with neural power above this x the trial median (0: off)")
     p.add_argument("--coh-reject-stim", type=float, default=20.0,
@@ -64,9 +87,16 @@ def main(argv=None):
     records = select(records, args.ns_type, args.sessions, args.conditions)
     reference = args.reference.split(",") if args.reference and args.reference != "average" else args.reference
 
-    subjects = group_by_subject(records, args.n_subjects or None, args.seed)
+    subjects = group_by_subject(records, None if args.update_offset else args.n_subjects or None, args.seed)
     picks = args.picks.split(",") if "," in args.picks else args.picks  # channel lists, e.g. EP1,EP2
     coh = dict(reject_neural=args.coh_reject_neural or None, reject_stim=args.coh_reject_stim or None)
+    if args.update_offset:
+        old = json.loads(open(args.json).read())
+        keep = {str(s["subject"]) for s in old["subjects"]}
+        subjects = {k: v for k, v in subjects.items() if str(k) in keep}
+        new = validate(subjects, picks, reference, args.n_jobs, args.seed, ["offset"])
+        print(json.dumps(update_offset(old, new, args.json)["summary"]["offset"], indent=1)[:4000])
+        return
     result = validate(subjects, picks, reference, args.n_jobs, args.seed, args.tiers.split(","), args.save_trfs, coh)
     result["config"].update(dataset=args.dataset, ns_type=args.ns_type, sessions=args.sessions,
                             conditions=args.conditions)

@@ -48,8 +48,9 @@ across subjects and trials, and what does the TRF look like with and without it?
    (alpha 1, lags -0.7..1.1 s), Pearson r between the fuglsang2018 grand TRF (lags -0.05..0.3 s, 64 common channels)
    and each subject's TRF shifted by d (|d| ≤ 0.5 s), parabolic peak; CIs by bootstrapping trials (per subject) or
    subjects (pooled), 200 resamples. Logs and outputs in `tmp/review/li2022/investigation/`.
-4. Method study (`phase_offsets`, 2026-11-28/29): the same match against a hardware template from accou2023,
-   fuglsang2018 and etard2019 (58 subjects), envelope / phase-only / PSD-whitened regressors.
+4. Method study (`docs/investigations/offset_check/report.md`, 2026-11-28/29): the same match against a hardware
+   template from accou2023, fuglsang2018 and etard2019 (58 subjects), envelope / phase-only / PSD-whitened
+   regressors.
 5. Validation: run 2 (low, mlr, brainstem tiers) on the default onset; pilot (6 subjects) with both onsets.
 
 ## 4. Results
