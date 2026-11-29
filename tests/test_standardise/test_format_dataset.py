@@ -45,7 +45,8 @@ def test_main_parses_repeated_adaptor_opts(monkeypatch):
     calls = []
     monkeypatch.setattr(fd, "format_dataset", lambda *args, **kwargs: calls.append((args, kwargs)))
     fd.main(["x", "dl", "out", "--adaptor-opt", "onset=none", "--adaptor-opt", "drift_correction=False"])
-    assert calls == [(("x", "dl", "out"), {"adaptor_kwargs": {"onset": "none", "drift_correction": False}})]
+    assert calls == [(("x", "dl", "out"), {"adaptor_kwargs": {"onset": "none", "drift_correction": False},
+                                           "layout": None})]
 
 
 def test_main_reports_malformed_adaptor_opt_as_usage_error():

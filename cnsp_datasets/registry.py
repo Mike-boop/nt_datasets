@@ -42,6 +42,7 @@ SCHEMA: Dict[str, Any] = {
     "listening_hours": (int, float),
     "stimuli": str,         # e.g. "competing speakers", "music"
     "task": str,            # default paradigm of the trials (standardise.default_sink.TASKS)
+    "layout": str,          # "trial" (default: one file per trial) or "session" (standardise/session_sink.py)
     "alignment_quality": str,
     "validation_tier": str,
     "notes": str,

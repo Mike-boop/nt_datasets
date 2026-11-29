@@ -24,14 +24,21 @@ Datasets differ in which factors, provenance fields, stimulus slots and features
 `stimuli_long(df)` unfolds the stimulus slots into one row per trial x stimulus; `read_events` gives the
 non-stimulus events (switch cues, BAD spans); `read_datasets` concatenates datasets; `DefaultSource(root)` yields
 TrialRecords (validator, alignment code). Only the small text files are read; data are loaded on demand.
+
+Session layout (standardise/session_sink.py; dataset_description.json CnspLayout "session"): one file per
+session holds many trials. The table and DefaultSource are the same as for the default layout (one row / record
+per trial); neural_path is the session file and ("trial", "start") the trial's first sample in it.
+`load_trial(row)` loads one trial in either layout; `load_neural(path, trial=run)` cuts a trial from a session file
+(without `trial`, the whole session with every trial as an annotation).
 """
 from __future__ import annotations
 
 import json
 import logging
 import re
+import threading
 import warnings
-from functools import partial
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import Any, Dict, Iterable, Iterator, List
 
@@ -41,18 +48,20 @@ import pandas as pd
 import soundfile
 
 from cnsp_datasets.standardise.default_sink import NA, to_snake
+from cnsp_datasets.standardise.session_sink import EVENT_COLUMNS, LAYOUT as SESSION
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 log = logging.getLogger(__name__)
 
 ENTITY = re.compile(r"^sub-(?P<sub>[0-9A-Za-z]+)_ses-(?P<ses>[0-9A-Za-z]+)_task-(?P<task>[0-9A-Za-z]+)"
-                    r"(?:_acq-(?P<acq>[0-9A-Za-z]+))?_run-(?P<run>\d+)(?:_split-(?P<split>\d+))?"
+                    r"(?:_acq-(?P<acq>[0-9A-Za-z]+))?(?:_run-(?P<run>\d+))?(?:_split-(?P<split>\d+))?"
                     r"_(?P<datatype>eeg|ieeg|meg)$")
 FROM_BIDS_TYPE = {"EEG": "eeg", "EOG": "eog", "VEOG": "eog", "HEOG": "eog", "ECG": "ecg", "EMG": "emg",
                   "MISC": "misc", "TRIG": "stim", "MEGMAG": "mag", "MEGGRADPLANAR": "grad", "MEGREFMAG": "ref_meg",
                   "SEEG": "seeg", "ECOG": "ecog", "DBS": "dbs", "RESP": "resp", "GSR": "gsr", "TEMP": "temperature",
                   "SYSCLOCK": "syst"}
 FIXED_GROUPS = ("trial", "condition", "provenance")
+PRELOAD_BYTES = 2 ** 29  # session data files up to this size are read whole on first use (one read per session)
 STIM_FIELDS = ("name", "modality", "onset", "duration")
 
 
@@ -69,8 +78,16 @@ def _read_tsv(path: Path, floats: Iterable[str] = ()) -> pd.DataFrame:
     return df
 
 
+def _layout(root: Path) -> str:
+    """'trial' (default layout) or 'session' (session layout), from dataset_description.json."""
+    path = root / "dataset_description.json"
+    if not path.exists():
+        return "trial"
+    return json.loads(path.read_text(encoding="utf-8")).get("CnspLayout") or "trial"
+
+
 def _neural_files(root: Path) -> List[Path]:
-    """Every trial's neural file (for split MEG files, the first part)."""
+    """Every trial's (session layout: session's) neural file (for split MEG files, the first part)."""
     files = []
     for datatype, ext in (("eeg", "vhdr"), ("ieeg", "vhdr"), ("meg", "fif")):
         files += root.glob(f"sub-*/ses-*/{datatype}/*_{datatype}.{ext}")
@@ -129,8 +146,13 @@ def _stimuli(root: Path, events: pd.DataFrame) -> List[Dict[str, Any]]:
     return out
 
 
+def _factor_json(root: Path) -> Path:
+    """The root json recording the factor types: scans.json, or events.json in the session layout."""
+    return root / ("events.json" if _layout(root) == SESSION else "scans.json")
+
+
 def _factor_types(root: Path) -> Dict[str, str]:
-    path = root / "scans.json"
+    path = _factor_json(root)
     if not path.exists():
         return {}
     return {k: v.get("CnspType", "str") for k, v in json.loads(path.read_text(encoding="utf-8")).items()}
@@ -151,6 +173,9 @@ def _trials(root: Path) -> tuple[List[Dict[str, Any]], dict]:
     description = json.loads((root / "dataset_description.json").read_text(encoding="utf-8"))
     dataset = description.get("CnspDataset", root.name)
     scans, subjects, types = _scans(root), _subjects(root), _factor_types(root)
+    if description.get("CnspLayout") == SESSION:
+        return [t for path in _neural_files(root) for t in _session_trials(root, path, dataset, scans, subjects, types)
+                ], description
     out = []
     for path in _neural_files(root):
         m = ENTITY.match(path.name.rsplit(".", 1)[0])
@@ -179,6 +204,41 @@ def _trials(root: Path) -> tuple[List[Dict[str, Any]], dict]:
         out.append({"trial": trial, "condition": {"label": label, **scan}, "provenance": provenance,
                     "stimuli": stimuli})
     return out, description
+
+
+def _session_trials(root: Path, path: Path, dataset: str, scans: dict, subjects: dict, types: dict
+                    ) -> List[Dict[str, Any]]:
+    """_trials for one session file: one dict per trial row of its events.tsv (stimulus onsets relative to the
+    trial, as in the default layout)."""
+    m = ENTITY.match(path.name.rsplit(".", 1)[0])
+    sidecar = json.loads(_sidecar_path(path).read_text(encoding="utf-8"))
+    events = _read_tsv(Path(f"{_base(path)}_events.tsv"), floats=("onset", "duration"))
+    scan = dict(scans.get(path.resolve(), {}))
+    sfreq = float(sidecar["SamplingFrequency"])
+    common = sidecar.get("Provenance") or {}
+    factors = [c for c in events.columns if c not in EVENT_COLUMNS and not c.startswith("stim_feature_")]
+    by_trial = {int(k): g for k, g in events[events.cnsp_kind == "stimulus"].groupby("cnsp_trial")}
+    out = []
+    for row in events[events.cnsp_kind == "trial"].to_dict("records"):
+        run = int(row["cnsp_trial"])
+        stim_rows = by_trial.get(run, events.iloc[:0]).copy()
+        stim_rows["onset"] = stim_rows["onset"] - row["onset"]
+        stimuli = _stimuli(root, stim_rows)
+        start, n_times = int(row["sample"]), int(round(row["duration"] * sfreq))
+        trial = {
+            "dataset": dataset, "subject": subjects.get(m["sub"], m["sub"]), "session": int(m["ses"]), "run": run,
+            "task": scan.get("task") or sidecar.get("CnspTask") or to_snake(m["task"]),
+            "acq": m["acq"], "datatype": m["datatype"], "ns_type": scan.get("ns_type", sidecar.get("CnspMontage")),
+            "neural_path": path, "start": start, "sfreq": sfreq, "n_times": n_times, "duration_s": n_times / sfreq,
+            "bads": json.loads(row["cnsp_bads"]) if isinstance(row["cnsp_bads"], str) else [],
+            "stimuli": tuple(s["name"] for s in stimuli),
+        }
+        own = json.loads(row["cnsp_provenance"]) if isinstance(row.get("cnsp_provenance"), str) else {}
+        provenance = {k: (json.dumps(v) if isinstance(v, (dict, list)) else v) for k, v in {**common, **own}.items()}
+        condition = {k: _typed(row[k], types.get(k, "str")) for k in factors}
+        out.append({"trial": trial, "condition": {"label": row["condition"], **condition}, "provenance": provenance,
+                    "stimuli": stimuli})
+    return out
 
 
 def _slot_names(stimuli: List[Dict[str, Any]]) -> List[str]:
@@ -219,13 +279,13 @@ _DTYPES = {"int": "Int64", "float": "float64", "bool": "boolean", "str": "object
 
 def _typed_conditions(df: pd.DataFrame, root: Path) -> pd.DataFrame:
     """Condition factor columns converted to the types the sink recorded in scans.json."""
-    path = root / "scans.json"
+    path = _factor_json(root)
     if not path.exists():
         return df
     for name, meta in json.loads(path.read_text(encoding="utf-8")).items():
         col = ("condition", name)
         t = meta.get("CnspType", "str")
-        if col in df.columns and t != "str":
+        if col in df.columns and t != "str" and "CnspType" in meta:
             values = df[col]
             if t == "bool":
                 values = values.map(lambda v: {"True": True, "False": False}.get(v, v) if isinstance(v, str) else v)
@@ -250,7 +310,8 @@ def read_dataset(root: str | Path) -> pd.DataFrame:
     df = pd.DataFrame(rows)
     df.columns = pd.MultiIndex.from_tuples(list(df.columns))
     df = _typed_conditions(_sorted_columns(df), root)
-    df.attrs.update(dataset=description.get("CnspMetadata", {}), root=root)
+    df.attrs.update(dataset=description.get("CnspMetadata", {}), root=root,
+                    layout=description.get("CnspLayout") or "trial")
     return df
 
 
@@ -310,9 +371,17 @@ def read_events(root: str | Path) -> pd.DataFrame:
     """Non-stimulus events of every trial (annotations: switch cues, BAD/EDGE spans, ...), with neural_path."""
     root = Path(root).resolve()
     frames = []
+    session = _layout(root) == SESSION
     for path in _neural_files(root):
         events = _read_tsv(Path(f"{_base(path)}_events.tsv"), floats=("onset", "duration"))
-        events = events[events.stim_name.isna()][["onset", "duration", "trial_type"]].copy()
+        if session:  # the trials' own annotations, onsets relative to their trial, with the trial's run
+            starts = events[events.cnsp_kind == "trial"].set_index("cnsp_trial").onset
+            events = events[events.cnsp_kind == "annotation"].copy()
+            events["onset"] = events.onset - starts.loc[events.cnsp_trial].values
+            events["run"] = events.cnsp_trial.astype(int)
+            events = events[["onset", "duration", "trial_type", "run"]]
+        else:
+            events = events[events.stim_name.isna()][["onset", "duration", "trial_type"]].copy()
         events["neural_path"] = path
         frames.append(events)
     if not frames:
@@ -324,34 +393,132 @@ def read_events(root: str | Path) -> pd.DataFrame:
 # loading data
 # ---------------------------------------------------------------------------------------------------------------
 
-def load_neural(path: str | Path, preload: bool = False) -> mne.io.BaseRaw:
+def load_trial(row) -> mne.io.BaseRaw:
+    """One trial of a read_dataset row (or its ("trial", ...) fields as a dict), in either layout."""
+    get = (lambda k: row["trial", k]) if hasattr(row, "index") and isinstance(row.index, pd.MultiIndex) else \
+        (lambda k: row[k])
+    path = Path(get("neural_path"))
+    session = ENTITY.match(path.name.rsplit(".", 1)[0])["run"] is None
+    return load_neural(path, trial=int(get("run")) if session else None)
+
+
+def load_neural(path: str | Path, preload: bool = False, trial: int | None = None) -> mne.io.BaseRaw:
     """
     The trial's recording as an mne Raw, in SI units. For BrainVision files the channel types, bad channels,
     electrode positions, annotations (from events.tsv) and provenance (raw.info["description"]) are restored from
     the sidecars; .fif files carry them already (split files are joined by MNE).
+
+    Session layout: `trial` (the run number) cuts that trial from the session file, with its own bads, annotations
+    and provenance (a preloaded RawArray, sample 0 = trial start). Without it, the whole session: bads of any trial,
+    the shared provenance, and annotations including one `trial/<run>` per trial and the boundaries between trials.
     """
     path = Path(path)
+    if trial is not None:
+        return _session_file(path.resolve()).trial(int(trial))
+    if ENTITY.match(path.name.rsplit(".", 1)[0])["run"] is None:
+        return _load_session(path, preload)
     if path.suffix == ".fif":
         return mne.io.read_raw_fif(path, preload=preload, verbose="ERROR")
+    raw = _read_brainvision(path, preload)
+    events = _read_tsv(Path(f"{_base(path)}_events.tsv"), floats=("onset", "duration"))
+    events = events[events.stim_name.isna()]
+    raw.set_annotations(mne.Annotations(events.onset.values + raw.first_time, events.duration.values,
+                                        events.trial_type.astype(str).values, orig_time=raw.annotations.orig_time))
+    return raw
+
+
+def _load_session(path: Path, preload: bool = False) -> mne.io.BaseRaw:
+    """A whole session file, annotations from its events.tsv (trials as `trial/<run>`, boundaries, annotations)."""
+    raw = mne.io.read_raw_fif(path, preload=preload, verbose="ERROR") if path.suffix == ".fif" else \
+        _read_brainvision(path, preload)
+    events = _read_tsv(Path(f"{_base(path)}_events.tsv"), floats=("onset", "duration"))
+    keep = events[events.cnsp_kind.isin(["annotation", "boundary", "trial"])]
+    description = np.where(keep.cnsp_kind == "trial", "trial/" + keep.cnsp_trial.astype(str), keep.trial_type)
+    raw.set_annotations(mne.Annotations(keep.onset.values + raw.first_time, keep.duration.values,
+                                        description.astype(str), orig_time=raw.annotations.orig_time))
+    return raw
+
+
+def _read_brainvision(path: Path, preload: bool = False) -> mne.io.BaseRaw:
+    """A BrainVision file with channel types, bads, positions and provenance restored (no annotations)."""
     with warnings.catch_warnings():  # channels without coordinates are typed misc; their types are restored below
         warnings.filterwarnings("ignore", message="No coordinate information found")
         raw = mne.io.read_raw_brainvision(path, preload=preload, verbose="ERROR")
-    base = _base(path)
-    channels = _read_tsv(Path(f"{base}_channels.tsv")).set_index("name")
+    channels = _read_tsv(Path(f"{_base(path)}_channels.tsv")).set_index("name")
     types = {n: (row["cnsp_mne_type"] if isinstance(row.get("cnsp_mne_type"), str)
                  else FROM_BIDS_TYPE.get(row["type"], "misc")) for n, row in channels.iterrows()}
     raw.set_channel_types({n: t for n, t in types.items() if n in raw.ch_names}, on_unit_change="ignore",
                           verbose="ERROR")
     raw.info["bads"] = [n for n in channels.index[channels.status == "bad"] if n in raw.ch_names]
     _restore_positions(raw, path)
-    events = _read_tsv(Path(f"{base}_events.tsv"), floats=("onset", "duration"))
-    events = events[events.stim_name.isna()]
-    raw.set_annotations(mne.Annotations(events.onset.values + raw.first_time, events.duration.values,
-                                        events.trial_type.astype(str).values, orig_time=raw.annotations.orig_time))
     sidecar = json.loads(_sidecar_path(path).read_text(encoding="utf-8"))
     if sidecar.get("Provenance"):
         raw.info["description"] = json.dumps(sidecar["Provenance"])
     return raw
+
+
+class _SessionFile:
+    """
+    A session-layout file opened once: its header, sidecars and events, and its data (read whole on first use if
+    the data file is at most PRELOAD_BYTES, else per trial). trial(run) returns that trial as the default layout's
+    load_neural does: same samples, the trial's bads, annotations and provenance.
+    """
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.raw = mne.io.read_raw_fif(path, preload=False, verbose="ERROR") if path.suffix == ".fif" else \
+            _read_brainvision(path)
+        self.common = json.loads(self.raw.info["description"]) if self.raw.info["description"] else {}
+        events = _read_tsv(Path(f"{_base(path)}_events.tsv"), floats=("onset", "duration"))
+        self.trials = {int(r["cnsp_trial"]): r for r in events[events.cnsp_kind == "trial"].to_dict("records")}
+        ann = events[events.cnsp_kind == "annotation"]
+        self.annotations = {int(k): g for k, g in ann.groupby("cnsp_trial")}
+        data = path.with_suffix(".eeg") if path.suffix == ".vhdr" else path
+        self.preload = data.exists() and data.stat().st_size <= PRELOAD_BYTES
+        self._lock = threading.Lock()  # the validator reads trials from threads; MNE readers are not thread-safe
+
+    def _data(self, start: int, stop: int) -> np.ndarray:
+        with self._lock:
+            if not self.preload:
+                return self.raw.get_data(start=start, stop=stop)
+            if not self.raw.preload:
+                self.raw.load_data(verbose="ERROR")
+        return self.raw._data[:, start:stop]
+
+    def trial(self, run: int) -> mne.io.RawArray:
+        """Trial `run` (its number) as a preloaded RawArray, sample 0 = the trial's first sample."""
+        if run not in self.trials:
+            raise KeyError(f"{self.path.name} has no trial {run}")
+        row = self.trials[run]
+        sfreq = self.raw.info["sfreq"]
+        start = int(row["sample"])
+        stop = start + int(round(row["duration"] * sfreq))
+        info = self.raw.info.copy()
+        info["bads"] = json.loads(row["cnsp_bads"]) if isinstance(row["cnsp_bads"], str) else []
+        own = json.loads(row["cnsp_provenance"]) if isinstance(row.get("cnsp_provenance"), str) else {}
+        provenance = {**self.common, **own}
+        with info._unlock():
+            info["description"] = json.dumps(provenance) if provenance else None
+        raw = mne.io.RawArray(self._data(start, stop), info, verbose="ERROR")  # copies the slice
+        ann = self.annotations.get(run)
+        if ann is not None:
+            raw.set_annotations(mne.Annotations(ann.onset.values - start / sfreq, ann.duration.values,
+                                                ann.trial_type.astype(str).values), verbose="ERROR")
+        return raw
+
+
+_SESSION_LOCK = threading.Lock()
+
+
+def _session_file(path: Path) -> _SessionFile:
+    """The cached _SessionFile of path (built once even when several threads ask at the same time)."""
+    with _SESSION_LOCK:
+        return _cached_session_file(path, path.stat().st_mtime_ns)  # a rewritten file is opened afresh
+
+
+@lru_cache(maxsize=4)
+def _cached_session_file(path: Path, mtime_ns: int) -> _SessionFile:
+    return _SessionFile(path)
 
 
 def _restore_positions(raw: mne.io.BaseRaw, path: Path) -> None:
@@ -428,7 +595,8 @@ class DefaultSource:
                        for s in t["stimuli"] for feature, p in s.items() if isinstance(p, Path)]
             info = t["trial"]
             factors = {k: v for k, v in t["condition"].items() if k != "label" and not pd.isna(v)}
+            loader = partial(load_neural, info["neural_path"], trial=info["run"]) if "start" in info else \
+                partial(load_neural, info["neural_path"])
             yield TrialRecord(subject=info["subject"], session=info["session"], trial=info["run"],
                               condition=t["condition"]["label"], ns_type=info["ns_type"], stimulus=stimuli,
-                              neural_data_fn=partial(load_neural, info["neural_path"]), task=info["task"],
-                              factors=factors)
+                              neural_data_fn=loader, task=info["task"], factors=factors)

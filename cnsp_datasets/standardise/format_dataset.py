@@ -2,6 +2,9 @@
 Standardise a download with its dataset's adaptor.
 
     python -m cnsp_datasets.standardise.format_dataset li2025 DOWNLOAD_DIR OUT_DIR --adaptor-opt onset=none
+
+The layout is the dataset.json `layout` ("trial", the default, or "session": one file per recording session,
+standardise/session_sink.py); --layout overrides it.
 """
 import argparse
 import ast
@@ -14,6 +17,9 @@ from cnsp_datasets import registry
 from cnsp_datasets.log import standardise_log
 
 from cnsp_datasets.standardise.default_sink import DefaultSink
+from cnsp_datasets.standardise.session_sink import SessionSink
+
+LAYOUTS = {"trial": DefaultSink, "session": SessionSink}
 
 log = logging.getLogger(__name__)
 
@@ -57,14 +63,30 @@ def _sink_kwargs(sinker_handle, dataset_name, standardised_dir, adaptor_kwargs) 
     return kwargs
 
 
+def dataset_layout(dataset_name, layout=None) -> str:
+    """`layout` if given, else the dataset.json `layout` (default "trial"); checked against LAYOUTS."""
+    if layout is None:
+        meta = registry.catalogue().get(dataset_name)
+        layout = (meta.info.get("layout") if meta else None) or "trial"
+    if layout not in LAYOUTS:
+        raise ValueError(f"layout {layout!r}: expected one of {sorted(LAYOUTS)}")
+    return layout
+
+
 def format_dataset(
     dataset_name,
     download_dir,
     standardised_dir,
-    sinker_handle=DefaultSink,
+    sinker_handle=None,
     adaptor_kwargs=None,
+    layout=None,
 ):
-    """Run the dataset's adaptor (constructed with `adaptor_kwargs`) and save every record with the sink."""
+    """
+    Run the dataset's adaptor (constructed with `adaptor_kwargs`) and save every record with the sink
+    (default: the one of the layout, see dataset_layout).
+    """
+    if sinker_handle is None:
+        sinker_handle = LAYOUTS[dataset_layout(dataset_name, layout)]
     with standardise_log(standardised_dir) as log_path:
         log.info("standardise %s from %s with %s (options %s)", dataset_name, download_dir,
                  sinker_handle.__name__, adaptor_kwargs or {})
@@ -99,9 +121,10 @@ def main(argv=None):
     p.add_argument("--adaptor-opt", action="append", default=[], type=parse_adaptor_opt,
                    metavar="KEY=VALUE",
                    help="keyword argument for the adaptor constructor (repeatable)")
+    p.add_argument("--layout", choices=sorted(LAYOUTS), help="override the dataset.json layout (default trial)")
     args = p.parse_args(argv)
     format_dataset(args.dataset, args.download_dir, args.standardised_dir,
-                   adaptor_kwargs=dict(args.adaptor_opt))
+                   adaptor_kwargs=dict(args.adaptor_opt), layout=args.layout)
 
 
 if __name__ == "__main__":
