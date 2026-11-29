@@ -90,6 +90,7 @@ class Entry:
     validate_only: bool = False
     spec: str = ""
     line_no: int = 0
+    std_args: str = ""
 
     def jobs(self, review) -> list:
         """One job per ns_type (none given: one job without --ns-type). First: validation/, then validation_<ns>/."""
@@ -105,11 +106,11 @@ class Entry:
         return out
 
 
-OPTION_KEYS = {"ns_types", "std", "validate_only"}
+OPTION_KEYS = {"ns_types", "std", "std_args", "validate_only"}
 
 
 def parse_options(text: str) -> dict:
-    """`ns_types=eeg,around-ear-eeg; std=/x; args.around-ear-eeg=--tiers low; validate_only=1` -> dict."""
+    """`ns_types=eeg,around-ear-eeg; std=/x; std_args=--layout continuous; args.around-ear-eeg=--tiers low` -> dict."""
     opts = {}
     for item in filter(None, (p.strip() for p in text.split(";"))):
         key, sep, value = item.partition("=")
@@ -150,8 +151,11 @@ def parse_spec_line(line: str, review, here=HERE, line_no=0, spec="") -> Entry |
     unknown = set(ns_args) - set(ns_types)
     if unknown:
         raise ValueError(f"spec line {line_no}: args.<ns> for ns_types not listed: {sorted(unknown)}")
+    std_args = opts.get("std_args", "")
+    for k, v in expand.items():
+        std_args = std_args.replace(k, v)
     return Entry(d, Path(download), args, fetch, Path(std), ns_types, ns_args,
-                 opts.get("validate_only", "") not in ("", "0", "false"), spec, line_no)
+                 opts.get("validate_only", "") not in ("", "0", "false"), spec, line_no, std_args)
 
 
 def read_spec(path, review, here=HERE) -> list:
@@ -322,7 +326,7 @@ def main(argv=None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("env", help="print `export NAME=value` lines for the settings")
     s = sub.add_parser("spec-lines", help="spec entries, one line each, fields joined by \\x1f: dataset, download, "
-                                          "fetch, std, validate_only")
+                                          "fetch, std, validate_only, std_args")
     s.add_argument("spec")
     for name in ("claim", "release"):
         s = sub.add_parser(name, help=f"{name} <review>/<dataset>/run2/CLAIMED")
@@ -342,7 +346,8 @@ def main(argv=None) -> int:
             print(f"export {k}={shlex.quote(v)}")
     elif a.cmd == "spec-lines":
         for e in read_spec(a.spec, review):
-            print(US.join([e.dataset, str(e.download), e.fetch, str(e.std), "1" if e.validate_only else "0"]))
+            print(US.join([e.dataset, str(e.download), e.fetch, str(e.std), "1" if e.validate_only else "0",
+                           e.std_args]))
     elif a.cmd == "claim":
         if a.pid is None:
             p.error("claim needs --pid (the long-running process that holds it, e.g. the queue's $$)")
