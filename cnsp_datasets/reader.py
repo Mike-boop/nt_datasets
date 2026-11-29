@@ -49,7 +49,7 @@ import soundfile
 
 from cnsp_datasets.standardise.default_sink import NA, to_snake
 from cnsp_datasets.standardise.clock import resample_on_audio_clock
-from cnsp_datasets.standardise.continuous_sink import EVENT_COLUMNS, LAYOUT as CONTINUOUS
+from cnsp_datasets.standardise.continuous_sink import EVENT_COLUMNS, KEEP_ANNOTATIONS, LAYOUT as CONTINUOUS
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 log = logging.getLogger(__name__)
@@ -64,7 +64,8 @@ FROM_BIDS_TYPE = {"EEG": "eeg", "EOG": "eog", "VEOG": "eog", "HEOG": "eog", "ECG
 FIXED_GROUPS = ("trial", "condition", "provenance")
 PRELOAD_BYTES = 2 ** 29  # recording data files up to this size are read whole on first use (one read per file)
 # continuous layout, how a trial is sliced from its recording (the default layout's trials are stored aligned):
-#   shift: at its exact onset (sub-sample shift by quintic spline, the package resampler; default)
+#   shift: at its exact onset (sub-sample shift by quintic spline, the package resampler; default). This is a
+#          second interpolation, of the stored rate, after the adaptor's anti-alias resample of the recording
 #   round: from the sample nearest to the onset (samples as stored; error up to half a sample)
 #   drift: shift, and the recording's drift estimate applied over the trial (as the default layout stores it)
 ALIGN = ("shift", "round", "drift")
@@ -212,6 +213,11 @@ def _trials(root: Path) -> tuple[List[Dict[str, Any]], dict]:
     return out, description
 
 
+def _n_samples(duration: float, sfreq: float) -> int:
+    """Samples of a trial of `duration` s, counted as maddox_base.load_trial and the adaptors count them."""
+    return int(np.ceil(round(duration * sfreq, 6)))
+
+
 def _recording_trials(root: Path, path: Path, dataset: str, scans: dict, subjects: dict, types: dict
                       ) -> List[Dict[str, Any]]:
     """_trials for one recording file: one dict per trial row of its events.tsv (stimulus onsets relative to the
@@ -230,7 +236,7 @@ def _recording_trials(root: Path, path: Path, dataset: str, scans: dict, subject
         stim_rows = by_trial.get(run, events.iloc[:0]).copy()
         stim_rows["onset"] = stim_rows["onset"] - row["onset"]
         stimuli = _stimuli(root, stim_rows)
-        n_times = int(round(row["duration"] * sfreq))
+        n_times = _n_samples(row["duration"], sfreq)
         trial = {
             "dataset": dataset, "subject": subjects.get(m["sub"], m["sub"]), "session": int(m["ses"]), "run": run,
             "task": scan.get("task") or sidecar.get("CnspTask") or to_snake(m["task"]),
@@ -470,7 +476,7 @@ class _RecordingFile:
         events = _read_tsv(Path(f"{_base(path)}_events.tsv"), floats=("onset", "duration"))
         self.trials = {int(r["cnsp_trial"]): r for r in events[events.cnsp_kind == "trial"].to_dict("records")}
         ann = events[events.cnsp_kind == "annotation"]
-        self.marks = ann[ann.trial_type.str.match(r"(?i)(bad|edge)")]
+        self.marks = ann[ann.trial_type.str.match(KEEP_ANNOTATIONS)]
         data = path.with_suffix(".eeg") if path.suffix == ".vhdr" else path
         self.preload = data.exists() and data.stat().st_size <= PRELOAD_BYTES
         self._lock = threading.Lock()  # the validator reads trials from threads; MNE readers are not thread-safe
@@ -490,7 +496,7 @@ class _RecordingFile:
         row = self.trials[run]
         sfreq = self.raw.info["sfreq"]
         onset = float(row["sample"]) if align == "round" else row["onset"] * sfreq
-        n_out = int(round(row["duration"] * sfreq))
+        n_out = _n_samples(row["duration"], sfreq)
         data = resample_on_audio_clock(self._data, self.raw.n_times, sfreq, onset, n_out,
                                        self.drift if align == "drift" else 0.0, strict=True,
                                        label=f"{self.path.name} trial {run}")
@@ -500,7 +506,7 @@ class _RecordingFile:
         provenance = {**self.common, **own, "cnsp_align": align}
         with info._unlock():
             info["description"] = json.dumps(provenance)
-        raw = mne.io.RawArray(np.array(data), info, verbose="ERROR")  # a copy, not a view of the recording
+        raw = mne.io.RawArray(data, info, verbose="ERROR")  # resample_on_audio_clock returns a new array
         start, stop = onset / sfreq, onset / sfreq + n_out / sfreq
         marks = self.marks[(self.marks.onset < stop) & (self.marks.onset + self.marks.duration >= start)]
         if len(marks):

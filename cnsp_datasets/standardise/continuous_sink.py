@@ -79,7 +79,7 @@ class _Recording:
 
 
 class ContinuousSink(DefaultSink):
-    """DefaultSink writing one file per recording, trials as events (module docstring)."""
+    """DefaultSink writing one file per recording, trials as events (module docstring). Single-threaded."""
 
     def __init__(self, save_directory, dataset_name: Optional[str] = None, default_task: Optional[str] = None,
                  adaptor_options: Optional[dict] = None, metadata: Optional[dict] = None, overwrite: bool = False,
@@ -88,6 +88,7 @@ class ContinuousSink(DefaultSink):
                          preprocessing, {**(description or {}), "CnspLayout": LAYOUT})
         self._open: Dict[Path, _Recording] = {}
         self._flushed: set = set()
+        self._events_meta: Optional[dict] = None
 
     # -- public ---------------------------------------------------------------------------------------------------
 
@@ -160,7 +161,9 @@ class ContinuousSink(DefaultSink):
     def _events_json(self, factor_types: Dict[str, str]) -> None:
         """Root events.json (inherited by every events.tsv): the columns and each factor's CnspType."""
         path = self.root / "events.json"
-        known = json.loads(path.read_text(encoding="utf-8")) if path.exists() else dict(EVENTS_JSON)
+        if self._events_meta is None:  # read once per run, not once per trial (slow file system)
+            self._events_meta = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        known = {**EVENTS_JSON, **self._events_meta}
         changed = not path.exists()
         for k, t in factor_types.items():
             old = known.get(k, {}).get("CnspType")
@@ -173,6 +176,7 @@ class ContinuousSink(DefaultSink):
             changed = True
         if changed:
             _write_json(path, known)
+            self._events_meta = known
 
     # -- one recording ---------------------------------------------------------------------------------------------
 

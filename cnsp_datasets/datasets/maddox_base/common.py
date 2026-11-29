@@ -138,8 +138,9 @@ CHUNK = 60.0  # s of output per resampling step of a whole recording (bounds mem
 def load_recording(vhdr: str, sfreq_out: float | None = None, boundaries: Sequence[int] = ()) -> mne.io.RawArray:
     """
     A whole BrainVision recording at sfreq_out (None: native; never upsampled), as recorded: no drift correction,
-    output sample k at native sample k * sfreq / sfreq_out (the anti-alias FIR of load_trial, evaluated on the
-    native grid, so a chunk boundary changes nothing). The recording's markers are kept as annotations, and every
+    output sample k at native sample k * sfreq / sfreq_out (the anti-alias FIR of load_trial). With an integer
+    rate ratio (10 kHz -> 1 kHz) every output sample is a filtered native sample, so processing in chunks gives
+    the same result as one pass; otherwise chunk edges differ at spline precision. The recording's markers are kept as annotations, and every
     pause (`boundaries`, native samples) is marked BAD boundary + EDGE boundary as mne.concatenate_raws marks a join.
     """
     raw = _raw(vhdr)
