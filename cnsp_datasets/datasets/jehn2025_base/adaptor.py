@@ -18,7 +18,7 @@ from cnsp_datasets.standardise.provenance import provenance
 from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 DRIFT_CSV = os.path.join(os.path.dirname(__file__), "alignment", "drift.csv")  # from alignment/drift.py
-# 31 EEG channels in archive order, MNE head coordinates (was info_1000.fif / jehn2024 info_125.fif; see notes.md)
+# 31 EEG channels in archive order, MNE head coordinates (was info_1000.fif; see notes.md)
 MONTAGE_JSON = os.path.join(os.path.dirname(__file__), "montage", "CACS-32_NO_REF.json")
 MIN_WINDOWS = 10  # trials with fewer valid xcorr windows are left out of the subject median
 GROUPS = {"1": "ci", "2": "hi", "3": "nh"}  # first digit of the subject code
@@ -69,7 +69,7 @@ class Jehn2025Adaptor(BaseAdaptor):
         and hi 201) relative to the stimuli. The aux channels of ci 127 do not contain the stimulus.
       - CI channels removed at the magnet position (`taken_out_indices`) are kept and listed in info["bads"].
 
-    Class attributes parametrise the archive (jehn2024 subclasses this adaptor with its own).
+    Class attributes parametrise the archive.
     """
 
     SWAPPED_SIDES = {"103", "305", "306"}
