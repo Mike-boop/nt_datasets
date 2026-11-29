@@ -56,3 +56,8 @@ Several read caches or downloads that are deleted; they document how the numbers
 | `piazza2025_checks.py`, `piazza2025_wide.py`, `piazza2025_interp.py` | piazza2025 | LOO forward-model mapping test, envelope identity, wide-lag TRFs, interpolated channels |
 | `piazza2025_l2l_order.py`, `piazza2025_l2l_qap.py`, `piazza2025_l2l_sorted.py` | piazza2025 | L2L channel-order neighbour test, QAP to L2L 1-5, explicit sorted orders |
 | `piazza2025_plot.py` | piazza2025 | report figure from the saved check tables |
+| `wang2022_events_table.py`, `wang2022_cache_runs.py` | wang2022 | Beg/End trigger table per run; MEG 1-20 Hz / 100 Hz cache per run |
+| `wang2022_drift_scan.py`, `wang2022_scan_summary.py`, `wang2022_drift_fine.py` | wang2022 | envelope-MEG score vs assumed drift (and other stories: mapping), per-subject and pooled peaks |
+| `wang2022_lag_by_time.py`, `wang2022_latency_check.py`, `wang2022_story_lag.py`, `wang2022_story_lag_summary.py` | wang2022 | latency vs story time with/without drift; per-story lag vs trigger residual |
+| `wang2022_validate.py`, `wang2022_summary.py`, `wang2022_figures.py` | wang2022 | validator + backward model on magnetometers, summary, figures |
+| `wang2022_plot.py` | wang2022 | report figure (drift scan, trigger fit) from the saved tables |
