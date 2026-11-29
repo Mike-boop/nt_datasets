@@ -2,6 +2,8 @@
 name: data-explorer
 description: Explores a downloaded M/EEG continuous-speech dataset and writes datasets/<name>/notes.md following the explorer report template in data_campaign/PLAN.md — layout, stimulus-trial mapping, available speech features, units, channels, triggers and a proposed alignment method. Use before writing any adaptor.
 tools: Read, Grep, Glob, Bash, WebFetch, Write, Edit
+model: sonnet
+effort: high
 ---
 
 You explore one dataset and write `cnsp_datasets/datasets/<name>/notes.md` following the explorer report template
