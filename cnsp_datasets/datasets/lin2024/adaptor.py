@@ -25,7 +25,7 @@ ISC_OFFSET_MS = {1: -4.9, 2: None, 3: 5.8, 4: -1.5, 5: -5.5, 6: 1.4, 7: 2.2, 8: 
 JITTER_MS = 11  # SD of (E - S) duration residuals across subjects (16 ms, 20 ms steps) / sqrt(2) (notes.md 6)
 STIMULUS_UNAVAILABLE = ("not shared: 40 HSK Chinese stories (two talkers, HRTF-filtered, 44.1 kHz); the release has "
                         "no audio, envelope or transcript")
-REFERENCE = "common online reference electrode not in the data (probably FCz, the one 10-10 site of the cap missing)"
+REFERENCE = "common online reference, not in the data (probably FCz: in the authors' 64-channel list)"
 NOTES = ("Trial = presentation position k, cut by the authors (eutils/crop.py) from the trail<k>S to the trail<k>E "
          "software marker (Python playback script, BrainVision markers on 20 ms blocks) after a 1 Hz high-pass of "
          "the whole recording; the sample at E is dropped. Not raw: info['highpass'] 1 Hz. Sound latency after the "

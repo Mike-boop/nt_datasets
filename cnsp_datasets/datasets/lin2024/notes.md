@@ -103,6 +103,15 @@ weakest ECG. Figures: `investigation/isc_*.png`.
 
 ## 10. Validation
 - No model tier can be tested: no stimulus (as straetmans2021; `validation_tier` none, untestable).
+- Run 2 (2026-11-29, all 20 subjects, `tmp/review/lin2024/run2/standardised`, 3.73 GB, ~30 min on the shared
+  server): counts check OK (400 records = 400 table rows = 400 files, 8.09 h). Sanity
+  (`tmp/review/scripts/lin2024/sanity.py` -> `tmp/review/lin2024/run2/sanity.json`): 20 trials per subject, 500 Hz,
+  63 eeg + 1 ecg, positions for all EEG channels, bads S002 CPz/TP9 and S016 TP9; no flat or NaN channel; median
+  1-40 Hz channel SD 6.0-16.5 µV per trial (EEG unit range); trial length vs the trial's cross-subject median
+  -40..+40 ms (median |d| 0.1 ms). No flags. The BrainVision files read back with `highpass` 0 (the reader does not
+  restore it); the 1 Hz is in the sidecar `CnspInfoFilters` and `preprocessing_as_shipped`.
+- The run-2 sidecars carry an older wording of `reference` ("... the one 10-10 site of the cap missing"), fixed in
+  the adaptor after the run; data identical.
 
 ## Alignment grade
 **none**: no stimulus shipped; software markers with an unknown (probably ~0.2 s, shared) sound latency; subjects
