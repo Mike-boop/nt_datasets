@@ -41,7 +41,8 @@ def main(checks, out):
     a.legend(frameon=False, fontsize=7, loc="center right")
     ids = ["12", "13", "14", "15", "16"]
     pos = np.arange(len(ids))
-    b.bar(pos - 0.2, [remap[s]["length_mean_r"] for s in ids], 0.4, color=C["length"], label="mapping from trial lengths")
+    b.bar(pos - 0.2, [remap[s]["length_mean_r"] for s in ids], 0.4, color=C["length"],
+          label="mapping from trial lengths")
     b.bar(pos + 0.2, [remap[s]["labelled_mean_r"] for s in ids], 0.4, color=C["label"], label="shipped dataStim<N>")
     b.axhline(0, color="#333333", lw=0.6)
     b.set(xticks=pos, xticklabels=[f"L1L {s}" for s in ids], ylabel="LOO forward-model r (mean over channels)")

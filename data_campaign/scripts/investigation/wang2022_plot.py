@@ -30,7 +30,7 @@ def main(root, out):
     fig, (a, b) = plt.subplots(1, 2, figsize=(10, 3.6))
     for (sub, g), col in zip(d.groupby("sub"), COLORS):
         p = g.pivot(index="run", columns="d_ppm", values="score")
-        m = p.div(p.max(1), axis=0).mean()
+        m = p.div(p.max(axis=1), axis=0).mean()
         a.plot(m.index, m.values, "-o", ms=3, color=col, label=f"sub-{sub:02d}")
     for x, ls, lab in ((0, ":", "no correction"), (486, "--", "trigger fit 486"), (500, "-", "adopted 500")):
         a.axvline(x, color="#333333", ls=ls, lw=0.8, label=lab)
@@ -38,9 +38,9 @@ def main(root, out):
     a.set_title("MEG response vs assumed drift", loc="left", fontsize=10)
     a.legend(frameon=False, fontsize=7, ncol=2)
     slope, icpt = np.polyfit(ev.wav_dur, ev.err_ms, 1)
-    a_x = np.array([ev.wav_dur.min(), ev.wav_dur.max()])
-    b.plot(ev.wav_dur, ev.err_ms, ".", ms=4, color="#2a78d6", alpha=0.5, label="run (6 subjects)")
-    b.plot(a_x, icpt + slope * a_x, color="#eb6834",
+    xs = np.array([ev.wav_dur.min(), ev.wav_dur.max()])
+    b.plot(ev.wav_dur, ev.err_ms, ".", ms=4, color="#2a78d6", alpha=0.5, label=f"run ({ev['sub'].nunique()} subjects)")
+    b.plot(xs, icpt + slope * xs, color="#eb6834",
            label=f"fit: {slope * 1e3:.1f} ppm, intercept {icpt:.0f} ms")
     b.set(xlabel="wav duration (s)", ylabel="(End - Beg) - wav duration (ms)")
     b.set_title("Triggers: interval error grows with story length", loc="left", fontsize=10)

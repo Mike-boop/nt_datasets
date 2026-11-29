@@ -4,6 +4,7 @@ usage: validate_subset.py <dataset> <download dir> <out dir> <picks> <tiers> <py
 e.g.   validate_subset.py libribrain100 DIR OUT meg low,mlr "r.subject <= 12" 2
 """
 import json, os, sys
+from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")

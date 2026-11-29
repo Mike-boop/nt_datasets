@@ -5,6 +5,7 @@ Per trial: bad channels from find_bad_channels_maxwell (first 120 s), then maxwe
 fine-calibration and cross-talk files (LibriBrain/metadata/neo), tSSS 10 s, origin fitted to the head shape.
 """
 import json, os, sys
+from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")

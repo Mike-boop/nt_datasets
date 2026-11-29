@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy.signal import butter, hilbert, resample_poly, sosfiltfilt
 warnings.filterwarnings("ignore")
+from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
 from cnsp_datasets.standardise.format_dataset import get_adaptor_class

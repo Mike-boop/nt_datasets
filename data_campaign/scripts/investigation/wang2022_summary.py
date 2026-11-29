@@ -199,9 +199,7 @@ out = dict(dataset="wang2022", modality="meg", picks="mag (102 magnetometers); n
                   "checks.validate_subject on all 60 trials of a subject with magnetometers picked before loading "
                   "(the validator keeps only 64 Hz data and summed HF cross-correlations), so no subsetting was "
                   "needed: every statistic is per subject over all 60 trials",
-           scripts=[str(paths.R / "scripts/meg/wang2022_validate.py"),
-                    str(paths.R / "scripts/meg/wang2022_summary.py"),
-                    str(paths.R / "scripts/meg/wang2022_run.sh")],
+           scripts=[str(Path(__file__).with_name("wang2022_validate.py")), str(Path(__file__))],
            config=dict(LOW=checks.LOW, HF=checks.HF, TIERS=checks.TIERS, UNIT_RANGES=checks.UNIT_RANGES),
            n_subjects=len(cs))
 subs = [c["subsets"]["all"] for c in cs]

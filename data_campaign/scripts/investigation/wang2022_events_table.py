@@ -7,7 +7,6 @@ import paths  # noqa: E402, F401  (puts the repository on sys.path)
 import csv
 import glob
 import re
-import sys
 import numpy as np
 from scipy.io import wavfile
 root = sys.argv[1]

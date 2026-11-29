@@ -4,7 +4,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
-import sys
 import numpy as np
 import pandas as pd
 ev = pd.read_csv(sys.argv[1])

@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 import mne
 warnings.filterwarnings("ignore")
+from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
 from cnsp_datasets.datasets.libribrain100.adaptor import _read

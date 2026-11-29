@@ -12,7 +12,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
 import os
-import sys
 import numpy as np
 import pandas as pd
 from scipy.io import wavfile
