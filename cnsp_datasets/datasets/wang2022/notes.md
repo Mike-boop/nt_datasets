@@ -397,7 +397,7 @@ magnetometers; read-only):
   the Beg pulse (5 V) like STI002/STI003 carry the others. So it was written into STI101 afterwards.
 - It is not the audio start: End - Beg = 288447 samples (sub-08 run-16) vs 294456/294457 in all 11 other subjects
   (6.0 s short), and 272501 (sub-09 run-7) vs 279969/279970 (7.5 s short). The wavs are 294.496 s / 280.000 s.
-- Both files have one `BAD boundary` + `EDGE boundary` (none in the 360 pilot FIFs), at sample 10001 (sub-08,
+- Both files have one `BAD boundary` + `EDGE boundary` (no other of the 720 FIFs has a boundary annotation; sub-07..12 scanned 2026-11-30), at sample 10001 (sub-08,
   first_samp 6000) and 7001 (sub-09, first_samp 7000), and the data before it are an exact copy of the following
   samples: magnetometers [0, B) == [B, 2B), mean r 1.000, relative difference 0.000 at lag B (0.90-0.93 at B +- 1).
   So the recordings started after the sound; the authors padded the start with a copy and added a Beg pulse.
@@ -410,3 +410,5 @@ true) and ignore the added code 1 (`beg_end(raw, interval)`; it raises if a code
 run-7, on the audio clock) is annotated `BAD_copied` (`copied_lead`; exactly one `BAD boundary` required); the
 data there are the authors' copy of later MEG, not a response to the story start. Other runs are unchanged (same
 trigger path; no annotation added). Tests: `tests/test_datasets/test_g4_wang2022.py`.
+- Also found by the scan, no change: `BAD_ACQ_SKIP` in sub-08 run-45 (4-41 s) and sub-10 run-22 (3-15 s), both before Beg
+  (47.8 s, 37.9 s), so outside the trials.
