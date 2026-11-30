@@ -97,3 +97,35 @@ so every dataset has the same bands. Multichannel audio is averaged (identical c
 - The provenance field `sensor_positions` (`eeg`: source, montage, counts; `meg`: coil types, whether
   `dev_head_t` was measured, fiducial / HPI / head-shape counts) is summarised per trial in
   `sensor_positions.tsv`.
+
+### Delay compensation (`Cochleogram(compensate_delay=...)`, 2026-11-30)
+Default `None` (causal, as above). `"group"` advances each band by the group delay at its CF, measured on the actual
+SOS filter at the audio rate (-dphase/domega + the integer delay; rounded to audio samples), before rectification;
+`"peak"` by the peak of the impulse response's Hilbert envelope. Measured (any audio rate 16-48 kHz): group delay
+18.72 ms at 80 Hz, 8.14 ms at 482 Hz, 3.54 ms at 1.41 kHz, 1.54 ms at 3.54 kHz, 0.70 ms at 8 kHz (= 4 / (2 pi b),
+b = 1.019 ERB, within 0.1 %; the formula 3 / (2 pi b) is the envelope peak, 14.1 ms at 80 Hz). After "group" the
+envelope of a 4 Hz AM tone at CF lags the modulation by < 0.12 ms in every band (test); "peak" leaves 25 % of the
+group delay. The delays used are returned as `delays_s`.
+
+## Numpy export (`cnsp_datasets/export/npy.py`, 2026-11-30)
+Plain float16 arrays for deep-learning pipelines that do not read MNE (DL pilot on 24 datasets):
+
+    python -m cnsp_datasets.export.npy <standardised_dir> <out_dir> [--sfreq 128] [--stim-fs 512] [--n-jobs 2]
+
+- `neural/sub-<s>_ses-<ses>_run-<r>_<ns_type>.npy`: (channels, samples) at 128 Hz (`Resample`, never upsampled),
+  one montage per file, bads kept; sidecar `.json` with channels, bads, annotations, resampling, positions source.
+- `stimuli/<stim>_gammatone.npy`: (64, frames) at 512 Hz, `Cochleogram(compression=None, compensate_delay="group")`
+  (linear: apply the power law downstream, on max(x, 0): at 512 frames/s the low bands keep rectified fine
+  structure and dip below 0), one file per unique stimulus.
+- `trials.tsv` (one row per trial: files, rates, condition and factors, per slot the stimulus id / file / onset /
+  duration, bads, the source provenance as `prov_*`), `channels_<ns_type>.json` (channel sets: names, types, units,
+  positions, position source; per file its set and bads), `stimuli.json` (centre frequencies, bandwidths, group /
+  envelope-peak / formula delays, per stimulus its scale and error), `dataset.json` (repository commit,
+  configuration, source and its commit, alignment grade, corrections).
+- **float16.** Neural: per trial and channel, minus its least-squares line, divided by its robust SD (1.4826 MAD,
+  raised so that no sample exceeds 30000), with `offset`, `slope`, `scale` (float32) in the sidecar:
+  x = stored * scale + offset + slope * t (`decode_f16`). Raw volts would underflow (6e-8) and a 30 mV BioSemi offset
+  would leave ~15 uV resolution; normalised, the error is ~2e-4 of each channel's RMS. Gammatone: divided by its
+  max |x| per stimulus (`scale` in stimuli.json); relative band levels kept.
+- Resumable (a file whose sidecar exists is skipped; the tables are rebuilt from the sidecars); `--n-jobs` worker
+  processes. The queue that standardises, exports and moves the exports to woody: `data_campaign/scripts/run/dl_export.py`.

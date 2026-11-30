@@ -23,7 +23,7 @@ DEFAULT_REVIEW = "/data_storage/gu08wuvu/datasets/tmp/review"
 DEFAULT_WOODY_HOST = "csnhr.nhr.fau.de"
 DEFAULT_WOODY_ROOT = "/home/woody/iwpm/iwpm104h/zenodo"
 
-RUN = "run2"  # per-dataset run folder name under <review>/<dataset>/
+RUN = os.environ.get("CNSP_RUN") or "run2"  # per-dataset run folder under <review>/<dataset>/ (env CNSP_RUN)
 US = "\x1f"  # field separator of `spec-lines` output (not whitespace, so empty fields survive `read`)
 
 
@@ -57,6 +57,7 @@ def settings(env=None) -> dict:
         "CNSP_VALIDATOR_REPO": env.get("CNSP_VALIDATOR_REPO") or str(repo),
         "CNSP_WOODY_HOST": env.get("CNSP_WOODY_HOST") or DEFAULT_WOODY_HOST,
         "CNSP_WOODY_ROOT": pick("CNSP_WOODY_ROOT", DEFAULT_WOODY_ROOT),
+        "CNSP_RUN": env.get("CNSP_RUN") or RUN,
     }
 
 

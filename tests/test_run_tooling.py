@@ -493,3 +493,27 @@ def test_fetch_woody_with_stub_rsync(fake, R, tmp_path):
     bad = subprocess.run(["bash", str(RUN / "fetch_woody.sh"), "ds2", "123"], env=dict(env, CNSP_WOODY_ROOT=str(tmp_path / "woody2")),
                          capture_output=True, text=True, timeout=60)
     assert bad.returncode != 0
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash")
+def test_stdq_run_folder_from_env(fake, R, tmp_path):
+    (R / "old/run2").mkdir(parents=True)
+    (R / "old/run2/STANDARDISED").touch()  # an earlier run's marker does not skip the new run folder
+    res = run_stdq("old||x\n", dict(fake, CNSP_RUN="dlexp"), tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert (R / "old/dlexp/STANDARDISED").exists() and (R / "old/dlexp/standardised/ok").exists()
+    assert (R / "old/dlexp/DOWNLOAD_DIR").read_text().strip() == str(R / "old/dlexp/download")
+
+
+def test_dl_export_plan(tmp_path):
+    import dl_export
+    plan = tmp_path / "plan.txt"
+    plan.write_text("# comment\nreused|/some/std|||||0|1\nnew|stdq|/user/copy||{here}/f.sh {download}||12|2\n")
+    rows = dl_export.parse_plan(plan)
+    assert [r["dataset"] for r in rows] == ["reused", "new"] and rows[0]["n_jobs"] == 1
+    assert rows[1]["spec"] == "/user/copy||{here}/f.sh {download}|" and rows[1]["est_gb"] == 12
+    assert dl_export.std_dir(rows[1]).parts[-2:] == (dl_export.RUN, "standardised")
+    plan.write_text("bad|stdq|x\n")
+    with pytest.raises(ValueError):
+        dl_export.parse_plan(plan)
+    assert dl_export.status_grade("brennan2018")["alignment_grade"] == "good"

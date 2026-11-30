@@ -21,6 +21,7 @@ documented default for this server (machine-specific: `data_campaign/LOCAL_PATHS
 | `CNSP_REVIEW` | review root, `<root>/<dataset>/run2/...` | `/data_storage/gu08wuvu/datasets/tmp/review` |
 | `CNSP_PY` | python (always run with `-I`) | `<repo>/.venv/bin/python` |
 | `CNSP_VALIDATOR_REPO` | checkout whose validator runs | `CNSP_REPO` |
+| `CNSP_RUN` | per-dataset run folder `<review>/<dataset>/<run>/` (markers, standardised, default download) | `run2` |
 | `CNSP_WOODY_HOST`, `CNSP_WOODY_ROOT` | woody mirror: `host:root/<dataset>/<record>/` | `csnhr.nhr.fau.de`, `/home/woody/iwpm/iwpm104h/zenodo` |
 | `LIMIT_GB` | stdq.sh size gate | 930 |
 | `CNSP_CHECK_COUNTS` | replacement for the completeness command (tests) | `check_counts.py` |

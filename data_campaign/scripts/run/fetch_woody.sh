@@ -9,7 +9,7 @@ set -e
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 [ $# -ge 2 ] || { echo "usage: fetch_woody.sh <dataset> <record> [skip...]" >&2; exit 2; }
 d=$1; rec=$2; shift 2
-out=${DOWNLOAD:-$R/$d/run2/download}
+out=${DOWNLOAD:-$R/$d/$CNSP_RUN/download}
 mkdir -p "$out"
 rsync -a -4 -e "ssh -4 -o BatchMode=yes" "$CNSP_WOODY_HOST:$CNSP_WOODY_ROOT/$d/$rec/" "$out/"
 (cd "$out" && md5sum -c --quiet MD5SUMS)

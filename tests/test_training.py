@@ -132,6 +132,33 @@ def test_cochleogram_is_causal_and_aligned_to_the_onset():
         assert np.abs(e[: int((onset - 0.04) * fs)]).max() < 0.02 * plateau  # little smoothing leakage
 
 
+def _envelope_lag(e, fs, f_mod):
+    k = np.arange(int(fs), 3 * int(fs))
+    ph = np.angle(np.sum((e[k] - e[k].mean()) * np.exp(-2j * np.pi * f_mod * k / fs)))
+    return -(ph + np.pi / 2) / (2 * np.pi * f_mod)
+
+
+def test_cochleogram_delay_compensation():
+    sr, f_mod = 16000, 4.0
+    t = np.arange(4 * sr) / sr
+    default = Cochleogram(fs=512, n_bands=32, f_max=6000, compression=None)
+    assert "compensate_delay" not in repr(default) and default.compensate_delay is None
+    comp = Cochleogram(fs=512, n_bands=32, f_max=6000, compression=None, compensate_delay="group")
+    bw = comp.bandwidths()
+    group, peak = comp.delays(sr, "group"), comp.delays(sr, "peak")
+    assert np.allclose(group[1:], 4 / (2 * np.pi * bw[1:]), rtol=1e-3)  # order / (2 pi b) of the gammatone
+    assert np.allclose(peak[1:], 3 / (2 * np.pi * bw[1:]), rtol=2e-2)
+    for band in (0, 12, 24):
+        x = (1 + 0.8 * np.sin(2 * np.pi * f_mod * t)) * np.sin(2 * np.pi * comp.center_freqs()[band] * t)
+        before = default.run({"fs": sr, "data": x[None]})
+        after = comp.run({"fs": sr, "data": x[None]})
+        assert not before["delays_s"].any() and after["delays_s"][band] == pytest.approx(group[band], abs=1 / sr)
+        assert _envelope_lag(before["data"][band], 512, f_mod) == pytest.approx(group[band], abs=3e-4)
+        assert abs(_envelope_lag(after["data"][band], 512, f_mod)) < 3e-4
+    with pytest.raises(ValueError):
+        Cochleogram(compensate_delay="formula")
+
+
 def test_cochleogram_of_multichannel_audio_and_compression():
     x = _tone_burst()["data"][0]
     same = Cochleogram(n_bands=8, f_max=6000).run({"fs": 16000, "data": np.vstack([x, x])})

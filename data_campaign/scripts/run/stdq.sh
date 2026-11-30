@@ -15,7 +15,7 @@ tail_fail() { tail -n 40 "$1" > "$2"; }  # tail_fail <log> <marker>
 while IFS=$'\x1f' read -r d src fetch std vonly stdargs <&3; do
   stop_requested && { echo "=== STOP_QUEUES present: stopping before $d"; break; }
   [ "$vonly" = 1 ] && continue
-  run=$R/$d/run2; mkdir -p "$run"
+  run=$R/$d/$CNSP_RUN; mkdir -p "$run"
   [ -f "$run/STANDARDISED" ] && { echo "=== $d already standardised"; continue; }
   RL claim "$d" --pid $$ || { echo "=== $d claimed by another queue: skipped"; continue; }
   rm -f "$run/FAILED_fetch.txt" "$run/FAILED_standardise.txt"
