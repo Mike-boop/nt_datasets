@@ -66,4 +66,7 @@ Engineering work agreed with the user but not done yet (from `data_campaign/ENGI
 - Run tooling `valq.py`: a dataset whose standardisation failed is dropped as "blocked" for good; after a fix and a
   re-standardisation it is never picked up (chen2026 2026-11-29 needed a second dispatcher). Re-check blocked jobs
   while other jobs are pending or running; drop them only when nothing else is left.
+- Validator: a subject with very much data (libribrain100 sub-0: 162 sessions, 84 h MEG) is one unit, all trials in
+  memory (~24 GB) and > 4 h; run 2 validated it per book with `--conditions` instead (user 2026-11-30). Add an option
+  to split a subject into units (per condition/session block) and report consistency across units.
 - Keep for now: `datasets.tsv`, `urls.txt`, README to-do list.
