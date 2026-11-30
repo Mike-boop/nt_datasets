@@ -10,6 +10,7 @@ import glob
 import inspect
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -23,8 +24,9 @@ records = list(cls(download_dir=dl).parse())
 n_rec = len(records)
 df = read_dataset(std)
 n_tab = len(df)
+# MNE writes recordings over 2 GB as _split-NN_meg.fif files: count each recording once
 n_files = len(glob.glob(os.path.join(std, "sub-*", "**", "*.vhdr"), recursive=True)) + \
-    len(glob.glob(os.path.join(std, "sub-*", "**", "*_meg.fif"), recursive=True))
+    len({re.sub(r"_split-\d+", "", f) for f in glob.glob(os.path.join(std, "sub-*", "**", "*_meg.fif"), recursive=True)})
 continuous = df.attrs.get("layout") == "continuous"
 n_expected = len({(str(r.subject), r.session, r.ns_type, r.recording.key) for r in records}) if continuous else n_rec
 hours = float(df.trial.duration_s.sum()) / 3600
