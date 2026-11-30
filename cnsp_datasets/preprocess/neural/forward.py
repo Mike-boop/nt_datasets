@@ -652,6 +652,10 @@ def run(std_dir: str | Path, out_dir: str | Path, template_dir: str | Path, data
     dest = out_dir / dataset
     dest.mkdir(parents=True, exist_ok=True)
     montages, files, skipped = collect_montages(records(std_dir))
+    unreadable = [f for f, why in skipped.items() if why.startswith("unreadable")]
+    if not files or unreadable:  # source gone or being deleted: keep the previous results untouched
+        raise RuntimeError(f"{dataset}: {std_dir} has {len(files)} usable files, {len(unreadable)} unreadable; "
+                           "nothing written (re-run when its data or infos are complete)")
     entries, failed = [], {}
     for mid, mon in montages.items():
         path = dest / f"forward_{mid}.npz"
@@ -698,7 +702,11 @@ def main(argv=None) -> None:
     *std_dirs, out_dir = a.paths
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     for std_dir in std_dirs:
-        s = run(std_dir, out_dir, a.templates or Path(out_dir) / "templates", a.dataset)
+        try:
+            s = run(std_dir, out_dir, a.templates or Path(out_dir) / "templates", a.dataset)
+        except Exception:
+            log.exception("%s failed", std_dir)
+            continue
         log.info("%s: %d montages, %d failed, %d files skipped", s["dataset"], len(s["montages"]),
                  len(s["failed"]), len(s["skipped"]))
 

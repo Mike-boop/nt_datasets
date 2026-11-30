@@ -139,3 +139,14 @@ def test_export_infos(tmp_path):
     (infos / "files.tsv").write_text("file\tinfo\nsub-01/ses-01/meg/sub-01_ses-01_task-x_run-001_meg.fif\tabc\n")
     assert fw.collect_montages(fw.records(infos))[1] == fw.collect_montages(fw.records(tmp_path / "std"))[1]
     assert fw._dataset_name(infos) == "export"
+
+
+def test_run_refuses_empty_source(tmp_path, monkeypatch):
+    monkeypatch.setattr(fw, "fetch_templates", lambda d: {})
+    monkeypatch.setattr(fw, "_load", lambda t: {})
+    (tmp_path / "out" / "gone").mkdir(parents=True)
+    keep = tmp_path / "out" / "gone" / "forward_eeg_x.npz"
+    keep.write_bytes(b"")
+    with pytest.raises(RuntimeError, match="0 usable files"):
+        fw.run(tmp_path / "gone", tmp_path / "out", tmp_path / "templates", dataset="gone")
+    assert keep.exists()
