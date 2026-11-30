@@ -117,7 +117,9 @@ def status_grade(dataset: str) -> dict:
     path = Path(S["CNSP_REPO"]) / "data_campaign/STATUS.md"
     for line in path.read_text(encoding="utf-8").splitlines() if path.exists() else []:
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) == 7 and cells[0] == dataset:
+        names = [n.strip() for n in cells[0].split("/")]  # "yang2026_en / _ru"
+        names = [names[0]] + [names[0].rsplit("_", 1)[0] + n if n.startswith("_") else n for n in names[1:]]
+        if len(cells) == 7 and dataset in names:
             return {"alignment_grade": cells[4], "status_tier": cells[3], "status_notes": cells[6]}
     return {"alignment_grade": None}
 
