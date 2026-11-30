@@ -7,6 +7,8 @@ marker files under <out>/<dataset>/ and a status table.
 usage: dl_export.py run <plan> [--out DIR] [--poll 30]     the driver (launch detached; resumable: rerun it)
        dl_export.py status [--out DIR]                    print the status table
        dl_export.py transfer <dataset> [--out DIR]        move one export to woody (used by the driver)
+       dl_export.py cleanup <plan> [--watch 300]          delete raw downloads once standardised, standardised
+                                                          copies once exported to woody (infos kept), tmp only
 
 Plan lines (`#` comments): `dataset | source | spec | est_gb | n_jobs`
 - source: a standardised dir to reuse, or `stdq`: standardise into <review>/<d>/<CNSP_RUN>/standardised with
@@ -315,6 +317,69 @@ def transfer(dataset: str, out: Path) -> None:
     print(json.dumps(info), flush=True)
 
 
+# --- cleanup (user, 2026-11-30: "delete files to control storage") ----------------------------------------------------
+
+def _in_review(path: Path) -> bool:
+    """True for a real directory inside the review root (never a user copy, never the root itself)."""
+    p = Path(path)
+    return p.is_dir() and not p.is_symlink() and REVIEW.resolve() in p.resolve().parents
+
+
+def download_dir(row) -> Path:
+    first = row["spec"].split("|")[0].strip()
+    return Path(first.replace("{review}", str(REVIEW))) if first and first != "x" \
+        else REVIEW / row["dataset"] / RUN / "download"
+
+
+def save_infos(std: Path, dest: Path) -> int:
+    """One measurement-info file per distinct sensor set / head position of a standardised copy (headers only), and
+    files.tsv mapping each neural file to it: what the forward models need once the data are gone."""
+    import hashlib as _h
+
+    import mne
+    import numpy as np
+    from cnsp_datasets.reader import read_dataset
+    dest.mkdir(parents=True, exist_ok=True)
+    paths = sorted(set(read_dataset(std)["trial", "neural_path"].dropna()))
+    rows, seen = [], set()
+    for p in paths:
+        info = mne.io.read_raw(p, preload=False, verbose="error").info
+        locs = np.array([c["loc"] for c in info["chs"]]).round(6)
+        dht = info["dev_head_t"]["trans"].round(6) if info["dev_head_t"] is not None else np.zeros(0)
+        key = _h.sha1(("|".join(info["ch_names"])).encode() + locs.tobytes() + dht.tobytes()).hexdigest()[:12]
+        if key not in seen:
+            mne.io.write_info(dest / f"{key}-info.fif", info)
+            seen.add(key)
+        rows.append(f"{Path(p).relative_to(std)}\t{key}")
+    (dest / "files.tsv").write_text("file\tinfo\n" + "\n".join(rows) + "\n")
+    return len(seen)
+
+
+def cleanup(plan, out: Path) -> None:
+    """Delete what the export no longer needs, in tmp only: a dataset's raw download once standardised (stdq), its
+    standardised copy once the export is verified on woody (after saving its infos). Markers RAW_DELETED,
+    STD_DELETED; deletions logged to <out>/deletions.tsv."""
+    log = out / "deletions.tsv"
+    for row in plan:
+        d, mark = row["dataset"], lambda name: out / row["dataset"] / name  # noqa: E731
+        mark("").mkdir(parents=True, exist_ok=True)
+        todo = []
+        if row["source"] == "stdq" and std_ready(row) and not mark("RAW_DELETED").exists():
+            todo.append(("RAW_DELETED", download_dir(row), "raw download"))
+        if mark("CLEANED").exists() and not mark("STD_DELETED").exists():
+            todo.append(("STD_DELETED", std_dir(row), "standardised copy"))
+        for name, path, what in todo:
+            if what.startswith("standardised") and _in_review(path):
+                n = save_infos(path, out / d / "infos")
+                print(f"{d}: saved {n} info files", flush=True)
+            if _in_review(path):
+                shutil.rmtree(path)
+                with open(log, "a") as f:
+                    f.write(f"{time.strftime('%F %T')}\t{path}\t{d} {what}\n")
+                print(f"{time.strftime('%F %T')} {d}: deleted {what} {path}", flush=True)
+            mark(name).touch()
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -324,7 +389,10 @@ def main(argv=None) -> int:
     t = sub.add_parser("transfer")
     t.add_argument("dataset")
     st = sub.add_parser("status")
-    for s in (r, t, st):
+    c = sub.add_parser("cleanup")
+    c.add_argument("plan")
+    c.add_argument("--watch", type=float, default=0, help="repeat every N s until the driver has stopped")
+    for s in (r, t, st, c):
         s.add_argument("--out", type=Path, default=REVIEW / "dl_export")
     a = p.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
@@ -334,6 +402,14 @@ def main(argv=None) -> int:
     if a.cmd == "transfer":
         transfer(a.dataset, a.out)
         return 0
+    if a.cmd == "cleanup":
+        while True:
+            cleanup(parse_plan(a.plan), a.out)
+            lock = a.out / "DRIVER.pid"
+            alive = lock.exists() and Path(f"/proc/{lock.read_text().strip()}").exists()
+            if not a.watch or not alive:
+                return 0
+            time.sleep(a.watch)
     lock = a.out / "DRIVER.pid"
     if lock.exists() and re.fullmatch(r"\d+", lock.read_text().strip()):
         pid = int(lock.read_text())
