@@ -233,3 +233,9 @@ Grade medium.
 - TextGrid written by `iohelpers.textgrid` (was `broderick2019_natural.utils.multi_tier_dict_to_textgrid`): long
   text format, xmin 0, gaps filled, quotes escaped; onsets of rows taken from 1 ms before the trial start are
   clipped to 0. Overlapping events within a tier now raise; not yet checked on the events.
+
+## Run 2 completeness check (2026-11-30)
+The standardised copy is complete: 226 trials (sub-0: 162 sessions, 83.7 h; sub-1..32: 64 trials, 14.5 h). The
+check's "318 neural files" were MEG recordings over 2 GB written as `_split-NN_meg.fif` (92 continuation files);
+`check_counts.py` now counts each recording once. `listening_hours` 101.8 (the paper's headline for the full release,
+incl. the embargoed parts of sub-13..32; see section 1) -> 98.2 h, as released and standardised.
