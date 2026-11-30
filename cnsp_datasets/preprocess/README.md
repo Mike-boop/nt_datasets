@@ -129,3 +129,31 @@ Plain float16 arrays for deep-learning pipelines that do not read MNE (DL pilot 
   max |x| per stimulus (`scale` in stimuli.json); relative band levels kept.
 - Resumable (a file whose sidecar exists is skipped; the tables are rebuilt from the sidecars); `--n-jobs` worker
   processes. The queue that standardises, exports and moves the exports to woody: `data_campaign/scripts/run/dl_export.py`.
+
+### Template forward models (`neural/forward.py`, 2026-11-30)
+Per dataset and montage, a leadfield from the 200 Schaefer-2018 parcels (7 networks) to the sensors, on fsaverage
+(no individual MRIs), for models that work in a common source space:
+
+    python -m cnsp_datasets.preprocess.neural.forward <std_dir | infos_dir> [...] <out_dir> [--templates DIR]
+    python -m cnsp_datasets.preprocess.neural.forward_figures <out_dir> <figure_dir> [--topo NPZ ...]
+
+- Source space fsaverage ico-5, dipoles fixed normal to the cortex (5 mm from the inner skull). Parcel leadfield =
+  sign-flipped mean of its dipoles' leadfields (`mne.label_sign_flip`), i.e. 1 A*m spread over the parcel;
+  `flip_energy_frac` (energy of the flip-mean pattern / energy of the parcel's first singular component) is its
+  quality number. Parcel names, network, hemisphere, centroid (fsaverage MRI ~ MNI305 mm) and dipole counts are
+  stored with it.
+- EEG: 3-layer fsaverage BEM (0.3/0.006/0.3 S/m); positions as stored (digitised or template, recorded), brought
+  to fsaverage by a similarity fit of anchors (fiducials; for spherical templates the 10-20 equator and vertex)
+  and a similarity ICP onto the scalp; spherical templates whose names are all 10-05 names use MNE's
+  standard_1005 positions. Non-EEG channels dropped, data order kept, bads listed and included; unreferenced
+  (`leadfield`) and average-referenced over all EEG channels (`leadfield_avgref`; `average_reference(...,
+  exclude=bads)` without the bads). Channels without positions and ear-EEG montages (acq ear / aroundEar /
+  inEar) are left out and listed.
+- MEG: 1-layer inner-skull BEM; sensors, compensation grade and dev_head_t as stored, the recording's head frame
+  taken as fsaverage's (unscaled). One model per sensor set and head position (dev_head_t within 5 mm / 5 deg in
+  a subject and session).
+- Input: a standardised dataset (headers and sidecars only; fif headers are read up to the first data buffer) or
+  saved infos (the export driver's `<hash>-info.fif` + `files.tsv`), so models can be recomputed after the data
+  are deleted. Output: `<out_dir>/<dataset>/forward_<montage>.npz` + `forward_summary.json` (which file uses which
+  montage, skipped files, coregistration numbers), `<out_dir>/index.json`. Resumable: montages are cached by a
+  content hash.
