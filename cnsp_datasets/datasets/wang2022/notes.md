@@ -276,7 +276,8 @@ No condition split (one condition).
    downloaded.
    Decided (coordinator, 2026-11-22): implemented (`NO_BEG`; median over the other subjects' events.tsv End - Beg;
    `beg_reconstructed` true in the metadata). The loader raises if these runs do have a Beg trigger, or another run
-   lacks one.
+   lacks one. Revised 2026-11-30 (section 14): the shipped files carry a Beg pulse the authors added and a copied
+   leading segment; the pulse is ignored, the copy marked `BAD_copied`.
 10. **Weak subjects** (sub-04, sub-06: envelope tracking 3-4x weaker than the others in every visit, no stable
     GFP peak in `lag_by_time.png`): keep; let the validator decide (look at their TRFs separately). Not a trigger
     problem (their trigger intervals match the others to < 1 ms); whether their MEG is noisier or their response
@@ -293,8 +294,9 @@ No condition split (one condition).
   `time_align/word-level/` contains 22 fMRI `sub-01_*_bold.dtseries.nii` files.
 - meg.json `PowerLineFrequency` 60 Hz; the recordings show 50 Hz (Beijing).
 - The MEG files described as raw have tSSS applied (FIF `proc_history`); the paper/README call them raw.
-- events.tsv keeps only the first two STI101 events; for sub-08 run-16 and sub-09 run-7 (no Beg trigger) this
-  presumably mislabels End as Beg (not checked: not downloaded).
+- events.tsv keeps only the first two STI101 events. For sub-08 run-16 and sub-09 run-7 (no Beg trigger) the
+  authors added a code 1 to STI101 and prepended a copy of the recording's first seconds; the added Beg is 6.0 s /
+  7.5 s off the story's End - Beg interval (section 14).
 - The 39.5 ms audio delay is in the paper but not applied in the shared code (commented out) or events.
 - participants.tsv ages differ from the paper's Table 1 for sub-01 (25 vs 26) and sub-07 (27 vs 26).
 - The FIF headers (`subject_info`) contain participant names, birthdays, weight and height (not de-identified);
@@ -384,3 +386,27 @@ checked on sub-01 only (15 trials: peak to 0 ms, 30-250 Hz SNR 0.61 -> 1.71). St
 
 ## Shared helpers (2026-11-28, no output change)
 - The annotation index uses `iohelpers.unique_index` (same files, same error).
+
+## 14. NO_BEG runs: added Beg pulse and copied lead (2026-11-30)
+Run 2 (full download) failed on exactly sub-08 run-16 and sub-09 run-7 with "Beg trigger present unexpectedly":
+the loader required these README "no Beg trigger" runs to have no code 1. Evidence (STI101/STI001-003, annotations,
+magnetometers; read-only):
+- Both FIFs do have a code 1 in STI101 (sub-08 run-16: sample 7888 from the first stored sample; sub-09 run-7:
+  7486), events.tsv lists it as Beg, and the run otherwise has the usual 1, 2, 3, 4, 3, 4. But the pulse is on
+  STI101 only: STI001 is 0 there, whereas in every normal run checked (sub-07 run-16, sub-08 run-7) STI001 carries
+  the Beg pulse (5 V) like STI002/STI003 carry the others. So it was written into STI101 afterwards.
+- It is not the audio start: End - Beg = 288447 samples (sub-08 run-16) vs 294456/294457 in all 11 other subjects
+  (6.0 s short), and 272501 (sub-09 run-7) vs 279969/279970 (7.5 s short). The wavs are 294.496 s / 280.000 s.
+- Both files have one `BAD boundary` + `EDGE boundary` (none in the 360 pilot FIFs), at sample 10001 (sub-08,
+  first_samp 6000) and 7001 (sub-09, first_samp 7000), and the data before it are an exact copy of the following
+  samples: magnetometers [0, B) == [B, 2B), mean r 1.000, relative difference 0.000 at lag B (0.90-0.93 at B +- 1).
+  So the recordings started after the sound; the authors padded the start with a copy and added a Beg pulse.
+- End - median interval of the other subjects: Beg 1879 (sub-08) and 17 (sub-09), i.e. 8.1 s / 7.0 s before the
+  real recording start (the boundary), inside the copy.
+
+Decision: keep the approved reconstruction (Beg = End - median End-Beg of the other subjects; `beg_reconstructed`
+true) and ignore the added code 1 (`beg_end(raw, interval)`; it raises if a code 1 agrees with the interval to
+1 s, i.e. a real Beg). The trial's span over the copied lead (0-8.10 s for sub-08 run-16, 0-6.96 s for sub-09
+run-7, on the audio clock) is annotated `BAD_copied` (`copied_lead`; exactly one `BAD boundary` required); the
+data there are the authors' copy of later MEG, not a response to the story start. Other runs are unchanged (same
+trigger path; no annotation added). Tests: `tests/test_datasets/test_g4_wang2022.py`.

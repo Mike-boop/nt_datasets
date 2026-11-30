@@ -23,6 +23,7 @@ VISITS = [[1, 11, 31, 41, 56, 46, 36, 26, 16, 6], [21, 51, 2, 12, 32, 42, 47, 37
           [14, 24, 44, 54, 59, 49, 29, 19, 40, 10], [15, 5, 25, 35, 45, 55, 60, 50, 30, 20]]
 SKIP = {("06", 58), ("06", 59), ("06", 60)}  # upstream copies of sub-05's runs (notes.md section 2)
 NO_BEG = {("08", 16), ("09", 7)}  # no Beg trigger (README): Beg = End - median End-Beg of the story
+FAKE_BEG_S = 1.0  # in NO_BEG runs a code 1 this far off End - interval is the authors' added one (notes.md section 14)
 DRIFT = 500e-6  # MEG clock fast vs the audio clock (MEG response scan, notes.md section 6)
 PAPER_DELAY_MS = 39.5  # Beg trigger -> sound at the participant (paper, sound sensor); too late for these data
 SOUND_DELAY_MS = PAPER_DELAY_MS - 21.0  # audio-locked 30-250 Hz TRF spike at -21 ms in all 6 subjects (notes 13)
@@ -128,16 +129,39 @@ def merged_intervals(start, end, labels) -> list:
     return out
 
 
-def beg_end(raw: mne.io.BaseRaw) -> tuple[int | None, int]:
-    """First Beg and the next End trigger (samples from the first stored sample); Beg None if missing."""
+def beg_end(raw: mne.io.BaseRaw, interval: float | None = None) -> tuple[float, int]:
+    """
+    Beg (first code 1) and the next End (code 2), samples from the first stored sample. interval (NO_BEG runs):
+    Beg = first End - interval; a code 1 there is the authors' added pulse (STI101 only, 6.0/7.5 s off) and is
+    ignored, unless it agrees with the interval to FAKE_BEG_S (then the run is not missing its Beg: raise).
+    """
     ev = mne.find_events(raw, "STI101", shortest_event=1, consecutive=True, verbose="ERROR")
     samples, codes = ev[:, 0] - raw.first_samp, ev[:, 2]
     beg = samples[codes == BEG]
-    beg = int(beg[0]) if beg.size else None
-    end = samples[(codes == END) & (samples > (beg if beg is not None else -1))]
+    if interval is not None:
+        end = samples[codes == END]
+        if not end.size:
+            raise ValueError(f"{raw.filenames[0]}: no End trigger")
+        if beg.size and beg[0] < end[0] and abs(end[0] - beg[0] - interval) < FAKE_BEG_S * raw.info["sfreq"]:
+            raise ValueError(f"{raw.filenames[0]}: Beg trigger present and consistent with the story")
+        return float(end[0] - interval), int(end[0])
+    if not beg.size:
+        raise ValueError(f"{raw.filenames[0]}: Beg trigger missing unexpectedly")
+    end = samples[(codes == END) & (samples > beg[0])]
     if not end.size:
         raise ValueError(f"{raw.filenames[0]}: no End trigger")
-    return beg, int(end[0])
+    return float(beg[0]), int(end[0])
+
+
+def copied_lead(raw: mne.io.BaseRaw) -> int:
+    """
+    Samples (from the first stored sample) before the single `BAD boundary`: in the NO_BEG runs the authors
+    prepended a copy of the recording's first seconds there (notes.md section 14).
+    """
+    onsets = [a["onset"] for a in raw.annotations if a["description"] == "BAD boundary"]
+    if len(onsets) != 1:
+        raise ValueError(f"{raw.filenames[0]}: {len(onsets)} BAD boundary annotations, expected 1")
+    return int(raw.time_as_index(onsets, use_rounding=True, origin=raw.annotations.orig_time)[0])
 
 
 def _meg_loader(fif: str, wav: str, drift: float, interval: float | None, extra: dict):
@@ -145,13 +169,13 @@ def _meg_loader(fif: str, wav: str, drift: float, interval: float | None, extra:
         raw = mne.io.read_raw_fif(fif, preload=False, verbose="ERROR")
         if raw.info["sfreq"] != 1000:
             raise ValueError(f"{fif}: sfreq {raw.info['sfreq']}")
-        beg, end = beg_end(raw)
+        beg, end = beg_end(raw, interval)
         note = NOTES
-        if beg is None or interval is not None:
-            if beg is not None or interval is None:
-                raise ValueError(f"{fif}: Beg trigger {'present' if beg is not None else 'missing'} unexpectedly")
-            beg = end - interval
-            note += " Beg trigger missing (README): reconstructed as End - median End-Beg of the story."
+        if interval is not None:
+            lead = copied_lead(raw)
+            note += (" Beg trigger missing (README): reconstructed as End - median End-Beg of the story; the code 1 "
+                     "the authors added to STI101 is ignored. The recording before sample "
+                     f"{lead} is the authors' copy of the following seconds (BAD_copied).")
         info = soundfile.info(wav)
         n_out = math.ceil(info.frames * 1000 / info.samplerate)
         onset = beg + SOUND_DELAY_MS
@@ -160,6 +184,8 @@ def _meg_loader(fif: str, wav: str, drift: float, interval: float | None, extra:
         if out.n_times != n_out:
             raise ValueError(f"{fif}: recording ends {n_out - out.n_times} samples before the stimulus")
         out.set_channel_types({c: "misc" for c in BIO}, on_unit_change="ignore")
+        if interval is not None and lead > onset:
+            out.set_annotations(mne.Annotations(0.0, (lead - onset) / (1000 * (1 + drift)), "BAD_copied"))
         si = raw.info["subject_info"] or {}
         mi = raw.info["proc_history"][0]["max_info"]
         with out.info._unlock():
