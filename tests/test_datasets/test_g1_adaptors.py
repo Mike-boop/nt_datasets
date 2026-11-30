@@ -117,12 +117,13 @@ def test_shan2024_audio_float_and_int16(tmp_path):
 def test_polonenko2021_stimulus_files_sorted_and_unique(tmp_path):
     for folder, name in (("Exp2_Stimuli_Female_Narrator_2", "FemaleNarrator003_bands.hdf5"),
                          ("Exp2_Stimuli_Female_Narrator_1", "FemaleNarrator001_bands.hdf5"),
-                         ("Exp1_Stimuli_Male_Narrator_1", "MaleNarrator000_bands.hdf5")):
+                         ("Exp1_Stimuli_Male_Narrator_1", "MaleNarrator000_bands.hdf5"),
+                         ("Exp3_Stimuli_Female_Narrator_00-19", "FemaleNarrator000_bands_aud.hdf5")):
         (tmp_path / folder).mkdir(exist_ok=True)
         (tmp_path / folder / name).touch()
     (tmp_path / "Exp1_Stimuli_Male_Narrator_1" / "._MaleNarrator000_bands.hdf5").touch()  # AppleDouble: ignored
     files = p21.ADAPTOR(str(tmp_path))._stimulus_files()
-    assert list(files) == [("Exp1", "Male", 0), ("Exp2", "Female", 1), ("Exp2", "Female", 3)]
+    assert list(files) == [("Exp1", "Male", 0), ("Exp2", "Female", 1), ("Exp2", "Female", 3), ("Exp3", "Female", 0)]
     (tmp_path / "Exp2_Stimuli_Female_Narrator_2" / "FemaleNarrator001_bands.hdf5").touch()
     with pytest.raises(ValueError, match="two stimulus files"):
         p21.ADAPTOR(str(tmp_path))._stimulus_files()
