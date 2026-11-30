@@ -57,7 +57,9 @@ see Caveats). Standardised and validated so far: sub-01..06, **357 trials, 30.13
 - The End trigger has a story-specific +-20 ms scatter (playback side, identical across participants) and is not
   used.
 - sub-08 run-16 and sub-09 run-7 have no Beg trigger (README): Beg = End - median End-Beg of the same story in the
-  other participants (`beg_reconstructed` true; ~1 ms uncertainty).
+  other participants (`beg_reconstructed` true; ~1 ms uncertainty). The code 1 the authors later added to STI101
+  there is 6.0 s / 7.5 s off and is ignored. The recordings started 8.1 s / 7.0 s after the sound, and the authors
+  padded them with a copy of the following seconds. That span is annotated `BAD_copied` (notes.md section 14).
 
 ## Validation
 **Note:** the numbers below were computed with the old onset (Beg + 39.5 ms) and the stored data still use
