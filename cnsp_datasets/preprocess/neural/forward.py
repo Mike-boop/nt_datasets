@@ -141,20 +141,22 @@ def _load(templates_json: str) -> dict:
 def scale_template(templates_json: str, scale: float) -> dict:
     """The MEG parts of _load with fsaverage scaled uniformly by `scale` about the MRI origin, as
     mne.coreg.scale_mri scales a subject (source positions and inner skull x scale, normals kept); the head frame
-    is again defined by the scaled fiducials, so the head -> MRI translation scales too (rotation kept)."""
+    is again defined by the scaled fiducials, so the head -> MRI translation scales too (rotation kept). The
+    1-layer BEM solution (linear collocation: solid angles) does not change with scale, so only its geometry is
+    scaled instead of solving it again."""
     tpl = _load(templates_json)
     if scale == 1:
         return tpl
     src = tpl["src"].copy()
     for hemi in src:
         hemi["rr"] = hemi["rr"] * scale
-    surf = mne.read_bem_surfaces(json.loads(templates_json)["bem_meg_surf"], verbose="ERROR")[0]
-    surf["rr"] = surf["rr"] * scale
-    surf["sigma"] = 0.3
+    bem = tpl["bem_meg"].copy()
+    bem["surfs"] = [dict(surf, rr=surf["rr"] * scale, tri_cent=surf["tri_cent"] * scale,
+                         tri_area=surf["tri_area"] * scale ** 2) for surf in bem["surfs"]]
     trans = tpl["trans"]["trans"].copy()
     trans[:3, 3] *= scale
-    return {**tpl, "src": src, "bem_meg": mne.make_bem_solution([surf], verbose="ERROR"),
-            "trans": mne.transforms.Transform("head", "mri", trans), "fid": tpl["fid"] * scale, "scale": scale}
+    return {**tpl, "src": src, "bem_meg": bem, "trans": mne.transforms.Transform("head", "mri", trans),
+            "fid": tpl["fid"] * scale, "scale": scale}
 
 
 def _digest(*parts) -> str:
