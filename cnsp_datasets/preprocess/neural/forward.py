@@ -21,9 +21,12 @@ Head model: fsaverage (no individual MRI). EEG: MNE's 3-layer fsaverage BEM (con
   leadfield is stored unreferenced (`leadfield`) and average-referenced over all EEG channels, bads included
   (`leadfield_avgref`; `average_reference` re-references without the bads). Non-EEG channels are dropped, the
   EEG channels keep the data files' order, bads are listed and included.
-- MEG: sensors and dev_head_t as stored in each recording; the recording's head frame (defined by its
-  fiducials) is taken to be fsaverage's head frame, unscaled. One forward model per distinct sensor set and head
-  position (DEV_HEAD_TOL_MM / DEV_HEAD_TOL_DEG within a subject and session); CTF compensation as stored.
+- MEG: sensors and dev_head_t as stored; the recording's head frame (defined by its fiducials) is fsaverage's
+  head frame, with fsaverage (source space, inner skull, head<->MRI translation) scaled uniformly to the
+  recording's head size (scale_template: the scale of the similarity fit of fsaverage's fiducials to the
+  recording's, as mne.coreg.scale_mri would scale it). One forward model per subject, session and sensor set, at
+  the head position of the run nearest the session's mean (meg_session_montage; the spread is recorded); CTF
+  compensation as stored, reference sensors ignored without it (KIT).
 - Ear-EEG (around-ear, in-ear) montages and channels without positions are skipped and flagged.
 
 <std_dir> may also be a folder of saved infos, so the models can be recomputed after the standardised data are
@@ -57,9 +60,8 @@ from cnsp_datasets.reader import ENTITY, _neural_files, read_channels
 
 log = logging.getLogger(__name__)
 
-VERSION = {"eeg": 3, "meg": 2}  # bump when the computation changes (part of every montage hash)
+VERSION = {"eeg": 3, "meg": 3}  # bump when the computation changes (part of every montage hash)
 MINDIST_MM = 5.0
-DEV_HEAD_TOL_MM, DEV_HEAD_TOL_DEG = 5.0, 5.0  # well below the template-head error
 PARC = "Schaefer2018_200Parcels_7Networks_order"
 SCHAEFER_URL = ("https://raw.githubusercontent.com/ThomasYeoLab/CBIG/master/stable_projects/brain_parcellation/"
                 "Schaefer2018_LocalGlobal/Parcellations/FreeSurfer5.3/fsaverage/label/{hemi}." + PARC + ".annot")
@@ -134,6 +136,26 @@ def _load(templates_json: str) -> dict:
 # ---------------------------------------------------------------------------------------------------------------
 # montages of a standardised dataset
 # ---------------------------------------------------------------------------------------------------------------
+
+@lru_cache(maxsize=8)
+def scale_template(templates_json: str, scale: float) -> dict:
+    """The MEG parts of _load with fsaverage scaled uniformly by `scale` about the MRI origin, as
+    mne.coreg.scale_mri scales a subject (source positions and inner skull x scale, normals kept); the head frame
+    is again defined by the scaled fiducials, so the head -> MRI translation scales too (rotation kept)."""
+    tpl = _load(templates_json)
+    if scale == 1:
+        return tpl
+    src = tpl["src"].copy()
+    for hemi in src:
+        hemi["rr"] = hemi["rr"] * scale
+    surf = mne.read_bem_surfaces(json.loads(templates_json)["bem_meg_surf"], verbose="ERROR")[0]
+    surf["rr"] = surf["rr"] * scale
+    surf["sigma"] = 0.3
+    trans = tpl["trans"]["trans"].copy()
+    trans[:3, 3] *= scale
+    return {**tpl, "src": src, "bem_meg": mne.make_bem_solution([surf], verbose="ERROR"),
+            "trans": mne.transforms.Transform("head", "mri", trans), "fid": tpl["fid"] * scale, "scale": scale}
+
 
 def _digest(*parts) -> str:
     h = hashlib.sha1()
@@ -349,17 +371,15 @@ def records(source: str | Path):
 def collect_montages(records) -> tuple[dict, dict, dict]:
     """
     ({montage_id: montage}, {relative file: [montage ids]}, {relative file: reason skipped}) of (file, info, acq)
-    records (scan, load_infos). EEG montages are keyed by channel names, positions and fiducials; MEG by sensor
-    set and head position (dev_head_t within DEV_HEAD_TOL_* of a montage of the same subject and session reuses
-    it).
+    records (scan, load_infos). EEG montages are keyed by channel names, positions and fiducials; MEG has one
+    montage per subject, session and sensor set (meg_session_montage).
     """
-    montages, files, skipped = {}, {}, {}
+    montages, files, skipped, sessions = {}, {}, {}, {}
     for rel, info, acq in records:
         if info is None:
             skipped[rel] = acq
             continue
         m = ENTITY.match(Path(rel).name.rsplit(".", 1)[0])
-        ids = []
         if len(mne.pick_types(info, eeg=True, exclude=[])):
             mon = eeg_montage(info, acq)
             if "skip" in mon:
@@ -368,33 +388,38 @@ def collect_montages(records) -> tuple[dict, dict, dict]:
                 mid = f"eeg{'-' + acq if acq else ''}_{_eeg_key(mon)}"
                 prev = montages.setdefault(mid, {**mon, "files": [], "subjects": set()})
                 prev["bads"] = sorted(set(prev["bads"]) | set(mon["bads"]))
-                ids.append(mid)
+                prev["files"].append(rel)
+                prev["subjects"].add(m["sub"])
+                files.setdefault(rel, []).append(mid)
         if len(mne.pick_types(info, meg=True, ref_meg=False, exclude=[])):
             mon = meg_montage(info)
             if "skip" in mon:
                 skipped[rel] = mon["skip"]
             else:
-                skey = _meg_sensor_key(mon["info"])
-                mid = None
-                for k, other in montages.items():
-                    if other.get("sensor_key") == skey and other["subject_session"] == (m["sub"], m["ses"]):
-                        mm, deg = _trans_distance(other["info"]["dev_head_t"]["trans"], info["dev_head_t"]["trans"])
-                        if mm <= DEV_HEAD_TOL_MM and deg <= DEV_HEAD_TOL_DEG:
-                            mid = k
-                            break
-                if mid is None:
-                    tkey = _digest(skey, np.round(info["dev_head_t"]["trans"], 6))
-                    mid = f"meg_sub-{m['sub']}_ses-{m['ses']}_{tkey}"
-                    montages[mid] = {**mon, "sensor_key": skey, "subject_session": (m["sub"], m["ses"]),
-                                     "files": [], "subjects": set()}
-                montages[mid]["bads"] = sorted(set(montages[mid]["bads"]) | set(mon["bads"]))
-                ids.append(mid)
-        for mid in ids:
-            montages[mid]["files"].append(rel)
-            montages[mid]["subjects"].add(m["sub"])
-        if ids:
-            files[rel] = ids
+                sessions.setdefault((m["sub"], m["ses"], _meg_sensor_key(mon["info"])), []).append((rel, mon))
+    for (sub, ses, skey), runs in sessions.items():
+        mon = meg_session_montage(runs)
+        mid = f"meg_sub-{sub}_ses-{ses}_{_digest(skey, np.round(mon['info']['dev_head_t']['trans'], 6))}"
+        montages[mid] = {**mon, "files": [r for r, _ in runs], "subjects": {sub}}
+        for rel, _ in runs:
+            files.setdefault(rel, []).append(mid)
     return montages, files, skipped
+
+
+def meg_session_montage(runs) -> dict:
+    """One MEG montage for a session's runs [(file, meg_montage)]: the run whose head origin (device frame) is
+    nearest the runs' mean, bads merged, the spread of the runs' head positions around it recorded."""
+    origins = np.array([np.linalg.inv(mon["info"]["dev_head_t"]["trans"])[:3, 3] for _, mon in runs])
+    rep = int(np.argmin(np.linalg.norm(origins - origins.mean(0), axis=1)))
+    rep_t = runs[rep][1]["info"]["dev_head_t"]["trans"]
+    moves = np.array([_trans_distance(rep_t, mon["info"]["dev_head_t"]["trans"]) for _, mon in runs])
+    out = dict(runs[rep][1])
+    out["bads"] = sorted({b for _, mon in runs for b in mon["bads"]})
+    out["head_position"] = {"representative_file": runs[rep][0], "n_runs": len(runs),
+                            "max_shift_mm": round(float(moves[:, 0].max()), 1),
+                            "median_shift_mm": round(float(np.median(moves[:, 0])), 1),
+                            "max_rotation_deg": round(float(moves[:, 1].max()), 1)}
+    return out
 
 
 def _sidecars(path: Path) -> list:
@@ -612,17 +637,24 @@ def _clear_inner_skull(info: mne.Info, tpl: dict, step_mm: float = 2.0, max_mm: 
 
 def montage_forward(mon: dict, tpl: dict, templates: dict) -> dict:
     """Arrays and provenance of one montage's parcel forward model (MONTAGE_KEYS)."""
+    templates_json = json.dumps(templates, sort_keys=True)
     if mon["kind"] == "eeg":
         info, pos, coreg = _eeg_info(mon, tpl)
         source = mon["positions"]
     else:
         info = mon["info"]
-        coreg = {"method": "the recording's dev_head_t; its head frame (fiducial-defined) taken as fsaverage's "
-                           "head frame, unscaled (no individual MRI)"}
+        coreg = {"method": "the recording's dev_head_t; its head frame (fiducial-defined) taken as the scaled "
+                           "fsaverage's head frame (no individual MRI)"}
         fid = _fiducials(info)
-        if fid is not None:
-            coreg["fiducial_scale_if_fitted"] = round(float(np.cbrt(abs(np.linalg.det(
-                fit_fiducials(fid, tpl["fid"])[:3, :3])))), 4)
+        scale = 1.0
+        if fid is not None:  # fsaverage -> recording fiducials; 3 decimals so sessions share scaled templates
+            scale = round(float(np.cbrt(abs(np.linalg.det(fit_fiducials(tpl["fid"], fid)[:3, :3])))), 3)
+        coreg["head_scale"] = scale
+        coreg["head_scale_method"] = ("fsaverage scaled uniformly by the scale of the similarity fit of its "
+                                      "fiducials to the recording's" if fid is not None
+                                      else "no fiducials stored: fsaverage unscaled")
+        coreg["head_position"] = mon.get("head_position")
+        tpl = scale_template(templates_json, scale)
         source = {"source": "device + dev_head_t (as stored)",
                   "dev_head_t": np.round(info["dev_head_t"]["trans"], 6).tolist()}
         info, shift, dropped = _clear_inner_skull(info, tpl)
@@ -645,6 +677,7 @@ def montage_forward(mon: dict, tpl: dict, templates: dict) -> dict:
         weight = None
     head_mri_t = tpl["trans"]["trans"] if fwd["src"][0]["coord_frame"] == FIFF.FIFFV_COORD_HEAD else None
     lf, table = parcel_leadfield(fwd, tpl["labels"], weight, head_mri_t)
+    table["parcel_centroid_mm"] /= tpl.get("scale", 1.0)  # fsaverage (unscaled) MRI ~ MNI305 mm
     out = {"leadfield": lf.astype(np.float32), "ch_names": np.array(names), "ch_types": ch_types,
            "bads": np.array([b for b in mon["bads"] if b in names], dtype=str),
            "sensor_pos": pos.astype(np.float32), **table}
@@ -653,7 +686,7 @@ def montage_forward(mon: dict, tpl: dict, templates: dict) -> dict:
     prov = {"version": VERSION[mon["kind"]], "kind": mon["kind"], "mne": mne.__version__, "positions": source,
             "coregistration": coreg, "head_model": "fsaverage (MNE OSF), " + (
                 "3-layer BEM 5120x3, conductivity 0.3/0.006/0.3 S/m" if mon["kind"] == "eeg"
-                else "1-layer inner-skull BEM 5120, 0.3 S/m"),
+                else f"1-layer inner-skull BEM 5120, 0.3 S/m, scaled x{tpl.get('scale', 1.0)}"),
             "source_space": f"fsaverage ico-5 cortex, fixed surface-normal, mindist {MINDIST_MM} mm, "
                             f"{fwd['nsource']} dipoles", "parcellation": PARC, "annot": templates["annot"],
             "parcel_leadfield": "sign-flipped mean of the parcel's dipole leadfields (mne.label_sign_flip)",

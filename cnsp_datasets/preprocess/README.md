@@ -150,8 +150,11 @@ Per dataset and montage, a leadfield from the 200 Schaefer-2018 parcels (7 netwo
   exclude=bads)` without the bads). Channels without positions and ear-EEG montages (acq ear / aroundEar /
   inEar) are left out and listed.
 - MEG: 1-layer inner-skull BEM; sensors, compensation grade and dev_head_t as stored, the recording's head frame
-  taken as fsaverage's (unscaled). One model per sensor set and head position (dev_head_t within 5 mm / 5 deg in
-  a subject and session).
+  taken as fsaverage's, with fsaverage scaled uniformly to the recording's fiducials (user, 2026-12-01;
+  `scale_template`, equal to `mne.coreg.scale_mri` to 1e-6 on yang2026_ru sub-001, scale 0.891; unscaled
+  differed by 49 %). One model per subject, session and sensor set, at the head position of the run nearest the
+  session's mean (spread recorded in the summary). KIT reference sensors are ignored (no compensation); sensors
+  inside the inner skull that are bad or have corrupt positions are dropped (match models to data by `ch_names`).
 - Input: a standardised dataset (headers and sidecars only; fif headers are read up to the first data buffer) or
   saved infos (the export driver's `<hash>-info.fif` + `files.tsv`), so models can be recomputed after the data
   are deleted. Output: `<out_dir>/<dataset>/forward_<montage>.npz` + `forward_summary.json` (which file uses which

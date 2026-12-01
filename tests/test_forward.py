@@ -161,6 +161,19 @@ def _mag_info(pos):
     return info
 
 
+def test_meg_session_montage():
+    runs = []
+    for i, dz in enumerate((0.0, 0.004, 0.010)):  # head origins at z = 0, 4, 10 mm: mean 4.7 -> run 1
+        info = _mag_info(_sphere(10, 0.12))
+        with info._unlock():
+            info["dev_head_t"] = mne.transforms.Transform("meg", "head", _similarity(1, 0, [0, 0, -dz]))
+            info["bads"] = [f"M{i}"]
+        runs.append((f"run-{i}", fw.meg_montage(info)))
+    mon = fw.meg_session_montage(runs)
+    assert mon["head_position"]["representative_file"] == "run-1"
+    assert mon["head_position"]["max_shift_mm"] == pytest.approx(6.0) and mon["bads"] == ["M0", "M1", "M2"]
+
+
 def test_clear_inner_skull():
     skull = np.vstack([_sphere(500, 0.07), _sphere(500, 0.07) * [1, 1, -1]])
     tpl = {"bem_meg": {"surfs": [{"rr": skull}]}, "trans": {"trans": np.eye(4)}}
