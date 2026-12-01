@@ -50,7 +50,7 @@ from pathlib import Path
 import mne
 import numpy as np
 from mne.io.constants import FIFF
-from scipy.spatial import cKDTree
+from scipy.spatial import Delaunay, cKDTree
 
 from cnsp_datasets.preprocess.neural.sensors import classify_eeg, template_positions
 from cnsp_datasets.reader import ENTITY, _neural_files, read_channels
@@ -512,9 +512,10 @@ def _positioned_info(names, pos: np.ndarray, tpl: dict) -> mne.Info:
 
 def compute_forward(info: mne.Info, kind: str, tpl: dict) -> mne.Forward:
     """Fixed-orientation (surface-normal) forward solution on the fsaverage template head."""
+    # reference sensors matter only through CTF compensation (info["comps"]); KIT / others without it ignore them
     fwd = mne.make_forward_solution(info, tpl["trans"], tpl["src"], tpl["bem_eeg" if kind == "eeg" else "bem_meg"],
                                     meg=kind == "meg", eeg=kind == "eeg", mindist=MINDIST_MM, n_jobs=1,
-                                    verbose="ERROR")
+                                    ignore_ref=not info["comps"], verbose="ERROR")
     return mne.convert_forward_solution(fwd, surf_ori=True, force_fixed=True, use_cps=True, verbose="ERROR")
 
 
@@ -571,6 +572,38 @@ def _type_scale(info: mne.Info, gain: np.ndarray) -> np.ndarray:
     return w
 
 
+def _clear_inner_skull(info: mne.Info, tpl: dict, step_mm: float = 2.0, max_mm: float = 20.0):
+    """
+    (info, shift mm, dropped channels) so that no MEG sensor lies inside the template inner skull: bad channels
+    inside it are dropped (corrupt positions, e.g. a KIT channel 68 mm from the device origin); if good ones
+    remain inside (a head deeper in the helmet than fsaverage's size allows), the head is moved down in the head
+    frame by step_mm until they clear it (at most max_mm; dev_head_t of the returned copy changes).
+    """
+    hull = Delaunay(tpl["bem_meg"]["surfs"][0]["rr"])  # MRI coordinates; the inner skull is nearly convex
+    head_mri = tpl["trans"]["trans"]
+
+    def inside(t):
+        picks = mne.pick_types(info, meg=True, ref_meg=False, exclude=[])
+        rr = mne.transforms.apply_trans(head_mri @ t, np.array([info["chs"][i]["loc"][:3] for i in picks]))
+        return [info.ch_names[i] for i, f in zip(picks, hull.find_simplex(rr) >= 0) if f]
+
+    dropped = [n for n in inside(info["dev_head_t"]["trans"]) if n in info["bads"]]
+    if dropped:
+        info = mne.pick_info(info, [i for i, n in enumerate(info.ch_names) if n not in dropped])
+    shift = 0.0
+    while shift <= max_mm:
+        t = info["dev_head_t"]["trans"].copy()
+        t[2, 3] += shift / 1e3
+        if not inside(t):
+            if shift:
+                info = info.copy()
+                with info._unlock():
+                    info["dev_head_t"] = mne.transforms.Transform("meg", "head", t)
+            return info, shift, dropped
+        shift += step_mm
+    return info, 0.0, dropped  # leave it to make_forward_solution to report
+
+
 def montage_forward(mon: dict, tpl: dict, templates: dict) -> dict:
     """Arrays and provenance of one montage's parcel forward model (MONTAGE_KEYS)."""
     if mon["kind"] == "eeg":
@@ -586,6 +619,13 @@ def montage_forward(mon: dict, tpl: dict, templates: dict) -> dict:
                 fit_fiducials(fid, tpl["fid"])[:3, :3])))), 4)
         source = {"source": "device + dev_head_t (as stored)",
                   "dev_head_t": np.round(info["dev_head_t"]["trans"], 6).tolist()}
+        info, shift, dropped = _clear_inner_skull(info, tpl)
+        if dropped:
+            coreg["dropped_bad_sensors_inside_inner_skull"] = dropped
+        if shift:
+            coreg["head_lowered_mm"] = shift
+            coreg["note"] = (f"sensors inside the fsaverage inner skull at the stored head position: head moved "
+                             f"{shift} mm down (head frame) until they cleared it")
     fwd = compute_forward(info, mon["kind"], tpl)
     names = fwd["sol"]["row_names"]
     if mon["kind"] == "meg":
