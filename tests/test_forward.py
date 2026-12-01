@@ -183,3 +183,16 @@ def test_clear_inner_skull():
     low = _sphere(40, 0.075, seed=3) + [0, 0, -0.01]  # a head deep in the helmet: lateral sensors inside
     info, shift, dropped = fw._clear_inner_skull(_mag_info(low), tpl)
     assert not dropped and 0 < shift <= 20 and info["dev_head_t"]["trans"][2, 3] == pytest.approx(shift / 1e3)
+
+
+def test_comp_grade_from_coil_type():
+    """CTF compensation grade read from the MEG channels' coil type (upper 16 bits); 0 without MEG."""
+    import mne
+
+    from cnsp_datasets.preprocess.neural.forward import comp_grade
+    info = mne.create_info(["M1", "E1"], 1000.0, ["mag", "eeg"])
+    assert comp_grade(info) == 0
+    with info._unlock():
+        info["chs"][0]["coil_type"] = (3 << 16) | int(info["chs"][0]["coil_type"])
+    assert comp_grade(info) == 3
+    assert comp_grade(mne.create_info(["E1"], 1000.0, ["eeg"])) == 0

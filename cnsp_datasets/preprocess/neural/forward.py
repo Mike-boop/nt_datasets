@@ -207,10 +207,17 @@ def _eeg_key(m: dict) -> str:
                    None if m["fid"] is None else np.round(m["fid"], 5))
 
 
+def comp_grade(info: mne.Info) -> int:
+    """CTF software-gradient compensation grade of the MEG channels (0: none), as MNE stores it in the upper 16 bits
+    of their coil type (mne.io has no public get_current_comp)."""
+    kinds = [c["coil_type"] >> 16 for c in info["chs"] if c["kind"] == mne.io.constants.FIFF.FIFFV_MEG_CH]
+    return int(kinds[0]) if kinds else 0
+
+
 def _meg_sensor_key(info: mne.Info) -> str:
     return _digest(VERSION["meg"], "meg", info.ch_names, [c["coil_type"] for c in info["chs"]],
                    np.round(np.array([c["loc"] for c in info["chs"]]), 6), info["comps"] and
-                   [c["kind"] for c in info["comps"]], mne.io.get_current_comp(info) if info["comps"] else 0)
+                   [c["kind"] for c in info["comps"]], comp_grade(info))
 
 
 def _trans_distance(a: np.ndarray, b: np.ndarray) -> tuple[float, float]:
@@ -297,7 +304,7 @@ def _info_key(info: mne.Info) -> str:
                    np.round(np.nan_to_num(np.array([c["loc"] for c in info["chs"]])), 7),
                    np.round(np.array([d["r"] for d in info["dig"] or []]), 7).reshape(-1, 3),
                    [d["kind"] for d in info["dig"] or []], [c["kind"] for c in info["comps"]],
-                   mne.io.get_current_comp(info) if info["comps"] else 0)
+                   comp_grade(info))
 
 
 def extract_infos(records, infos_dir: str | Path) -> None:
@@ -698,7 +705,7 @@ def montage_forward(mon: dict, tpl: dict, templates: dict) -> dict:
             "missing_positions_dropped": mon.get("missing_positions", []),
             "bads": "listed, included in the leadfield"}
     if mon["kind"] == "meg" and info["comps"]:
-        prov["ctf_compensation_grade"] = int(mne.io.get_current_comp(info))
+        prov["ctf_compensation_grade"] = comp_grade(info)
     out["provenance"] = np.array(json.dumps(prov))
     return out
 
