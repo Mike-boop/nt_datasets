@@ -277,16 +277,20 @@ def _run(fn, job):
 # ---------------------------------------------------------------------------------------------------------------
 
 def _stimulus_jobs(df: pd.DataFrame) -> Dict[str, dict]:
-    """{stim id: {name, path}} of every stimulus with audio; a name with two different audio files raises."""
-    stims: Dict[str, dict] = {}
+    """{stim id: {sid, name, path}} of every stimulus with audio. The id is the stimulus name, or, when one name has
+    several audio files (varano2022: stimuli/audio/F09.wav and stimuli/visual/F09.wav), <folder>_<name> for each."""
+    paths: Dict[str, set] = {}
     for slot in stimulus_slots(df):
-        if (slot, "audio") not in df.columns:
-            continue
-        for name, path in df[[(slot, "name"), (slot, "audio")]].dropna().itertuples(index=False):
-            sid = stim_id(name)
-            if sid in stims and Path(stims[sid]["path"]) != Path(path):
+        if (slot, "audio") in df.columns:
+            for name, path in df[[(slot, "name"), (slot, "audio")]].dropna().itertuples(index=False):
+                paths.setdefault(str(name), set()).add(str(Path(path)))
+    stims: Dict[str, dict] = {}
+    for name, files in paths.items():
+        for path in sorted(files):
+            sid = stim_id(name if len(files) == 1 else f"{Path(path).parent.name}_{name}")
+            if sid in stims:
                 raise ValueError(f"stimulus id {sid} for two audio files: {stims[sid]['path']}, {path}")
-            stims[sid] = {"sid": sid, "name": name, "path": str(path)}
+            stims[sid] = {"sid": sid, "name": name, "path": path}
     return stims
 
 
@@ -372,7 +376,9 @@ def _read_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
-def _trials_table(df: pd.DataFrame, bases: List[str], sidecars: Dict[str, dict]) -> pd.DataFrame:
+def _trials_table(df: pd.DataFrame, bases: List[str], sidecars: Dict[str, dict],
+                  sids: Dict[str, str]) -> pd.DataFrame:
+    """One row per exported trial; sids maps an audio path to its stimulus id (_stimulus_jobs)."""
     rows = []
     slots = stimulus_slots(df)
     for (_, r), base in zip(df.iterrows(), bases):
@@ -392,9 +398,11 @@ def _trials_table(df: pd.DataFrame, bases: List[str], sidecars: Dict[str, dict])
             if name is None or pd.isna(name):
                 continue
             has_audio = (slot, "audio") in r.index and isinstance(r[slot, "audio"], (str, Path))
-            row.update({f"{slot}_stim": stim_id(name), f"{slot}_onset": r.get((slot, "onset")),
+            sid = sids.get(str(Path(r[slot, "audio"]))) if has_audio else None
+            sid = sid or stim_id(name)
+            row.update({f"{slot}_stim": sid, f"{slot}_onset": r.get((slot, "onset")),
                         f"{slot}_duration": r.get((slot, "duration")),
-                        f"{slot}_file": f"stimuli/{stim_id(name)}_gammatone.npy" if has_audio else None})
+                        f"{slot}_file": f"stimuli/{sid}_gammatone.npy" if has_audio else None})
         if "provenance" in r.index.get_level_values(0):
             row.update({f"prov_{k}": v for k, v in r["provenance"].items()})
         if "onset_s" in t.index and pd.notna(t.get("onset_s")):
@@ -440,7 +448,7 @@ def finalize(std_dir: Path, out_dir: Path, df: pd.DataFrame, bases: List[str], s
     sidecars = {b: sc for b in bases if (sc := _read_json(out_dir / "neural" / f"{b}.json")) is not None}
     for ns, content in _channel_files(sidecars).items():
         _write_json(out_dir / f"channels_{ns}.json", content)
-    table = _trials_table(df, bases, sidecars)
+    table = _trials_table(df, bases, sidecars, {s["path"]: k for k, s in stims.items()})
     table.to_csv(out_dir / "trials.tsv", sep="\t", index=False, na_rep="n/a")
     stim_sc = {s: sc for s in stims if (sc := _read_json(out_dir / "stimuli" / f"{s}_gammatone.json"))}
     audio_rates = sorted({sc["audio_fs"] for sc in stim_sc.values()})

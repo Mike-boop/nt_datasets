@@ -72,3 +72,17 @@ def test_cli_pilot(tmp_path, capsys):
     _toy_dataset(tmp_path / "std")
     main([str(tmp_path / "std"), str(tmp_path / "npy"), "--bands", "8", "--subjects", "001", "--max-trials", "1"])
     assert json.loads(capsys.readouterr().out)["n_trials"] == 1
+
+
+def test_stimulus_ids_unique_per_audio_file():
+    """One name with two audio files (varano2022 audio/ and visual/) gets folder-qualified ids, else the name."""
+    import pandas as pd
+
+    from cnsp_datasets.export.npy import _stimulus_jobs
+    cols = pd.MultiIndex.from_tuples([("attended", "name"), ("attended", "audio"), ("visual", "name"),
+                                      ("visual", "audio")])
+    df = pd.DataFrame([["F09", "/s/audio/F09.wav", "F09", "/s/visual/F09.wav"],
+                       ["F10", "/s/audio/F10.wav", None, None]], columns=cols)
+    stims = _stimulus_jobs(df)
+    assert set(stims) == {"audio_F09", "visual_F09", "F10"}
+    assert stims["visual_F09"]["path"] == "/s/visual/F09.wav"
