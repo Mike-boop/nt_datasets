@@ -150,3 +150,23 @@ def test_run_refuses_empty_source(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="0 usable files"):
         fw.run(tmp_path / "gone", tmp_path / "out", tmp_path / "templates", dataset="gone")
     assert keep.exists()
+
+
+def _mag_info(pos):
+    info = mne.create_info([f"M{i}" for i in range(len(pos))], 100.0, "mag")
+    for ch, p in zip(info["chs"], pos):
+        ch["loc"][:3] = p
+    with info._unlock():
+        info["dev_head_t"] = mne.transforms.Transform("meg", "head", np.eye(4))
+    return info
+
+
+def test_clear_inner_skull():
+    skull = np.vstack([_sphere(500, 0.07), _sphere(500, 0.07) * [1, 1, -1]])
+    tpl = {"bem_meg": {"surfs": [{"rr": skull}]}, "trans": {"trans": np.eye(4)}}
+    corrupt = np.vstack([_sphere(40, 0.12, seed=3), [[0.0, 0.0, 0.05]]])  # a good channel, corrupt position
+    info, shift, dropped = fw._clear_inner_skull(_mag_info(corrupt), tpl)
+    assert dropped == ["M40"] and shift == 0 and "M40" not in info.ch_names
+    low = _sphere(40, 0.075, seed=3) + [0, 0, -0.01]  # a head deep in the helmet: lateral sensors inside
+    info, shift, dropped = fw._clear_inner_skull(_mag_info(low), tpl)
+    assert not dropped and 0 < shift <= 20 and info["dev_head_t"]["trans"][2, 3] == pytest.approx(shift / 1e3)

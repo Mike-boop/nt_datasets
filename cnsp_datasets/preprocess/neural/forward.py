@@ -446,6 +446,7 @@ def fit_sphere(pos: np.ndarray) -> tuple[np.ndarray, float, float]:
     return centre, radius, rms
 
 
+DEEP_SENSOR_M = 0.03
 SPHERE_RMS_M = 5e-4  # positions this close to a sphere are a spherical template (biosemi, easycap-M*, .bvef)
 LANDMARKS_1020 = (("Fpz", (0, 1, 0)), ("T7", (-1, 0, 0)), ("T8", (1, 0, 0)), ("Oz", (0, -1, 0)), ("Cz", (0, 0, 1)))
 
@@ -574,8 +575,10 @@ def _type_scale(info: mne.Info, gain: np.ndarray) -> np.ndarray:
 
 def _clear_inner_skull(info: mne.Info, tpl: dict, step_mm: float = 2.0, max_mm: float = 20.0):
     """
-    (info, shift mm, dropped channels) so that no MEG sensor lies inside the template inner skull: bad channels
-    inside it are dropped (corrupt positions, e.g. a KIT channel 68 mm from the device origin); if good ones
+    (info, shift mm, dropped channels) so that no MEG sensor lies inside the template inner skull: channels
+    inside it that are bad or lie DEEP_SENSOR_M closer to the device origin than the median sensor are dropped
+    (corrupt positions: karunathilake2023's KIT channel MEG 056 sits 68 mm from the origin, the others >= 114
+    mm, and is marked bad in 29 of 39 sessions); if good ones
     remain inside (a head deeper in the helmet than fsaverage's size allows), the head is moved down in the head
     frame by step_mm until they clear it (at most max_mm; dev_head_t of the returned copy changes).
     """
@@ -587,7 +590,10 @@ def _clear_inner_skull(info: mne.Info, tpl: dict, step_mm: float = 2.0, max_mm: 
         rr = mne.transforms.apply_trans(head_mri @ t, np.array([info["chs"][i]["loc"][:3] for i in picks]))
         return [info.ch_names[i] for i, f in zip(picks, hull.find_simplex(rr) >= 0) if f]
 
-    dropped = [n for n in inside(info["dev_head_t"]["trans"]) if n in info["bads"]]
+    picks = mne.pick_types(info, meg=True, ref_meg=False, exclude=[])
+    norm = {info.ch_names[i]: np.linalg.norm(info["chs"][i]["loc"][:3]) for i in picks}
+    deep = np.median(list(norm.values())) - DEEP_SENSOR_M  # far inside the helmet: a corrupt position
+    dropped = [n for n in inside(info["dev_head_t"]["trans"]) if n in info["bads"] or norm[n] < deep]
     if dropped:
         info = mne.pick_info(info, [i for i, n in enumerate(info.ch_names) if n not in dropped])
     shift = 0.0
