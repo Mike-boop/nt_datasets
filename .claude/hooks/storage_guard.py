@@ -7,7 +7,8 @@
   refreshed in the background by one detached du at most every 10 minutes; the hook never waits for du, so the
   limit can be overshot by what is written between measurements.
 
-Exit code 2 blocks the tool call and shows stderr to Claude. The Bash checks are heuristic.
+Supports both Claude Code (`tool_name`/`tool_input`, exit code 2 on block) and Antigravity (`toolCall`, JSON
+`{"decision": "deny"|"allow"}` on stdout). The Bash/run_command checks are heuristic.
 """
 import json
 import os
@@ -38,6 +39,7 @@ def read_limit_file():
     except OSError:
         return None
 
+
 CACHE = f"{TMP}/.storage_guard_du.json"
 CACHE_LOCK = f"{TMP}/.storage_guard_du.lock"
 CACHE_MAX_AGE_S = 600
@@ -53,14 +55,16 @@ def _read_cache():
 
 
 def _measure():
-    out = subprocess.run(["du", "-s", "--block-size=1G", TMP], capture_output=True, text=True)
-    return int(out.stdout.split()[0]) if out.returncode == 0 and out.stdout else None
+    out = subprocess.run(["du", "-sk", TMP], capture_output=True, text=True)
+    return int(round(int(out.stdout.split()[0]) / (1024 * 1024))) if out.returncode == 0 and out.stdout else None
 
 
 def refresh_cache():
     """Measure TMP (one du at a time, under CACHE_LOCK) and write CACHE. Run detached by tmp_used_gb."""
     import fcntl
     import time
+    if not os.path.isdir(TMP):
+        return
     with open(CACHE_LOCK, "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -83,10 +87,12 @@ def tmp_used_gb():
     (0 before the first measurement, so the very first check after a reset does not block).
     """
     import time
+    if not os.path.isdir(TMP):
+        return 0
     cached = _read_cache()
     if not cached or time.time() - cached[0] >= CACHE_MAX_AGE_S:
         try:
-            subprocess.Popen([sys.executable, os.path.abspath(__file__), "--refresh"], stdin=subprocess.DEVNULL,
+            subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "--refresh"], stdin=subprocess.DEVNULL,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         except OSError:
             pass
@@ -103,16 +109,25 @@ def protected(path):
     return (path == ROOT or path.startswith(ROOT + "/")) and not (path == TMP or path.startswith(TMP + "/"))
 
 
-def block(msg):
+def block(msg, mode="claude"):
+    if mode == "agy":
+        print(json.dumps({"decision": "deny", "reason": msg}))
+        sys.exit(0)
     print(msg, file=sys.stderr)
     sys.exit(2)
 
 
-def check_bash(cmd):
+def allow(mode="claude"):
+    if mode == "agy":
+        print(json.dumps({"decision": "allow"}))
+    sys.exit(0)
+
+
+def check_bash(cmd, mode="claude"):
     for part in re.split(r"&&|\|\||;|\|", cmd):
         for target in re.findall(r">>?\s*(\S+)", part):
             if protected(target):
-                block(f"Blocked: {target} is read-only (only {TMP} may be written).")
+                block(f"Blocked: {target} is read-only (only {TMP} may be written).", mode)
         try:
             tokens = shlex.split(part)
         except ValueError:
@@ -125,23 +140,35 @@ def check_bash(cmd):
             targets = args[-1:]
         for t in targets:
             if protected(t):
-                block(f"Blocked: {t} is read-only (only {TMP} may be written).")
+                block(f"Blocked: {t} is read-only (only {TMP} may be written).", mode)
     if HEAVY.search(cmd):
         used = tmp_used_gb()
         limit = tmp_limit_gb()
         if used > limit:
-            block(f"Blocked: {TMP} uses {used} GB (> {limit:g} GB). Clean up before downloading/standardising.")
+            block(f"Blocked: {TMP} uses {used} GB (> {limit:g} GB). Clean up before downloading/standardising.", mode)
 
 
 def main():
     event = json.load(sys.stdin)
+    if "toolCall" in event:
+        tc = event.get("toolCall") or {}
+        name, args = tc.get("name"), tc.get("args") or {}
+        if name in ("write_file", "edit_file", "replace_file_content", "multi_replace_file_content"):
+            path = args.get("Path") or args.get("TargetFile") or args.get("file_path") or ""
+            if protected(path):
+                block(f"Blocked: {path} is read-only (only {TMP} may be written).", "agy")
+        elif name == "run_command":
+            check_bash(args.get("CommandLine") or args.get("command") or "", "agy")
+        allow("agy")
+
     tool, inp = event.get("tool_name"), event.get("tool_input", {})
     if tool in ("Write", "Edit", "NotebookEdit"):
         path = inp.get("file_path") or inp.get("notebook_path") or ""
         if protected(path):
-            block(f"Blocked: {path} is read-only (only {TMP} may be written).")
+            block(f"Blocked: {path} is read-only (only {TMP} may be written).", "claude")
     elif tool == "Bash":
-        check_bash(inp.get("command", ""))
+        check_bash(inp.get("command", ""), "claude")
+    allow("claude")
 
 
 if __name__ == "__main__":
