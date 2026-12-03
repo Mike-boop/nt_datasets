@@ -1,4 +1,4 @@
-"""The PreToolUse hooks in .claude/hooks, run as Claude Code runs them (JSON on stdin, exit 2 = blocked)."""
+"""The PreToolUse hooks in .claude/hooks, run as Claude Code and Antigravity run them."""
 import json
 import subprocess
 import sys
@@ -11,7 +11,13 @@ HOOKS = Path(__file__).resolve().parents[1] / ".claude" / "hooks"
 
 def run(hook, command, env=None):
     event = {"tool_name": "Bash", "tool_input": {"command": command}}
-    return subprocess.run([sys.executable, str(HOOKS / hook)], input=json.dumps(event), text=True,
+    return subprocess.run([sys.executable, "-I", str(HOOKS / hook)], input=json.dumps(event), text=True,
+                          capture_output=True, env=env)
+
+
+def run_agy(hook, tool_name, args, env=None):
+    event = {"toolCall": {"name": tool_name, "args": args}}
+    return subprocess.run([sys.executable, "-I", str(HOOKS / hook)], input=json.dumps(event), text=True,
                           capture_output=True, env=env)
 
 
@@ -25,6 +31,9 @@ def run(hook, command, env=None):
 ])
 def test_command_guard_blocks(cmd):
     assert run("command_guard.py", cmd).returncode == 2
+    res = run_agy("command_guard.py", "run_command", {"CommandLine": cmd})
+    assert res.returncode == 0
+    assert json.loads(res.stdout)["decision"] == "deny"
 
 
 @pytest.mark.parametrize("cmd", [
@@ -38,6 +47,19 @@ def test_command_guard_blocks(cmd):
 ])
 def test_command_guard_allows(cmd):
     assert run("command_guard.py", cmd).returncode == 0
+    res = run_agy("command_guard.py", "run_command", {"CommandLine": cmd})
+    assert res.returncode == 0
+    assert json.loads(res.stdout) == {"decision": "allow"}
+
+
+def test_storage_guard_agy():
+    ok = run_agy("storage_guard.py", "write_file", {"Path": "/data_storage/gu08wuvu/datasets/tmp/review/x/notes.txt"})
+    assert ok.returncode == 0 and json.loads(ok.stdout) == {"decision": "allow"}
+    bad = run_agy("storage_guard.py", "edit_file", {"Path": "/data_storage/gu08wuvu/datasets/accou2023/sub-01.fif"})
+    assert bad.returncode == 0 and json.loads(bad.stdout)["decision"] == "deny"
+    bad_cmd = run_agy("storage_guard.py", "run_command",
+                      {"CommandLine": "rm -rf /data_storage/gu08wuvu/datasets/accou2023"})
+    assert bad_cmd.returncode == 0 and json.loads(bad_cmd.stdout)["decision"] == "deny"
 
 
 def test_zenodo_flag(tmp_path, monkeypatch):
