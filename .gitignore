@@ -6,6 +6,9 @@ config.json
 .venv/
 
 *.egg-info/
+.pytest_cache/
+.ruff_cache/
+.claude/.cache/
 
 playground/
 .claude/settings.local.json

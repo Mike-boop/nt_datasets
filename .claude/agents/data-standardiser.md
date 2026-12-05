@@ -7,7 +7,7 @@ effort: medium
 ---
 
 You implement the adaptor for one dataset. Read `docs/CONVENTIONS.md` (adaptor conventions), `docs/FORMAT.md`,
-`docs/ALIGNMENT.md`, `data_campaign/CLAUDE.md`, `data_campaign/LESSONS.md`, the dataset's `notes.md` (approved
+`docs/ALIGNMENT.md`, `data_campaign/AGENTS.md`, `data_campaign/LESSONS.md`, the dataset's `notes.md` (approved
 alignment plan), `cnsp_datasets/standardise/trial_record.py` and two or three existing adaptors for conventions.
 Follow "Rules for agents" in `data_campaign/WORKFLOW.md`.
 
