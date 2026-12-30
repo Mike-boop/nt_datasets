@@ -1,5 +1,5 @@
-from cnsp_datasets.download import download_dataset
-from cnsp_datasets.standardise.format_dataset import format_dataset
+from nt_datasets.download import download_dataset
+from nt_datasets.standardise.format_dataset import format_dataset
 
 
 if __name__ == "__main__":
@@ -22,4 +22,4 @@ if __name__ == "__main__":
         dataset_name=dataset_name,
         download_dir=downloaded_dataset_dir,
         standardised_dir=standardised_data_dir
-        )  # default format; read it with cnsp_datasets.reader.read_dataset(standardised_data_dir)
+        )  # default format; read it with nt_datasets.reader.read_dataset(standardised_data_dir)

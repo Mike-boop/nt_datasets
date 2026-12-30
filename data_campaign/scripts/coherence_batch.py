@@ -28,10 +28,10 @@ from coherence.coherence import (coherence_from_prep, null_coherence_shuffled_wi
 from scipy.fft import next_fast_len  # noqa: E402
 from scipy.signal import hilbert  # noqa: E402
 
-from cnsp_datasets.preprocess.base import get_stim_array  # noqa: E402
-from cnsp_datasets.preprocess.stimulus import ResampleStimulus  # noqa: E402
-from cnsp_datasets.standardise.legacy_flat import FlatSourceV1  # noqa: E402
-from cnsp_datasets.validate.load import load_neural, resampled  # noqa: E402
+from nt_datasets.preprocess.base import get_stim_array  # noqa: E402
+from nt_datasets.preprocess.stimulus import ResampleStimulus  # noqa: E402
+from nt_datasets.standardise.legacy_flat import FlatSourceV1  # noqa: E402
+from nt_datasets.validate.load import load_neural, resampled  # noqa: E402
 
 N_NULL = int(os.environ.get("COHERENCE_NULL", 1))
 THREADS = int(os.environ.get("COHERENCE_THREADS", 3))

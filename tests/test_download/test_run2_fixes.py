@@ -4,9 +4,9 @@ import zipfile
 
 import pytest
 
-from cnsp_datasets.download.data_downloader import MAX_RETRY_AFTER, _HTTPError, _retry_delay
-from cnsp_datasets.download.download_helpers import extract_archives, is_macos_metadata
-from cnsp_datasets.standardise.adaptor import BaseAdaptor
+from nt_datasets.download.data_downloader import MAX_RETRY_AFTER, _HTTPError, _retry_delay
+from nt_datasets.download.download_helpers import extract_archives, is_macos_metadata
+from nt_datasets.standardise.adaptor import BaseAdaptor
 
 
 def test_macos_metadata_is_not_extracted(tmp_path):
@@ -29,7 +29,7 @@ def test_sorted_glob_skips_macosx(tmp_path):
 
 
 def test_find_one_ignores_macosx(tmp_path):
-    from cnsp_datasets.datasets.simon_base.common import find_one
+    from nt_datasets.datasets.simon_base.common import find_one
     for p in ("stimuli/s", "__MACOSX/stimuli/s"):
         (tmp_path / p).mkdir(parents=True)
     assert find_one(os.path.join(tmp_path, "**", "stimuli", "s")) == os.path.join(tmp_path, "stimuli", "s")
@@ -44,7 +44,7 @@ def test_429_without_retry_after_backs_off_for_minutes():
 def test_failed_files_raise_after_the_batch(tmp_path, monkeypatch):
     """The downloader used to return success with failed files (diliberto2023, OSF HTTP 429)."""
     import importlib
-    dd = importlib.import_module("cnsp_datasets.download.download_dataset")
+    dd = importlib.import_module("nt_datasets.download.download_dataset")
     monkeypatch.setattr(dd, "load_registry", lambda path=None: {"x": dd.Dataset("x", "osf", ["id"], "")})
     monkeypatch.setattr(dd.Dataset, "resolve_downloadables", lambda self: [])
     monkeypatch.setattr(dd.DataDownloader, "download_batch",
@@ -57,7 +57,7 @@ def test_failed_files_raise_after_the_batch(tmp_path, monkeypatch):
 
 def test_zip_with_unsupported_compression_falls_back(tmp_path, monkeypatch):
     """zipfile cannot read Deflate64 (vanheusden2020): extract_archives hands such zips to Info-ZIP unzip / bsdtar."""
-    import cnsp_datasets.download.download_helpers as dh
+    import nt_datasets.download.download_helpers as dh
     with zipfile.ZipFile(tmp_path / "a.zip", "w") as z:
         z.writestr("x.txt", "x")
     calls = []
@@ -72,7 +72,7 @@ def test_zip_with_unsupported_compression_falls_back(tmp_path, monkeypatch):
 
 def test_unsupported_zip_extractor_uses_unzip(tmp_path):
     import shutil
-    import cnsp_datasets.download.download_helpers as dh
+    import nt_datasets.download.download_helpers as dh
     if shutil.which("unzip") is None:
         pytest.skip("no unzip")
     with zipfile.ZipFile(tmp_path / "a.zip", "w") as z:

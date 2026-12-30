@@ -35,7 +35,7 @@ def settings(env=None) -> dict:
     repo = Path(env.get("CNSP_REPO") or REPO_DEFAULT)
     sys.path.insert(0, str(repo))
     try:
-        from cnsp_datasets.config import get_path
+        from nt_datasets.config import get_path
     except Exception:  # noqa: BLE001 - settings must work without a full install (tests, bootstrap)
         def get_path(name, required=False):
             return None

@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from cnsp_datasets.datasets.wang2025.adaptor import patched_header
+from nt_datasets.datasets.wang2025.adaptor import patched_header
 
 
 def test_patched_header(tmp_path):
@@ -25,7 +25,7 @@ def _vmrk(tmp_path, markers):
 
 
 def test_onsets_rules(tmp_path):
-    from cnsp_datasets.datasets.wang2025.alignment import onsets as on
+    from nt_datasets.datasets.wang2025.alignment import onsets as on
     mk = on.markers(_vmrk(tmp_path, [(11, 10001), (11, 20001)]))
     assert mk == {"S11": 20.0}  # first marker, 0-based
     rows = on.subject_rows(1, mk)  # group A, timeline
@@ -45,7 +45,7 @@ def test_onsets_rules(tmp_path):
 def test_dnn_table_covers_sections():
     import pandas as pd
 
-    from cnsp_datasets.datasets.wang2025.adaptor import DNN_ONSETS, ONSETS
+    from nt_datasets.datasets.wang2025.adaptor import DNN_ONSETS, ONSETS
     on = pd.read_csv(ONSETS, keep_default_na=False)
     dnn = pd.read_csv(DNN_ONSETS)
     sections = set(on.loc[on.condition != "n/a", ["sub", "pos"]].itertuples(index=False, name=None))
@@ -56,7 +56,7 @@ def test_dnn_table_covers_sections():
 def test_dnn_row_sign():
     import numpy as np
 
-    from cnsp_datasets.datasets.wang2025.alignment.dnn_onsets import row
+    from nt_datasets.datasets.wang2025.alignment.dnn_onsets import row
 
     class Rec:
         subject, trial, condition = 1, 2, "mixed"
@@ -72,7 +72,7 @@ def test_dnn_onset_applied(tmp_path, monkeypatch):
     import pandas as pd
     import soundfile
 
-    from cnsp_datasets.datasets.wang2025 import adaptor as A
+    from nt_datasets.datasets.wang2025 import adaptor as A
     (tmp_path / "stimuli").mkdir()
     for s in ("mix", "single_female", "single_male"):
         soundfile.write(tmp_path / "stimuli" / f"{s}.wav", np.zeros(441), A.AUDIO_FS, subtype="PCM_16")

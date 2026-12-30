@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import soundfile
 
-from cnsp_datasets.datasets.brennan2018.adaptor import Brennan2018Adaptor
+from nt_datasets.datasets.brennan2018.adaptor import Brennan2018Adaptor
 
 
 def _download(root):

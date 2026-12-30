@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # repository
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # data_campaign/scripts (dnn_offsets)
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")
 import dnn_offsets as D  # noqa: E402
-from cnsp_datasets.standardise.flat_sink import FlatSourceV1  # noqa: E402
+from nt_datasets.standardise.flat_sink import FlatSourceV1  # noqa: E402
 
 std, out = sys.argv[1:3]
 os.makedirs(f"{out}/cache", exist_ok=True)

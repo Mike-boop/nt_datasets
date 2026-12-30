@@ -19,7 +19,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
-SEGMAP = paths.REPO / "cnsp_datasets/datasets/libribrain100/alignment/segmap.csv"
+SEGMAP = paths.REPO / "nt_datasets/datasets/libribrain100/alignment/segmap.csv"
 
 
 def main(out):

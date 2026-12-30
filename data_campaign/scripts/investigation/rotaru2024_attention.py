@@ -24,9 +24,9 @@ from scipy.stats import wilcoxon  # noqa: E402
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from cnsp_datasets.reader import open_source  # noqa: E402
-from cnsp_datasets.validate.load import bandpass, load_neural, resampled, stimulus_feature  # noqa: E402
-from cnsp_datasets.validate.models import autocorr, convolve, corr, forward_trf, xcorr  # noqa: E402
+from nt_datasets.reader import open_source  # noqa: E402
+from nt_datasets.validate.load import bandpass, load_neural, resampled, stimulus_feature  # noqa: E402
+from nt_datasets.validate.models import autocorr, convolve, corr, forward_trf, xcorr  # noqa: E402
 
 FS, LAGS = 64, np.arange(round(-0.2 * 64), round(0.6 * 64) + 1)
 SHIFTS = np.arange(-64, 65, 4)

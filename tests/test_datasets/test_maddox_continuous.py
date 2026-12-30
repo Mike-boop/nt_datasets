@@ -14,13 +14,13 @@ import pandas as pd
 import pytest
 from scipy.signal import butter, sosfiltfilt
 
-from cnsp_datasets import reader
-from cnsp_datasets.datasets.maddox_base.common import TUBE_DELAY, bids_run, load_recording
-from cnsp_datasets.datasets.polonenko2024.adaptor import Polonenko2024Adaptor
-from cnsp_datasets.datasets.polonenko2026.adaptor import EP_PREAMP_GAIN, Polonenko2026Adaptor
-from cnsp_datasets.datasets.shan2024.adaptor import Shan2024Adaptor
-from cnsp_datasets.standardise.continuous_sink import ContinuousSink
-from cnsp_datasets.standardise.trial_record import StimulusRecord
+from nt_datasets import reader
+from nt_datasets.datasets.maddox_base.common import TUBE_DELAY, bids_run, load_recording
+from nt_datasets.datasets.polonenko2024.adaptor import Polonenko2024Adaptor
+from nt_datasets.datasets.polonenko2026.adaptor import EP_PREAMP_GAIN, Polonenko2026Adaptor
+from nt_datasets.datasets.shan2024.adaptor import Shan2024Adaptor
+from nt_datasets.standardise.continuous_sink import ContinuousSink
+from nt_datasets.standardise.trial_record import StimulusRecord
 from tests.test_datasets.test_shan2024 import SCALP
 
 FS = 10000

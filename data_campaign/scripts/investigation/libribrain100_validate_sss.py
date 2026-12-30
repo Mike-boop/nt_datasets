@@ -10,8 +10,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")
 import mne
-from cnsp_datasets.standardise.format_dataset import get_adaptor_class
-from cnsp_datasets.validate import group_by_subject, report, validate
+from nt_datasets.standardise.format_dataset import get_adaptor_class
+from nt_datasets.validate import group_by_subject, report, validate
 
 ddir, out, flt = sys.argv[1:4]
 n_jobs = int(sys.argv[4]) if len(sys.argv) > 4 else 1

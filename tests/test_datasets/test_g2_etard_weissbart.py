@@ -3,8 +3,8 @@ import numpy as np
 import pandas as pd
 import soundfile
 
-from cnsp_datasets.datasets.etard2019 import adaptor as etard
-from cnsp_datasets.datasets.weissbart2019 import adaptor as weissbart
+from nt_datasets.datasets.etard2019 import adaptor as etard
+from nt_datasets.datasets.weissbart2019 import adaptor as weissbart
 
 FS = 1000  # wav rate of the synthetic streams (1 sample = 1 ms)
 

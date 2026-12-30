@@ -15,8 +15,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")
-from cnsp_datasets.reader import open_source  # noqa: E402
-from cnsp_datasets.validate import checks, group_by_subject  # noqa: E402
+from nt_datasets.reader import open_source  # noqa: E402
+from nt_datasets.validate import checks, group_by_subject  # noqa: E402
 
 std, out, ns = sys.argv[1:4]
 SUBSETS = ["att_all", "ign_all", "att_omni-noname", "att_omni", "att_beam", "att_freefield"]

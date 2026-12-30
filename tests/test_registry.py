@@ -3,7 +3,7 @@ import sys
 
 import pytest
 
-from cnsp_datasets import registry
+from nt_datasets import registry
 
 
 def test_every_dataset_json_is_valid_and_downloads_are_unique():
@@ -11,6 +11,10 @@ def test_every_dataset_json_is_valid_and_downloads_are_unique():
     assert len(cat) > 50
     keys = registry.downloads()
     assert all(entry["source"] and entry["identifiers"] for entry in keys.values())
+
+
+def test_public_adaptor_uses_installed_package_name():
+    assert registry.adaptor_module("accou2023") == "nt_datasets.datasets.accou2023.adaptor"
 
 
 def test_every_adaptor_folder_has_metadata():

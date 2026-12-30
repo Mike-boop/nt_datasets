@@ -7,7 +7,7 @@ rectified derivative (onset envelope). Optional: --seconds a,b uses only that wi
 --conditions keeps only trials whose condition starts with one of the given prefixes.
 
 Used for thornton2025 (moved 2026-11-29 from tmp/review/scripts/earEEG/aad_check.py; paths via paths.py,
-FlatSourceV1 -> cnsp_datasets.reader.open_source).
+FlatSourceV1 -> nt_datasets.reader.open_source).
 
 usage: thornton2025_aad_check.py STD_DIR OUT_DIR [--feature env|onset] [--seconds a,b] [--conditions p1,p2]
        [--picks eeg]
@@ -29,7 +29,7 @@ from scipy.fft import next_fast_len  # noqa: E402
 from scipy.signal import butter, hilbert, resample_poly, sosfiltfilt  # noqa: E402
 from scipy.stats import wilcoxon  # noqa: E402
 
-from cnsp_datasets.reader import open_source  # noqa: E402
+from nt_datasets.reader import open_source  # noqa: E402
 
 FS = 64
 LAGS = np.arange(0, 33)

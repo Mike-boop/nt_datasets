@@ -15,8 +15,8 @@ import sys
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
 import paths  # noqa: E402  (puts the repository on sys.path)
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")
-from cnsp_datasets.standardise.legacy_flat import FlatSourceV1  # noqa: E402
-from cnsp_datasets.validate import checks, group_by_subject  # noqa: E402
+from nt_datasets.standardise.legacy_flat import FlatSourceV1  # noqa: E402
+from nt_datasets.validate import checks, group_by_subject  # noqa: E402
 
 COMMON = ["Fp1", "Fpz", "Fp2", "AF3", "AF4", "F7", "F5", "F3", "F1", "Fz", "F2", "F4", "F6", "F8", "FT7", "FC5",
           "FC3", "FC1", "FCz", "FC2", "FC4", "FC6", "FT8", "T7", "C5", "C3", "C1", "Cz", "C2", "C4", "C6", "T8",

@@ -1,7 +1,7 @@
 """
 Independent onset/drift grid for every bentum2023 block of one condition (dialogues 900 s, stories ~717 s, news ~257 s), as a cross-check of
 playground/bentum2023/full_run.py, using a different classifier (fs128_1020-64_broadband, 128 Hz) and only the
-cnsp_datasets.align primitives.
+nt_datasets.align primitives.
 
 Per block (EEG without drift correction, cut at the onset marker):
   - lag scan +/-500 ms (5 s windows, 1 s hop), joint onset x drift fit on a -150..150 ppm grid (joint_fit),
@@ -32,11 +32,11 @@ from scipy.stats import zscore
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402  (puts the repository on sys.path)
 PLAYGROUND = Path(os.environ.get("CNSP_PLAYGROUND", paths.REPO / "playground"))  # untracked (.gitignore)
-from cnsp_datasets.align.scan import joint_fit, lag_scores, pooled_drift
-from cnsp_datasets.align.specs import load_classifier
-from cnsp_datasets.datasets.bentum2023.adaptor import Bentum2023Adapter
-from cnsp_datasets.preprocess.base import get_stim_array
-from cnsp_datasets.preprocess.neural import ResampleNeural
+from nt_datasets.align.scan import joint_fit, lag_scores, pooled_drift
+from nt_datasets.align.specs import load_classifier
+from nt_datasets.datasets.bentum2023.adaptor import Bentum2023Adapter
+from nt_datasets.preprocess.base import get_stim_array
+from nt_datasets.preprocess.neural import ResampleNeural
 
 BENTUM = str(paths.R.parents[1] / "bentum2023/downloaded")  # the download, next to tmp/review
 MODEL = sys.argv[sys.argv.index("--model") + 1] if "--model" in sys.argv else str(PLAYGROUND / "accou2023/classifiers/fs512_1020-64_broadband.pt")

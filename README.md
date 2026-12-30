@@ -1,6 +1,24 @@
-# CNSP-Datasets: tools for downloading and standardising publicly-available data
+# nt_datasets
 
-Quick start: check out the examples.
+Download and standardise publicly available continuous-speech M/EEG datasets.
+
+## Quick start
+
+Install from the repository root with `python -m pip install -e .`. To list the available datasets, run
+
+```python
+from nt_datasets import registry
+
+print(sorted(registry.catalogue()))
+```
+
+See the [download and standardisation example](examples/download_reformat_dataset.py) for a full workflow.
+
+### Upgrading from `cnsp_datasets`
+
+Reinstall the package and replace `cnsp_datasets` with `nt_datasets` in imports and `python -m` commands.
+Existing `CNSP_*` environment variables still work. The package checks `~/.config/nt_datasets/` first,
+then `~/.config/cnsp_datasets/` for existing `paths.json` and `secrets.json` files unless you set an explicit path.
 
 Documentation of the standard format, alignment and validation: [docs/](docs/README.md).
 
@@ -8,7 +26,7 @@ This resource is possible thanks to the efforts of my co-developers [Constantin 
 
 ## Downloading datasets:
 
-CNSP-datasets provides a convenient way to obtain publicly-available data. No more manual downloads of large numbers of files or huge archives, and no need to configure separate download clients for the various repositories where relevant datasets are often found. Parallel preprocessing pipelines are currently experimental.
+`nt_datasets` provides a convenient way to obtain publicly-available data. No more manual downloads of large numbers of files or huge archives, and no need to configure separate download clients for the various repositories where relevant datasets are often found. Parallel preprocessing pipelines are currently experimental.
 
 
 Current repositories supported include:
@@ -66,10 +84,10 @@ The concept is as follows: first, one writes code which downloads the dataset in
 
 ### Download to-dos:
 
-1. Parallelise extracting archives (see [here](cnsp_datasets/download/download_helpers.py))
+1. Parallelise extracting archives (see [here](nt_datasets/download/download_helpers.py))
 2. Support external OSF storage providers (s3, gdrive, etc.)
 3. Write tests for UMD Drum: we are currently web-scraping this repo, an approach which is likely to break at some point
-4. Check if there is a mapping between Deep Blue dataset IDs and their dois (so we can keep the unified `doi_to_downloadables` convention in [download_helpers.py](cnsp_datasets/download/download_helpers.py)).
+4. Check if there is a mapping between Deep Blue dataset IDs and their dois (so we can keep the unified `doi_to_downloadables` convention in [download_helpers.py](nt_datasets/download/download_helpers.py)).
     - If not, I supposed one could follow the doi link and scrape the Deep Blue ID...
 5. Unify OSF/OpenNeuro tree-walk algorithms (easier to maintain). Add concurrency to OpenNeuro tree-walking.
 6. Include a schema to validate the dataset_registry.json file.

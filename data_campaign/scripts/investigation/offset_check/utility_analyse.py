@@ -95,7 +95,7 @@ def load(d):
         return None
     res = json.loads(f.read_text())
     if "validator" in str(f):  # earlier-study run: recompute against the current templates (in-template: circular)
-        from cnsp_datasets.validate import offset
+        from nt_datasets.validate import offset
         res["summary"]["offset"] = offset.offsets(res["subjects"])
     if "validator" not in str(f) and "offset_update" not in res["config"]:
         return None  # copy not updated yet
@@ -141,7 +141,7 @@ def main():
         ))
         per[d] = dict(subjects_ms=sub, subjects_r=sr, subjects_secondary=sec, truth=st)
         for name, sel in SPLITS.get(d, []):
-            from cnsp_datasets.validate import offset
+            from nt_datasets.validate import offset
             t2 = offset.trf_offsets([q for q in res["subjects"] if sel(str(q["subject"]))],
                                     offset.load_templates()["eeg_hw"]["trf"])
             v2 = np.array([x for x in t2["subjects_ms"].values() if x is not None], float)

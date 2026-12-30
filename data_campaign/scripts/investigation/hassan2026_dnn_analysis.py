@@ -15,7 +15,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # repository
-from cnsp_datasets.align.scan import peak_offset  # noqa: E402
+from nt_datasets.align.scan import peak_offset  # noqa: E402
 
 R = os.path.join(os.environ.get("CNSP_REVIEW", "/data_storage/gu08wuvu/datasets/tmp/review"), "hassan2026")
 FS, MAX_LAG = 128, 192

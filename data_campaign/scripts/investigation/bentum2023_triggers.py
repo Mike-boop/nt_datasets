@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
-from cnsp_datasets.datasets.bentum2023.drift import estimate_drift, read_block_timings
+from nt_datasets.datasets.bentum2023.drift import estimate_drift, read_block_timings
 
 root = sys.argv[1]
 timings = read_block_timings(os.path.join(root, "XML_INFO"))

@@ -17,8 +17,8 @@ import numpy as np  # noqa: E402
 from scipy.linalg import toeplitz  # noqa: E402
 from scipy.stats import zscore  # noqa: E402
 
-from cnsp_datasets.validate.load import bandpass  # noqa: E402
-from cnsp_datasets.validate.models import autocorr, forward_trf, score, xcorr  # noqa: E402
+from nt_datasets.validate.load import bandpass  # noqa: E402
+from nt_datasets.validate.models import autocorr, forward_trf, score, xcorr  # noqa: E402
 
 REF = "fuglsang2018"
 C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#7b4fd6"]

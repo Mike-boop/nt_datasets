@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402  (puts the repository on sys.path)
 import glob
 import numpy as np
-from cnsp_datasets.datasets.rotaru2026.adaptor import FS, GLITCH, _bursts, _runs
+from nt_datasets.datasets.rotaru2026.adaptor import FS, GLITCH, _bursts, _runs
 E = f"{paths.R}/rotaru2026/extracted/eeg/"
 seen = set()
 for bdf in sorted(glob.glob(E + "sub-*/*_task-O*_eeg.bdf")) + sorted(glob.glob(E + "sub-*/*_task-CLA_eeg.bdf")):

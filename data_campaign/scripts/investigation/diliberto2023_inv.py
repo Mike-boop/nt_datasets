@@ -98,7 +98,7 @@ def match():
 def stim():
     """Envelope autocorrelation, and visual motion vs envelope cross-correlation (lag of the peak, + = picture first)."""
     sm = stim_mat()
-    from cnsp_datasets.validate.load import bandpass
+    from nt_datasets.validate.load import bandpass
     from scipy.stats import zscore
     lags = np.arange(-50, 51)
     out = {}

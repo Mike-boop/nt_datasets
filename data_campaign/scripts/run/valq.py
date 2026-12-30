@@ -20,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import runlib  # noqa: E402
 
-PATTERN = "cnsp_datasets.validate"  # in every validator's command line (validate_one.sh)
+PATTERN = "nt_datasets.validate"  # in every validator's command line (validate_one.sh)
 
 
 def log(msg):

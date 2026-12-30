@@ -25,7 +25,7 @@ def test_raw_extras_bounds_are_absolute_buffer_starts(tmp_path):
 
 
 def test_li2025_reader_drops_a_truncated_last_buffer(tmp_path):
-    from cnsp_datasets.datasets.li2025.adaptor import readable
+    from nt_datasets.datasets.li2025.adaptor import readable
     path = _write(tmp_path)
     with open(path, "r+b") as f:  # cut into the last data buffer
         f.truncate(os.path.getsize(path) - 6000)

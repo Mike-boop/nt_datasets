@@ -5,7 +5,7 @@ where possible) plus the envelope of every stimulus of the trial and of their mi
     python -I extract.py <dataset> [n_jobs] [n_subjects] [standardised folder]
 
 Writes tmp/review/<dataset>/investigation/cache/sub-<s>.pkl (resumable: existing files are skipped).
-Same loading as cnsp_datasets.validate (run2-validation worktree), so the numbers match validation.json.
+Same loading as nt_datasets.validate (run2-validation worktree), so the numbers match validation.json.
 """
 import os
 import pickle
@@ -20,11 +20,11 @@ from paths import R  # noqa: E402  (also puts the repository on sys.path)
 import numpy as np  # noqa: E402
 from scipy.stats import zscore  # noqa: E402
 
-from cnsp_datasets.preprocess.base import get_stim_array  # noqa: E402
-from cnsp_datasets.preprocess.stimulus import HilbertEnvelope, ResampleStimulus  # noqa: E402
-from cnsp_datasets.reader import open_source  # noqa: E402
-from cnsp_datasets.validate.checks import LOW, _subject_bads  # noqa: E402
-from cnsp_datasets.validate.load import bandpass, group_by_subject, load_neural, resampled, stimulus_feature  # noqa: E402
+from nt_datasets.preprocess.base import get_stim_array  # noqa: E402
+from nt_datasets.preprocess.stimulus import HilbertEnvelope, ResampleStimulus  # noqa: E402
+from nt_datasets.reader import open_source  # noqa: E402
+from nt_datasets.validate.checks import LOW, _subject_bads  # noqa: E402
+from nt_datasets.validate.load import bandpass, group_by_subject, load_neural, resampled, stimulus_feature  # noqa: E402
 
 # env overrides for a broader-band cache (e.g. INV_FS=128 INV_BAND=1,15 INV_CACHE=cache128)
 FS = int(os.environ.get("INV_FS", LOW["fs"]))

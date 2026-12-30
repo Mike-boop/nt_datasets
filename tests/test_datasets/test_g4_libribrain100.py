@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 import soundfile
 
-from cnsp_datasets.datasets.libribrain100.adaptor import (TASK_SESSIONS, LibriBrain100Adaptor, _audio_loader,
+from nt_datasets.datasets.libribrain100.adaptor import (TASK_SESSIONS, LibriBrain100Adaptor, _audio_loader,
                                                          _textgrid_loader, session_number)
 
 

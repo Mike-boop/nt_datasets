@@ -30,11 +30,11 @@ from scipy.signal import butter, resample_poly, sosfiltfilt  # noqa: E402
 from scipy.stats import zscore  # noqa: E402
 
 torch.set_num_threads(int(os.environ.get("NTHREADS", "2")))
-import cnsp_datasets.datasets.pkueeg2025.adaptor as A  # noqa: E402
-from cnsp_datasets.preprocess.base import get_stim_array  # noqa: E402
-from cnsp_datasets.preprocess.neural import ResampleNeural  # noqa: E402
-from cnsp_datasets.validate.load import bandpass, pick_stimulus, stimulus_feature  # noqa: E402
-from cnsp_datasets.validate.models import autocorr, xcorr  # noqa: E402
+import nt_datasets.datasets.pkueeg2025.adaptor as A  # noqa: E402
+from nt_datasets.preprocess.base import get_stim_array  # noqa: E402
+from nt_datasets.preprocess.neural import ResampleNeural  # noqa: E402
+from nt_datasets.validate.load import bandpass, pick_stimulus, stimulus_feature  # noqa: E402
+from nt_datasets.validate.models import autocorr, xcorr  # noqa: E402
 
 D = str(paths.R / "pkueeg2025")
 OUT = f"{D}/drift_reestimate"

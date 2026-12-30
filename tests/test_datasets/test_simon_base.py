@@ -2,7 +2,7 @@ import mne
 import numpy as np
 import pytest
 
-from cnsp_datasets.datasets.simon_base import common
+from nt_datasets.datasets.simon_base import common
 from tests.test_datasets.simon_helpers import kit_raw, write_wav
 
 

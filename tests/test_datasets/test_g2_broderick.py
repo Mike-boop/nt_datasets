@@ -5,10 +5,10 @@ import soundfile
 from scipy.io import savemat
 from scipy.signal import resample_poly
 
-from cnsp_datasets.datasets.broderick2019_av import adaptor as av
-from cnsp_datasets.datasets.broderick2019_cocktail import adaptor as cocktail
-from cnsp_datasets.datasets.broderick2019_natural import adaptor as natural
-from cnsp_datasets.datasets.broderick2019_natural import cnd
+from nt_datasets.datasets.broderick2019_av import adaptor as av
+from nt_datasets.datasets.broderick2019_cocktail import adaptor as cocktail
+from nt_datasets.datasets.broderick2019_natural import adaptor as natural
+from nt_datasets.datasets.broderick2019_natural import cnd
 
 N = 300  # samples (> 130, so the orientation is unambiguous)
 
@@ -145,7 +145,7 @@ def test_natural_audio_dir(tmp_path):
 
 def test_reverse_dataset(tmp_path):
     """broderick2019_reverse = the natural adaptor in mode "reverse" (Dryad "Natural Speech - Reverse" only)."""
-    from cnsp_datasets.datasets.broderick2019_reverse import adaptor as reverse
+    from nt_datasets.datasets.broderick2019_reverse import adaptor as reverse
     root = tmp_path / "Natural Speech"
     _run(root / "EEG" / "Subject1" / "Subject1_Run1.mat")
     _save(root / "Stimuli" / "Envelopes" / "audio1_128Hz.mat", {"env": np.arange(384.0)[:, None]})

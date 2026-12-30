@@ -1,6 +1,6 @@
 # Investigation scripts
 
-Analyses behind the investigation reports (`cnsp_datasets/datasets/<d>/investigation/report.md`, WORKFLOW step 6b).
+Analyses behind the investigation reports (`nt_datasets/datasets/<d>/investigation/report.md`, WORKFLOW step 6b).
 Run from the repository root with `python -I` and `PYTHONPATH` set to the checkout. `paths.py` puts the repository on
 `sys.path` and sets the scratch root `R` (env `CNSP_REVIEW`, default `/data_storage/gu08wuvu/datasets/tmp/review`);
 caches and outputs go to `R/<dataset>/investigation/`.
@@ -16,7 +16,7 @@ sign.
 
 ## Scripts of the 2026-11-28/29 investigations
 Moved from `tmp/review/scripts/investigation/` with machine paths removed; logic unchanged. They ran against the
-`run2-validation` worktree (commit `3cf81a8`), whose `cnsp_datasets.validate` loading matches the run-2
+`run2-validation` worktree (commit `3cf81a8`), whose `nt_datasets.validate` loading matches the run-2
 validations; they work on pickled caches in `R/<d>/investigation/cache*/` (the EEG itself, 64 or 128 Hz).
 
 | script | used for | what |
@@ -42,7 +42,7 @@ on copies of 15 run-2 validation.json files (`run_utility.sh` -> `utility_analys
 
 ## Scripts of the batch B reports (2026-11-29)
 Moved from `tmp/review/scripts/` with machine paths replaced by `paths.R`; logic unchanged. Scripts written for the
-pre-v2 flat format had `FlatSourceV1(std)` replaced by `cnsp_datasets.reader.open_source(std)` (same `iter_trials`).
+pre-v2 flat format had `FlatSourceV1(std)` replaced by `nt_datasets.reader.open_source(std)` (same `iter_trials`).
 Several read caches or downloads that are deleted; they document how the numbers in the reports were made.
 
 | script | report | what |
@@ -78,7 +78,7 @@ Several read caches or downloads that are deleted; they document how the numbers
 ## Scripts of the batch C reports (2026-11-29)
 Moved from `tmp/review/scripts/` (and per-dataset scratch folders) with machine paths replaced by `paths.R` /
 `paths.REPO` (downloads outside `R` as `paths.R.parents[1]/<d>/downloaded`); logic unchanged. `FlatSourceV1` became
-`cnsp_datasets.reader.open_source`, or `legacy_flat.FlatSourceV1` where the scripts read pre-v2 copies. Most read
+`nt_datasets.reader.open_source`, or `legacy_flat.FlatSourceV1` where the scripts read pre-v2 copies. Most read
 downloads or caches that are deleted; they document how the numbers in the reports were made. New plot scripts
 (marked *new*) read only saved tables, logs or validation outputs.
 

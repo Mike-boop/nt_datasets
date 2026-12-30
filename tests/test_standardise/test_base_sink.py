@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from cnsp_datasets.standardise.legacy_flat import FlatSourceV1
+from nt_datasets.standardise.legacy_flat import FlatSourceV1
 
 
 @pytest.mark.parametrize("subject", [7, 123, 2522])

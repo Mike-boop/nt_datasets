@@ -3,7 +3,7 @@
 The repository is public, but the campaign was run on one machine and its records still name that machine's paths,
 hosts and arrangements. They are kept for now because the campaign scripts and agents use them (user, 2026-11-27:
 "document local paths that should be removed at some point"). Before a release, replace them with configuration
-(`cnsp_datasets.config.get_path`, environment variables) or generic placeholders, or move the text to a git-ignored
+(`nt_datasets.config.get_path`, environment variables) or generic placeholders, or move the text to a git-ignored
 file (e.g. `data_campaign/LOCAL.md`, next to HANDOVER.md) or to the private repository `cnsp_datasets_fau`.
 
 Inventory on `dev`, 2026-11-27 (`git grep -l` over tracked files; rerun the commands below to refresh):
@@ -24,7 +24,7 @@ Where they are:
   (the hooks hard-code the storage root: make it a setting).
 - **Campaign scripts:** `data_campaign/scripts/` (README, `validate_subset.py`, `standardise_validate.sh`,
   `download_retry.sh`, `dnn_offsets.py`, `dnn_drift_check.py`, `data_size.py`, `coherence_batch.py`, `annot_trf.py`).
-- **Datasets:** 43 files under `cnsp_datasets/datasets/*/` — mostly `notes.md` / `README.md` pointing at review
+- **Datasets:** 43 files under `nt_datasets/datasets/*/` — mostly `notes.md` / `README.md` pointing at review
   results in `tmp/review/<dataset>/`, plus a few adaptors and alignment scripts. In notes, a relative form
   ("the review folder, `tmp/review/<dataset>/`") is enough; adaptors and alignment scripts must not depend on these
   paths at all (check them first).

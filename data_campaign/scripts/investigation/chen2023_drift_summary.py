@@ -12,7 +12,7 @@ import numpy as np  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
-from cnsp_datasets.validate import checks  # noqa: E402
+from nt_datasets.validate import checks  # noqa: E402
 
 C = str(paths.R / "chen2023")
 BLUE, ORANGE, INK, MUTED = "#2a78d6", "#eb6834", "#0b0b0b", "#52514e"

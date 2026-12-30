@@ -51,7 +51,7 @@ def block(args):
     key, cond, drift_ppm, onset_ms, path = args
     t0 = time.time()
     try:
-        from cnsp_datasets.datasets.bentum2023.drift import to_audio_clock
+        from nt_datasets.datasets.bentum2023.drift import to_audio_clock
         record = _STATE["records"][key]
         raw = record.neural_data_fn()
         raw.load_data(verbose="ERROR")
@@ -79,7 +79,7 @@ def block(args):
 
 
 def compute(out):
-    from cnsp_datasets.datasets.bentum2023.adaptor import Bentum2023Adapter
+    from nt_datasets.datasets.bentum2023.adaptor import Bentum2023Adapter
     adaptor = Bentum2023Adapter(fr.BENTUM_DIR, drift_correction=None)
     _STATE["marker"] = Bentum2023Adapter(fr.BENTUM_DIR, drift_correction="recording").drift
     recs = {(r.condition, r.subject, r.trial): r for r in adaptor.parse() if r.condition in CONDITIONS}
@@ -100,7 +100,7 @@ def compute(out):
     # sanity check: the grid's resampling with the marker drift (sign flipped, onset 0) equals the adaptor's
     k = jobs[0][0] if jobs else None
     if k:
-        from cnsp_datasets.datasets.bentum2023.drift import to_audio_clock
+        from nt_datasets.datasets.bentum2023.drift import to_audio_clock
         raw = recs[k].neural_data_fn()
         raw.load_data(verbose="ERROR")
         raw.crop(0, 60)

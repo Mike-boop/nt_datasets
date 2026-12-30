@@ -50,7 +50,7 @@ while IFS=$'\x1f' read -r d src fetch std vonly stdargs <&3; do
   fi
   echo "=== $d standardise start $(date)"
   read -r -a std_extra <<< "$stdargs"  # spec option std_args (e.g. --layout continuous), split on whitespace
-  run_module "$CNSP_REPO" cnsp_datasets.standardise.format_dataset "$d" "$src" "$run/standardised" "${std_extra[@]}" \
+  run_module "$CNSP_REPO" nt_datasets.standardise.format_dataset "$d" "$src" "$run/standardised" "${std_extra[@]}" \
     >> "$run/standardise.log" 2>&1
   rc=$?
   SZ record "$d" > /dev/null

@@ -6,8 +6,8 @@ import mne
 import numpy as np
 import pytest
 
-from cnsp_datasets.datasets.jehn2025_base.adaptor import MONTAGE_JSON, read_montage
-from cnsp_datasets.datasets.jehn2025_ci.adaptor import Jehn2025CIAdaptor
+from nt_datasets.datasets.jehn2025_base.adaptor import MONTAGE_JSON, read_montage
+from nt_datasets.datasets.jehn2025_ci.adaptor import Jehn2025CIAdaptor
 
 
 def _archive(path, fs, subs=("103", "104")):

@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # repository
-from cnsp_datasets.align.scan import peak_offset  # noqa: E402
+from nt_datasets.align.scan import peak_offset  # noqa: E402
 
 FS, MAXLAG = 128, 64
 LAGS = np.arange(-MAXLAG, MAXLAG + 1)

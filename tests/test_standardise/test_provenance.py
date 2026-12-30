@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from cnsp_datasets.standardise.provenance import ALIGNMENT_METHODS, provenance
+from nt_datasets.standardise.provenance import ALIGNMENT_METHODS, provenance
 
 
 def test_provenance_round_trips():

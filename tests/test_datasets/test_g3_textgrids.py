@@ -1,5 +1,5 @@
 """Word-timing TextGrids of group-3 adaptors, now written by iohelpers.textgrid."""
-from cnsp_datasets.datasets.nguyen2025.adaptor import _textgrid_loader
+from nt_datasets.datasets.nguyen2025.adaptor import _textgrid_loader
 
 
 def test_nguyen2025_textgrid(tmp_path):
@@ -48,7 +48,7 @@ def test_guilleminot2021_tactile_textgrid_and_audio(tmp_path):
     import numpy as np
     import soundfile
 
-    from cnsp_datasets.datasets.guilleminot2021.adaptor import Guilleminot2021Adaptor
+    from nt_datasets.datasets.guilleminot2021.adaptor import Guilleminot2021Adaptor
     stim = tmp_path / "Stimuli"
     stim.mkdir()
     soundfile.write(stim / "Odin_1.wav", np.full(44100 * 4, 16384, np.int16), 44100, subtype="PCM_16")

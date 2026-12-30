@@ -92,7 +92,7 @@ def main(argv=None):
             verdicts = {(r["dataset"], r["folder"]): r["verdict"] for r in csv.DictReader(fh, delimiter="\t")}
     if "--recompute" in args:
         sys.path.insert(0, runlib.settings()["CNSP_VALIDATOR_REPO"])
-        from cnsp_datasets.validate.offset import main as offset_main
+        from nt_datasets.validate.offset import main as offset_main
     rows = []
     for path in sorted(review.glob(f"*/{runlib.RUN}/validation*/validation.json")):
         name, folder = path.parts[-4], path.parts[-2]

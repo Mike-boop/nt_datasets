@@ -15,7 +15,7 @@ import numpy as np
 
 sys.path.insert(0, "/home/gu08wuvu/cnsp_datasets")
 m = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "dnn_offsets.py"))
-from cnsp_datasets.standardise.legacy_flat import FlatSourceV1  # noqa: E402
+from nt_datasets.standardise.legacy_flat import FlatSourceV1  # noqa: E402
 
 std, out = sys.argv[1], sys.argv[2]
 EDGE_S = 60

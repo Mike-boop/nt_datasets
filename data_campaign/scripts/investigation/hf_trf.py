@@ -26,8 +26,8 @@ import numpy as np  # noqa: E402
 from scipy.linalg import toeplitz  # noqa: E402
 from scipy.stats import zscore  # noqa: E402
 
-from cnsp_datasets.validate.load import bandpass  # noqa: E402
-from cnsp_datasets.validate.models import autocorr, xcorr  # noqa: E402
+from nt_datasets.validate.load import bandpass  # noqa: E402
+from nt_datasets.validate.models import autocorr, xcorr  # noqa: E402
 
 FS, BAND = 128, (1.0, 15.0)
 C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]

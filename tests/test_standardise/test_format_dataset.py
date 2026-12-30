@@ -2,7 +2,7 @@ import argparse
 
 import pytest
 
-from cnsp_datasets.standardise import format_dataset as fd
+from nt_datasets.standardise import format_dataset as fd
 
 
 @pytest.mark.parametrize("opt, expected", [("onset=None", None), ("drift_correction=False", False), ("n=3", 3),
@@ -59,8 +59,8 @@ def test_failed_trials_are_logged_and_raise(tmp_path, monkeypatch):
     import mne
     import numpy as np
     import pytest
-    from cnsp_datasets.standardise import format_dataset as fd
-    from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
+    from nt_datasets.standardise import format_dataset as fd
+    from nt_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
     def broken():
         raise OSError("disk on fire")

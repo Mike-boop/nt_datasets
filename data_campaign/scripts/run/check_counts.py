@@ -15,8 +15,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, os.environ.get("CNSP_REPO") or str(Path(__file__).resolve().parents[3]))
-from cnsp_datasets.reader import read_dataset  # noqa: E402
-from cnsp_datasets.standardise.format_dataset import get_adaptor_class  # noqa: E402
+from nt_datasets.reader import read_dataset  # noqa: E402
+from nt_datasets.standardise.format_dataset import get_adaptor_class  # noqa: E402
 
 name, dl, std = sys.argv[1:4]
 cls = get_adaptor_class(name)

@@ -5,7 +5,7 @@ copy, for template matching with trf_offset.py. Only these are cached (no EEG co
     python -I trf_stats.py <standardised> <out_dir> [--fs 128] [--band 1,15] [--lags -0.7,1.1] [--subjects 1,5]
         [--onset-delta -0.216] [--halves] [--jobs 2]
 
-Loading as the validator (cnsp_datasets.validate.load): EEG picks, average reference, bads interpolated, resampled
+Loading as the validator (nt_datasets.validate.load): EEG picks, average reference, bads interpolated, resampled
 to fs; the attended (else first) audio stimulus as its Hilbert envelope at fs; both band-passed and z-scored.
 Variants, each an (ac, xc) pair per trial:
 - `shipped`: the standardised alignment;
@@ -30,11 +30,11 @@ import paths  # noqa: E402, F401  (puts the repository on sys.path)
 import numpy as np  # noqa: E402
 from scipy.stats import zscore  # noqa: E402
 
-from cnsp_datasets.reader import open_source  # noqa: E402
-from cnsp_datasets.validate.checks import _subject_bads  # noqa: E402
-from cnsp_datasets.validate.load import (bandpass, group_by_subject, load_neural, pick_stimulus,  # noqa: E402
+from nt_datasets.reader import open_source  # noqa: E402
+from nt_datasets.validate.checks import _subject_bads  # noqa: E402
+from nt_datasets.validate.load import (bandpass, group_by_subject, load_neural, pick_stimulus,  # noqa: E402
                                          resampled, stimulus_feature)
-from cnsp_datasets.validate.models import autocorr, xcorr  # noqa: E402
+from nt_datasets.validate.models import autocorr, xcorr  # noqa: E402
 
 
 def stats(x, s, lags):

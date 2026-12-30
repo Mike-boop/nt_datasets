@@ -32,10 +32,10 @@ from scipy.stats import zscore
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")
-from cnsp_datasets.reader import open_source  # noqa: E402
-from cnsp_datasets.validate import group_by_subject  # noqa: E402
-from cnsp_datasets.validate.load import load_neural, resampled, stimulus_feature  # noqa: E402
-from cnsp_datasets.validate.models import autocorr, forward_trf, xcorr  # noqa: E402
+from nt_datasets.reader import open_source  # noqa: E402
+from nt_datasets.validate import group_by_subject  # noqa: E402
+from nt_datasets.validate.load import load_neural, resampled, stimulus_feature  # noqa: E402
+from nt_datasets.validate.models import autocorr, forward_trf, xcorr  # noqa: E402
 
 std, out, NS = sys.argv[1:4]
 os.makedirs(out, exist_ok=True)

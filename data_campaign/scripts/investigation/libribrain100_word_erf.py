@@ -10,7 +10,7 @@ warnings.filterwarnings("ignore")
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
-from cnsp_datasets.datasets.libribrain100.adaptor import _read
+from nt_datasets.datasets.libribrain100.adaptor import _read
 
 path, ev = sys.argv[1], sys.argv[2]
 ref = str(paths.R / "libribrain100/download/LibriBrain/Sherlock1/sub-0/ses-1/meg/sub-0_ses-1_task-Sherlock1_run-1_meg.fif")

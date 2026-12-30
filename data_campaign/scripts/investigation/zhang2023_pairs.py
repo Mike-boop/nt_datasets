@@ -20,7 +20,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 OUT = R / "zhang2023" / "investigation"
-PAIRS = REPO / "cnsp_datasets/datasets/zhang2023/alignment/pair_offsets.csv"
+PAIRS = REPO / "nt_datasets/datasets/zhang2023/alignment/pair_offsets.csv"
 C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]
 
 

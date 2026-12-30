@@ -4,9 +4,9 @@ import numpy as np
 import soundfile
 from scipy.io import savemat
 
-from cnsp_datasets.datasets.holtze2021 import adaptor as holtze
-from cnsp_datasets.datasets.piazza2025_base import adaptor as piazza
-from cnsp_datasets.download.download_dataset import Dataset, load_registry
+from nt_datasets.datasets.holtze2021 import adaptor as holtze
+from nt_datasets.datasets.piazza2025_base import adaptor as piazza
+from nt_datasets.download.download_dataset import Dataset, load_registry
 
 HOLTZE_SCALP = ["participants.tsv", "sourcedata/sub-001_ica_weights_and_badcomps.mat", "sub-001/eeg/x_eeg.set",
                 "stimuli/name_quest.mat", "stimuli/sig1_1.mat"]

@@ -15,8 +15,8 @@ from collections import defaultdict
 os.environ.setdefault("OMP_NUM_THREADS", "4")
 import numpy as np  # noqa: E402
 
-from cnsp_datasets.reader import open_source  # noqa: E402
-from cnsp_datasets.validate.load import bandpass, load_neural, resampled, stimulus_feature  # noqa: E402
+from nt_datasets.reader import open_source  # noqa: E402
+from nt_datasets.validate.load import bandpass, load_neural, resampled, stimulus_feature  # noqa: E402
 
 FS, NL, WIN = 64, 17, 60 * 64
 std, out = sys.argv[1], sys.argv[2]

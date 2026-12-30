@@ -20,7 +20,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # the checkout this script is in
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cnsp_datasets.reader import load_neural  # noqa: E402
+from nt_datasets.reader import load_neural  # noqa: E402
 from isc_alignment import prepare  # noqa: E402
 
 

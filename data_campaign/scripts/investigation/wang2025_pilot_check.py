@@ -19,7 +19,7 @@ import extract_multi as E  # noqa: E402  (puts the repository on sys.path for th
 import inv_lib as L  # noqa: E402
 import paths  # noqa: E402
 
-DNN_ONSETS = paths.REPO / "cnsp_datasets/datasets/wang2025/alignment/dnn_onsets.csv"
+DNN_ONSETS = paths.REPO / "nt_datasets/datasets/wang2025/alignment/dnn_onsets.csv"
 import matplotlib  # noqa: E402
 
 matplotlib.use("Agg")
@@ -27,8 +27,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from cnsp_datasets.reader import load_neural, open_source, read_dataset  # noqa: E402
-from cnsp_datasets.validate.load import group_by_subject  # noqa: E402
+from nt_datasets.reader import load_neural, open_source, read_dataset  # noqa: E402
+from nt_datasets.validate.load import group_by_subject  # noqa: E402
 
 PILOT = Path(sys.argv[1])
 RUN2 = L.R / "wang2025" / "run2" / "standardised"

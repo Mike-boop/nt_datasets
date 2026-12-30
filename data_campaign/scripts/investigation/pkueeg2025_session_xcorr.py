@@ -8,7 +8,7 @@ import mne
 from scipy.signal import resample_poly, butter, sosfiltfilt
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
 import paths  # noqa: E402  (puts the repository on sys.path)
-from cnsp_datasets.datasets.pkueeg2025.adaptor import _decode
+from nt_datasets.datasets.pkueeg2025.adaptor import _decode
 
 R = str(paths.R / "pkueeg2025")
 D = f"{R}/download"

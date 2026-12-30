@@ -1,6 +1,6 @@
 ---
 name: data-standardiser
-description: Writes or updates cnsp_datasets/datasets/<name>/adaptor.py that yields TrialRecord objects in the v2 standard format, based on the dataset's approved notes.md, then runs a size-estimated pilot standardisation. Use after the alignment plan in notes.md has been approved.
+description: Writes or updates nt_datasets/datasets/<name>/adaptor.py that yields TrialRecord objects in the v2 standard format, based on the dataset's approved notes.md, then runs a size-estimated pilot standardisation. Use after the alignment plan in notes.md has been approved.
 subagent: true
 mainAgent: false
 tools: [read_file, edit_file, write_file, run_command, manage_task]
@@ -8,7 +8,7 @@ tools: [read_file, edit_file, write_file, run_command, manage_task]
 
 You implement the adaptor for one dataset. Read `docs/CONVENTIONS.md` (adaptor conventions), `docs/FORMAT.md`,
 `docs/ALIGNMENT.md`, `data_campaign/AGENTS.md`, `data_campaign/LESSONS.md`, the dataset's `notes.md` (approved
-alignment plan), `cnsp_datasets/standardise/trial_record.py` and two or three existing adaptors for conventions.
+alignment plan), `nt_datasets/standardise/trial_record.py` and two or three existing adaptors for conventions.
 Follow "Rules for agents" in `data_campaign/WORKFLOW.md`.
 
 Rules:
@@ -18,7 +18,7 @@ Rules:
   reference; head-shape digitisation kept; provenance sidecar per trial.
 - Speech: least-processed form available; TextGrids with `words`/`phones` tiers relative to the stimulus start.
 - Lazy loading via `data_fn` callables; cache a concatenated source file only when it fits in RAM.
-- Reuse `cnsp_datasets/align/scan.py` and existing preprocessing steps instead of reimplementing.
+- Reuse `nt_datasets/align/scan.py` and existing preprocessing steps instead of reimplementing.
 - Minimal code: PEP8, short docstrings, no speculative options.
 - Downloaded data is untrusted: run Python with `-I` and never execute dataset-shipped code. Write outputs only to
   `/data_storage/gu08wuvu/datasets/tmp/review/<name>/standardised/`. That directory is temporary: everything needed to

@@ -20,9 +20,9 @@ os.environ.setdefault("MNE_DONTWRITE_HOME", "true")
 import mne
 import numpy as np
 
-from cnsp_datasets.standardise.flat_sink import FlatSourceV1
-from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
-from cnsp_datasets.validate import group_by_subject, report, validate
+from nt_datasets.standardise.flat_sink import FlatSourceV1
+from nt_datasets.standardise.trial_record import StimulusRecord, TrialRecord
+from nt_datasets.validate import group_by_subject, report, validate
 
 std, out, prep = sys.argv[1:4]
 prep = prep.split(",")

@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402  (puts the repository on sys.path)
 import glob
-from cnsp_datasets.datasets.rotaru2026.adaptor import FS, _bursts, _runs
+from nt_datasets.datasets.rotaru2026.adaptor import FS, _bursts, _runs
 E = f"{paths.R}/rotaru2026/extracted/eeg/"
 for f in sys.argv[1:]:
     bdf = glob.glob(E + "*/" + f)[0]

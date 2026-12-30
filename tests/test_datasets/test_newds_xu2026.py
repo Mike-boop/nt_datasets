@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 import soundfile as sf
 
-from cnsp_datasets.datasets.xu2026 import adaptor as mod
+from nt_datasets.datasets.xu2026 import adaptor as mod
 
 N = 3000  # samples per fake recording
 ONSETS = (500, 1500)  # trigger samples of trials 1 and 2

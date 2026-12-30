@@ -22,7 +22,7 @@ R_MIN, MARGIN = 0.3, 0.15  # make_mapping.py
 
 def main():
     out = sys.argv[1]
-    src = sys.argv[2] if len(sys.argv) > 2 else REPO / "cnsp_datasets/datasets/zhang2025/alignment/mapping.csv"
+    src = sys.argv[2] if len(sys.argv) > 2 else REPO / "nt_datasets/datasets/zhang2025/alignment/mapping.csv"
     with open(src) as f:
         rows = list(csv.DictReader(f))
     r = np.array([float(x["r"]) for x in rows])

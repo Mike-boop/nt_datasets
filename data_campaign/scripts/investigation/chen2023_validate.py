@@ -2,7 +2,7 @@
 
 Reads the standardised data (FlatSinkV1), magnetometers, no re-referencing. Subsets: all, original, vocoded (all five
 levels), and each level (low tier only). Variants for vocoded trials: 'clean' (clean source wav, the standardised default) and
-'rebuild' (cnsp_datasets.datasets.chen2023.vocoder with the adaptor's seeds). Original trials are identical in both.
+'rebuild' (nt_datasets.datasets.chen2023.vocoder with the adaptor's seeds). Original trials are identical in both.
 Cache: <out>/cache/S0XX.json (resumable). Usage: chen2023_validate.py <standardised> <download> <out>
 """
 import copy
@@ -19,10 +19,10 @@ sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")
 N_CHANNELS = {"original": None, "7chan": 7, "5chan": 5, "3chan": 3, "2chan": 2, "1chan": 1}
-from cnsp_datasets.datasets.chen2023.vocoder import vocode  # noqa: E402
-from cnsp_datasets.reader import open_source  # noqa: E402
-from cnsp_datasets.standardise.trial_record import StimulusRecord  # noqa: E402
-from cnsp_datasets.validate import checks, group_by_subject  # noqa: E402
+from nt_datasets.datasets.chen2023.vocoder import vocode  # noqa: E402
+from nt_datasets.reader import open_source  # noqa: E402
+from nt_datasets.standardise.trial_record import StimulusRecord  # noqa: E402
+from nt_datasets.validate import checks, group_by_subject  # noqa: E402
 
 std, ddir, out = sys.argv[1:4]
 LEVELS = ["7chan", "5chan", "3chan", "2chan", "1chan"]

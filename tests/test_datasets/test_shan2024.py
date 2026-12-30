@@ -1,7 +1,7 @@
 import mne
 import numpy as np
 
-from cnsp_datasets.datasets.shan2024 import adaptor
+from nt_datasets.datasets.shan2024 import adaptor
 
 # channel order of the recordings (authors' derieve_music_speech_cortical.py) + the EP-PreAmp channels
 SCALP = ["Fp1", "Fz", "F3", "F7", "FT9", "FC5", "FC1", "C3", "T7", "TP9", "CP5", "CP1", "Pz", "P3", "P7", "O1", "Oz",

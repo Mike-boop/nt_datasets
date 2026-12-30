@@ -4,7 +4,7 @@ import os
 
 import numpy as np
 
-from cnsp_datasets.datasets.accou2023.adaptor import _load_npz, _plain_file
+from nt_datasets.datasets.accou2023.adaptor import _load_npz, _plain_file
 
 
 def test_load_npz_plain_and_gz(tmp_path):
@@ -32,7 +32,7 @@ def test_drift_correction_interpolation_option():
     """Default spline; 'linear' matches the authors' linear interpolation on a line; unknown values raise."""
     import pytest
 
-    from cnsp_datasets.datasets.accou2023.adaptor import default_drift_correction
+    from nt_datasets.datasets.accou2023.adaptor import default_drift_correction
     x = np.vstack([np.random.default_rng(0).standard_normal(50_000), np.arange(50_000.0)])
     brain = np.round(100 + np.arange(47) * 1024 * (1 + 40e-6)).astype(int)  # ~40 ppm drift
     args = (x, brain, 1024, np.arange(47) * 1000, 1000)
@@ -47,7 +47,7 @@ def test_drift_correction_interpolation_option():
 def test_adaptor_passes_interpolation_to_the_eeg_loader(tmp_path, monkeypatch):
     import pytest
 
-    from cnsp_datasets.datasets.accou2023.adaptor import Accou2023Adaptor
+    from nt_datasets.datasets.accou2023.adaptor import Accou2023Adaptor
     eeg = tmp_path / "sub-001" / "ses-shortstories01" / "eeg"
     eeg.mkdir(parents=True)
     stem = "sub-001_ses-shortstories01_task-listeningActive_run-01"

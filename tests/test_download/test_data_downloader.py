@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch, call
 
 import pytest
 
-from cnsp_datasets.download.data_downloader import DataDownloader
+from nt_datasets.download.data_downloader import DataDownloader
 
 
 # ── fixtures ──────────────────────────────────────────────────────────────────
@@ -39,7 +39,7 @@ def _make_response(content=b"data", status=200, content_length=None):
 @pytest.fixture
 def mock_get():
     """Patch requests.Session so every session's .get is this one mock."""
-    with patch("cnsp_datasets.download.data_downloader.requests.Session") as session_cls:
+    with patch("nt_datasets.download.data_downloader.requests.Session") as session_cls:
         yield session_cls.return_value.get
 
 
@@ -151,7 +151,7 @@ class TestDownloadOne:
         assert "Downloaded" in result
         mock_get.assert_called_once()
 
-    @patch("cnsp_datasets.download.data_downloader.time.sleep")
+    @patch("nt_datasets.download.data_downloader.time.sleep")
     def test_short_stream_is_retried(self, mock_sleep, mock_get, downloader, tmp_path):
         # server promises 100 bytes but the stream ends after 4
         mock_get.return_value = _make_response(b"data", content_length=100)
@@ -162,7 +162,7 @@ class TestDownloadOne:
         assert "Failed" in result and "Incomplete" in result
         assert mock_get.call_count == 3
 
-    @patch("cnsp_datasets.download.data_downloader.time.sleep")
+    @patch("nt_datasets.download.data_downloader.time.sleep")
     def test_retries_on_http_error(self, mock_sleep, mock_get, downloader, tmp_path):
         mock_get.return_value = _make_response(status=503)
         dest = str(tmp_path / "out.bin")
@@ -173,7 +173,7 @@ class TestDownloadOne:
         # retries=2 means 3 total attempts (initial + 2 retries)
         assert mock_get.call_count == 3
 
-    @patch("cnsp_datasets.download.data_downloader.time.sleep")
+    @patch("nt_datasets.download.data_downloader.time.sleep")
     def test_retry_uses_exponential_backoff(self, mock_sleep, mock_get, downloader, tmp_path):
         mock_get.return_value = _make_response(status=500)
         dest = str(tmp_path / "out.bin")
@@ -197,7 +197,7 @@ class TestDownloadOne:
         assert read_t == downloader.timeout[1]
 
     def test_session_reused_within_thread(self, downloader, tmp_path):
-        with patch("cnsp_datasets.download.data_downloader.requests.Session") as session_cls:
+        with patch("nt_datasets.download.data_downloader.requests.Session") as session_cls:
             session_cls.return_value.get.return_value = _make_response()
             downloader._download_one("http://example.com/a", str(tmp_path / "a.bin"))
             downloader._download_one("http://example.com/b", str(tmp_path / "b.bin"))
@@ -261,7 +261,7 @@ class TestDownloadLog:
             return _make_response(b"x")
         mock_get.side_effect = get
 
-        with patch("cnsp_datasets.download.data_downloader.time.sleep"):
+        with patch("nt_datasets.download.data_downloader.time.sleep"):
             downloader.download_batch([
                 {"url": "http://example.com/good", "name": "good.bin"},
                 {"url": "http://example.com/cached", "name": "sub/cached.bin",
@@ -312,7 +312,7 @@ class TestDownloadLog:
 
 class TestPoliteness:
 
-    @patch("cnsp_datasets.download.data_downloader.time.sleep")
+    @patch("nt_datasets.download.data_downloader.time.sleep")
     def test_refused_is_not_retried(self, mock_sleep, mock_get, downloader, tmp_path):
         mock_get.return_value = _make_response(status=401)
 
@@ -322,7 +322,7 @@ class TestPoliteness:
         assert mock_get.call_count == 1
         mock_sleep.assert_not_called()
 
-    @patch("cnsp_datasets.download.data_downloader.time.sleep")
+    @patch("nt_datasets.download.data_downloader.time.sleep")
     def test_honours_retry_after(self, mock_sleep, mock_get, downloader, tmp_path):
         throttled = _make_response(status=429)
         throttled.headers["Retry-After"] = "42"
@@ -334,9 +334,9 @@ class TestPoliteness:
         mock_sleep.assert_called_once_with(42)
 
     def test_retry_after_is_capped(self):
-        from cnsp_datasets.download.data_downloader import MAX_RETRY_AFTER, _HTTPError, _retry_delay
+        from nt_datasets.download.data_downloader import MAX_RETRY_AFTER, _HTTPError, _retry_delay
         assert _retry_delay(_HTTPError(503, "100000"), 1) == MAX_RETRY_AFTER
 
     def test_sessions_send_user_agent(self, downloader):
-        from cnsp_datasets.download.data_downloader import USER_AGENT
+        from nt_datasets.download.data_downloader import USER_AGENT
         assert downloader._session().headers["User-Agent"] == USER_AGENT

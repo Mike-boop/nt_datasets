@@ -29,7 +29,7 @@ from scipy.ndimage import uniform_filter1d  # noqa: E402
 from scipy.signal import butter, sosfiltfilt, sosfreqz  # noqa: E402
 from scipy.linalg import toeplitz  # noqa: E402
 
-from cnsp_datasets.validate.models import autocorr, xcorr  # noqa: E402
+from nt_datasets.validate.models import autocorr, xcorr  # noqa: E402
 
 R = paths.R / "phase_offsets"
 FS = 128

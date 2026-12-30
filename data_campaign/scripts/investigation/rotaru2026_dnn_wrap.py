@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # data_campaign/sc
 import glob, json, os
 import mne
 import dnn_offsets as d
-from cnsp_datasets.reader import open_source
+from nt_datasets.reader import open_source
 S = f"{paths.R}/rotaru2026/standardised"
 
 

@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from scipy.io import savemat
 
-from cnsp_datasets.datasets.etard2022 import adaptor as mod
+from nt_datasets.datasets.etard2022 import adaptor as mod
 
 N_AUDIO = 4 * mod.AUDIO_FS  # 4-s invention
 PRE = 6 * mod.FS  # stimBegin at 6 s, as shipped

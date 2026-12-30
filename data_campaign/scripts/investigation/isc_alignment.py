@@ -43,7 +43,7 @@ from scipy.linalg import eigh
 from scipy.signal import correlate
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # the checkout this script is in
-from cnsp_datasets.preprocess.pipeline import bandpass_array  # noqa: E402
+from nt_datasets.preprocess.pipeline import bandpass_array  # noqa: E402
 
 FS = 100.0
 

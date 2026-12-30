@@ -6,8 +6,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
-from cnsp_datasets.standardise.legacy_flat import FlatSourceV1  # noqa: E402
-from cnsp_datasets.validate import group_by_subject, report, validate  # noqa: E402
+from nt_datasets.standardise.legacy_flat import FlatSourceV1  # noqa: E402
+from nt_datasets.validate import group_by_subject, report, validate  # noqa: E402
 
 std, out = sys.argv[1], sys.argv[2]
 records = list(FlatSourceV1(std, assume_first_attended=True).iter_trials())

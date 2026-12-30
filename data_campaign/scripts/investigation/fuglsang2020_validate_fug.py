@@ -14,8 +14,8 @@ import json
 import os
 
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")
-from cnsp_datasets.reader import open_source  # noqa: E402
-from cnsp_datasets.validate import group_by_subject, report, validate  # noqa: E402
+from nt_datasets.reader import open_source  # noqa: E402
+from nt_datasets.validate import group_by_subject, report, validate  # noqa: E402
 
 std, out, ns_type, cond, stream, tiers = sys.argv[1:7]
 n_jobs = int(sys.argv[7]) if len(sys.argv) > 7 else 2

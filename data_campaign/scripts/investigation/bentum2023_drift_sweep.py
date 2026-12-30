@@ -11,9 +11,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
-from cnsp_datasets.datasets.bentum2023.adaptor import ADAPTOR
-from cnsp_datasets.datasets.bentum2023.drift import DriftEstimate
-from cnsp_datasets.validate import group_by_subject, report, validate
+from nt_datasets.datasets.bentum2023.adaptor import ADAPTOR
+from nt_datasets.datasets.bentum2023.drift import DriftEstimate
+from nt_datasets.validate import group_by_subject, report, validate
 
 root, out, n_sub = sys.argv[1], sys.argv[2], int(sys.argv[3])
 results = {}

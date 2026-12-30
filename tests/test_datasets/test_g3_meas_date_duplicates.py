@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from cnsp_datasets.datasets.deoisres2023 import adaptor as deoisres
-from cnsp_datasets.datasets.vanheusden2020 import adaptor as vanheusden
+from nt_datasets.datasets.deoisres2023 import adaptor as deoisres
+from nt_datasets.datasets.vanheusden2020 import adaptor as vanheusden
 
 
 def test_deoisres_duplicate_bdf_raises(tmp_path):

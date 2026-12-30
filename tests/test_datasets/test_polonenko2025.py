@@ -7,9 +7,9 @@ import pandas as pd
 import pytest
 from scipy.signal import butter, sosfiltfilt
 
-from cnsp_datasets.datasets.maddox_base.common import load_recording, load_trial
-from cnsp_datasets.datasets.polonenko2025.adaptor import Polonenko2025Adaptor
-from cnsp_datasets.standardise.clock import resample_on_audio_clock
+from nt_datasets.datasets.maddox_base.common import load_recording, load_trial
+from nt_datasets.datasets.polonenko2025.adaptor import Polonenko2025Adaptor
+from nt_datasets.standardise.clock import resample_on_audio_clock
 
 FS = 10000
 STARTS = (10000, 120000)  # S 1 samples (0-based)

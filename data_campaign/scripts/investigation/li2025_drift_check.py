@@ -14,10 +14,10 @@ import numpy as np  # noqa: E402
 from scipy.signal import resample_poly, sosfiltfilt  # noqa: E402
 from scipy.stats import theilslopes  # noqa: E402
 
-from cnsp_datasets.datasets.li2025.adaptor import DRIFT_PPM, Li2025Adaptor  # noqa: E402
-from cnsp_datasets.datasets.li2025.alignment.common import (FS, MATCH_LAGS, N, N_PARTS, SOS, WIN, design,  # noqa: E402
+from nt_datasets.datasets.li2025.adaptor import DRIFT_PPM, Li2025Adaptor  # noqa: E402
+from nt_datasets.datasets.li2025.alignment.common import (FS, MATCH_LAGS, N, N_PARTS, SOS, WIN, design,  # noqa: E402
                                                              envelope, load_weights, regularised)
-from cnsp_datasets.datasets.li2025.alignment.subject_delays import estimate  # noqa: E402
+from nt_datasets.datasets.li2025.alignment.subject_delays import estimate  # noqa: E402
 
 src, weights, v5, out = sys.argv[1:5]
 before = {int(k): v for k, v in json.load(open(v5)).items()}

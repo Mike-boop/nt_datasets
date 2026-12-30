@@ -1,8 +1,8 @@
 """bentum2023: corpus paths from the config, TextGrid overlaps, wav index (synthetic)."""
 import pytest
 
-from cnsp_datasets.datasets.bentum2023 import drift
-from cnsp_datasets.datasets.bentum2023.adaptor import Bentum2023Adapter, trim_overlaps
+from nt_datasets.datasets.bentum2023 import drift
+from nt_datasets.datasets.bentum2023.adaptor import Bentum2023Adapter, trim_overlaps
 
 
 def test_trim_overlaps():

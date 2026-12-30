@@ -22,11 +22,11 @@ from paths import R  # noqa: E402  (also puts the repository on sys.path)
 import numpy as np  # noqa: E402
 from scipy.stats import zscore  # noqa: E402
 
-from cnsp_datasets.preprocess.base import get_stim_array  # noqa: E402
-from cnsp_datasets.preprocess.stimulus import HilbertEnvelope, ResampleStimulus  # noqa: E402
-from cnsp_datasets.reader import open_source  # noqa: E402
-from cnsp_datasets.validate.checks import _subject_bads  # noqa: E402
-from cnsp_datasets.validate.load import bandpass, group_by_subject, load_neural, resampled  # noqa: E402
+from nt_datasets.preprocess.base import get_stim_array  # noqa: E402
+from nt_datasets.preprocess.stimulus import HilbertEnvelope, ResampleStimulus  # noqa: E402
+from nt_datasets.reader import open_source  # noqa: E402
+from nt_datasets.validate.checks import _subject_bads  # noqa: E402
+from nt_datasets.validate.load import bandpass, group_by_subject, load_neural, resampled  # noqa: E402
 
 SPECS = [("cache", 64, (0.5, 8.0)), ("cache128", 128, (1.0, 15.0))]
 _ENV = {}

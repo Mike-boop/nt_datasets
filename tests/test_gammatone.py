@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from cnsp_datasets.preprocess import GammatoneEnvelope
-from cnsp_datasets.preprocess.stimulus.envelope import gammatone_sos
+from nt_datasets.preprocess import GammatoneEnvelope
+from nt_datasets.preprocess.stimulus.envelope import gammatone_sos
 
 SR = 16000
 

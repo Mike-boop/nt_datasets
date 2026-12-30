@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from scipy.io import wavfile
 from scipy.signal import butter, hilbert, resample_poly, sosfiltfilt
-from cnsp_datasets.datasets.wang2022.adaptor import Wang2022Adaptor
+from nt_datasets.datasets.wang2022.adaptor import Wang2022Adaptor
 
 root, out, subs = sys.argv[1], sys.argv[2], [int(s) for s in sys.argv[3:]]
 FS = 100

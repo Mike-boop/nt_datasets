@@ -363,9 +363,9 @@ def test_usercopy_never_writes_into_the_user_folder(tmp_path):
 @pytest.fixture
 def fake(R, tmp_path):
     repo = tmp_path / "repo"
-    pkg = repo / "cnsp_datasets" / "standardise"
+    pkg = repo / "nt_datasets" / "standardise"
     pkg.mkdir(parents=True)
-    (repo / "cnsp_datasets/__init__.py").write_text("")
+    (repo / "nt_datasets/__init__.py").write_text("")
     (pkg / "__init__.py").write_text("")
     (pkg / "format_dataset.py").write_text(
         "import sys, pathlib\nd, src, out = sys.argv[1:4]\nif 'crash' in d: sys.exit(3)\n"
@@ -435,7 +435,7 @@ def test_stdq_stop_file(fake, R, tmp_path):
 
 @pytest.fixture
 def fake_validator(fake, tmp_path):
-    pkg = tmp_path / "vrepo" / "cnsp_datasets" / "validate"
+    pkg = tmp_path / "vrepo" / "nt_datasets" / "validate"
     pkg.mkdir(parents=True)
     (pkg.parent / "__init__.py").write_text("")
     (pkg / "__init__.py").write_text("")

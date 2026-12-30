@@ -2,7 +2,7 @@
 import pandas as pd
 import pytest
 
-from cnsp_datasets.datasets.armeni2022.adaptor import _textgrid_text, bad_channels
+from nt_datasets.datasets.armeni2022.adaptor import _textgrid_text, bad_channels
 
 
 def test_bad_channels():

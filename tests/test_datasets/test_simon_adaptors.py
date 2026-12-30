@@ -15,13 +15,13 @@ import pandas as pd
 import pytest
 from scipy.io import savemat
 
-from cnsp_datasets.datasets.brodbeck2022 import adaptor as b22
-from cnsp_datasets.datasets.karunathilake2023 import adaptor as k23
-from cnsp_datasets.datasets.karunathilake2023_aging import adaptor as k23a
-from cnsp_datasets.datasets.karunathilake2025 import adaptor as k25
-from cnsp_datasets.datasets.presacco2016 import adaptor as p16
-from cnsp_datasets.datasets.simon_base.common import meg_picks, read_raw
-from cnsp_datasets.standardise.format_dataset import get_adaptor_class
+from nt_datasets.datasets.brodbeck2022 import adaptor as b22
+from nt_datasets.datasets.karunathilake2023 import adaptor as k23
+from nt_datasets.datasets.karunathilake2023_aging import adaptor as k23a
+from nt_datasets.datasets.karunathilake2025 import adaptor as k25
+from nt_datasets.datasets.presacco2016 import adaptor as p16
+from nt_datasets.datasets.simon_base.common import meg_picks, read_raw
+from nt_datasets.standardise.format_dataset import get_adaptor_class
 from tests.test_datasets.simon_helpers import kit_raw, write_wav
 
 

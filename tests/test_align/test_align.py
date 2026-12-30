@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 import torch
 
-from cnsp_datasets.align.montage import montage_interpolation_matrix
+from nt_datasets.align.montage import montage_interpolation_matrix
 
 
 def _biosemi_info():
@@ -34,7 +34,7 @@ def _smooth_field(info):
 
 
 def test_pick_montage_keeps_positions_and_order():
-    from cnsp_datasets.align.montage import pick_montage
+    from nt_datasets.align.montage import pick_montage
     full = mne.channels.make_standard_montage("standard_1020")
     sub = pick_montage(full, ["Pz", "Fz", "Cz"])
     assert sub.ch_names == ["Pz", "Fz", "Cz"]
@@ -45,7 +45,7 @@ def test_pick_montage_keeps_positions_and_order():
 
 
 def test_interpolate_to_montage_fills_bad_channels_and_rereferences():
-    from cnsp_datasets.align.montage import InterpolateToMontage, pick_montage
+    from nt_datasets.align.montage import InterpolateToMontage, pick_montage
     info = _biosemi_info()
     field = _smooth_field(info)
     data = np.outer(field, np.sin(np.linspace(0, 20, 500)))  # a smooth topography, oscillating in time
@@ -65,8 +65,8 @@ def test_interpolate_to_montage_fills_bad_channels_and_rereferences():
 
 
 def test_lag_scores_match_direct_model_calls():
-    from cnsp_datasets.align.classifiers import SimilarityDetector
-    from cnsp_datasets.align.scan import lag_scores
+    from nt_datasets.align.classifiers import SimilarityDetector
+    from nt_datasets.align.scan import lag_scores
     torch.manual_seed(0)
     model = SimilarityDetector(n_eeg_channels=4, n_stimfeat_channels=1, n_layers=3).eval()
     rng = np.random.default_rng(0)

@@ -1,6 +1,6 @@
 """
 Numpy export queue (DL pilot, 2026-11-30): per dataset, get a standardised copy (reuse one, or fetch + standardise
-with stdq.sh in its own run folder), export it with cnsp_datasets.export.npy, move the export to woody (rsync,
+with stdq.sh in its own run folder), export it with nt_datasets.export.npy, move the export to woody (rsync,
 verified by file count, sizes and sha256 there) and delete the local export copy. One resumable driver; state in
 marker files under <out>/<dataset>/ and a status table.
 
@@ -222,7 +222,7 @@ class Driver:
                 if stages[d] == "std_ready":
                     extra = json.dumps({**status_grade(d), "plan_source": r["source"]})
                     self.launch("export", d, [S["CNSP_PY"], "-I", "-u", "-c", RUNPY, S["CNSP_REPO"],
-                                              "cnsp_datasets.export.npy", std_dir(r), self.out / d / "export",
+                                              "nt_datasets.export.npy", std_dir(r), self.out / d / "export",
                                               "--n-jobs", r["n_jobs"], "--extra", extra],
                                 self.out / d / "export.log")
                     stages[d] = "running:export"
@@ -338,7 +338,7 @@ def save_infos(std: Path, dest: Path) -> int:
 
     import mne
     import numpy as np
-    from cnsp_datasets.reader import read_dataset
+    from nt_datasets.reader import read_dataset
     dest.mkdir(parents=True, exist_ok=True)
     paths = sorted(set(read_dataset(std)["trial", "neural_path"].dropna()))
     rows, seen = [], set()

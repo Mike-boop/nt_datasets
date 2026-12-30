@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402  (puts the repository on sys.path)
 import glob, json
 import mne, numpy as np
-from cnsp_datasets.datasets.rotaru2026.adaptor import Rotaru2026Adaptor
+from nt_datasets.datasets.rotaru2026.adaptor import Rotaru2026Adaptor
 R = f"{paths.R}/rotaru2026/"
 recs = list(Rotaru2026Adaptor(R + "extracted").parse())
 print("records", len(recs))

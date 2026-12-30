@@ -25,7 +25,7 @@ import pandas as pd  # noqa: E402
 from scipy.signal import butter, correlate, hilbert, resample_poly, sosfiltfilt  # noqa: E402
 from scipy.stats import theilslopes  # noqa: E402
 
-from cnsp_datasets.standardise.iohelpers import read_wav  # noqa: E402
+from nt_datasets.standardise.iohelpers import read_wav  # noqa: E402
 
 FS = 1000
 HF = butter(4, [70, 250], "bandpass", fs=FS, output="sos")

@@ -11,8 +11,8 @@ from pathlib import Path
 
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from cnsp_datasets.standardise.flat_sink import FlatSourceV1  # noqa: E402
-from cnsp_datasets.validate import group_by_subject, report, validate  # noqa: E402
+from nt_datasets.standardise.flat_sink import FlatSourceV1  # noqa: E402
+from nt_datasets.validate import group_by_subject, report, validate  # noqa: E402
 
 AGES = ("4mo", "7mo", "11mo", "adults")
 

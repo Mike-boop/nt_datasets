@@ -16,7 +16,7 @@ warnings.filterwarnings("ignore")
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
-from cnsp_datasets.standardise.format_dataset import get_adaptor_class
+from nt_datasets.standardise.format_dataset import get_adaptor_class
 
 FS, WIN = 200, 120
 LAGS = np.arange(-40, 81)

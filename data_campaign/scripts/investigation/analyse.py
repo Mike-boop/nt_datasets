@@ -31,9 +31,9 @@ import numpy as np  # noqa: E402
 from scipy.fft import irfft, rfft  # noqa: E402
 from scipy.stats import zscore  # noqa: E402
 
-from cnsp_datasets.validate.load import bandpass  # noqa: E402
-from cnsp_datasets.validate.models import autocorr, convolve, forward_trf, score, xcorr  # noqa: E402
-from cnsp_datasets.validate.offset import estimate_lag, load_templates  # noqa: E402
+from nt_datasets.validate.load import bandpass  # noqa: E402
+from nt_datasets.validate.models import autocorr, convolve, forward_trf, score, xcorr  # noqa: E402
+from nt_datasets.validate.offset import estimate_lag, load_templates  # noqa: E402
 
 FS = 64
 STD_LAGS = (-0.2, 0.6)

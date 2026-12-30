@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cnsp_datasets.export.npy import ExportConfig, decode_f16, encode_f16, export_dataset, main
+from nt_datasets.export.npy import ExportConfig, decode_f16, encode_f16, export_dataset, main
 from tests.test_training import _toy_dataset
 
 
@@ -78,7 +78,7 @@ def test_stimulus_ids_unique_per_audio_file():
     """One name with two audio files (varano2022 audio/ and visual/) gets folder-qualified ids, else the name."""
     import pandas as pd
 
-    from cnsp_datasets.export.npy import _stimulus_jobs
+    from nt_datasets.export.npy import _stimulus_jobs
     cols = pd.MultiIndex.from_tuples([("attended", "name"), ("attended", "audio"), ("visual", "name"),
                                       ("visual", "audio")])
     df = pd.DataFrame([["F09", "/s/audio/F09.wav", "F09", "/s/visual/F09.wav"],

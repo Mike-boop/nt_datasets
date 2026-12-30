@@ -9,7 +9,7 @@ out=$1; shift
 for key in "$@"; do
   "$CNSP_PY" -I - "$key" <<'PY'
 import glob, json, os, sys
-for f in glob.glob(os.environ["CNSP_REPO"] + "/cnsp_datasets/datasets/*/dataset.json"):
+for f in glob.glob(os.environ["CNSP_REPO"] + "/nt_datasets/datasets/*/dataset.json"):
     d = json.load(open(f)).get("downloads", {}).get(sys.argv[1])
     if d and d.get("source") == "zenodo":
         sys.exit(0)
@@ -22,7 +22,7 @@ PY
     "$CNSP_PY" -I -u - "$key" "$out" <<'PY' && { ok=1; break; }
 import os, sys
 sys.path.insert(0, os.environ["CNSP_REPO"])
-from cnsp_datasets.download import download_dataset
+from nt_datasets.download import download_dataset
 timeout = os.environ.get("READ_TIMEOUT")
 download_dataset(dataset_name=sys.argv[1], download_dir=sys.argv[2], max_workers=int(os.environ.get("WORKERS", 2)),
                  retries=5, skip_existing=True, extract_archives=True, verify_checksum=True,

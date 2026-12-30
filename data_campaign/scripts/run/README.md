@@ -12,7 +12,7 @@ deleting data other than raw downloads needs the user; never download from Zenod
 write into a user's folder. Starting queues, downloads and prunes is a campaign decision: do not start them casually.
 
 ## Settings
-Each is an environment variable, else `paths.json` (`cnsp_datasets.config.get_path`) where it is a path, else the
+Each is an environment variable, else `paths.json` (`nt_datasets.config.get_path`) where it is a path, else the
 documented default for this server (machine-specific: `data_campaign/LOCAL_PATHS.md`).
 
 | name | meaning | default |
@@ -35,7 +35,7 @@ line; blank lines are ignored. The same file drives all three tools.
     dataset | download dir | validator args | fetch command | options
 
 - **download dir**: where the adaptor reads; empty or `x` = `<review>/<dataset>/run2/download`.
-- **validator args**: passed to `cnsp_datasets.validate` (`--reference average --n-subjects 0 --n-jobs 2`, ...).
+- **validator args**: passed to `nt_datasets.validate` (`--reference average --n-subjects 0 --n-jobs 2`, ...).
 - **fetch command**: run with `bash -c` before standardising, output appended to `fetch.log`; empty = nothing to fetch.
 - **options**, `;`-separated `key=value`:
   - `ns_types=eeg,around-ear-eeg`: one validation per montage, each with `--ns-type <t>`. The first goes to

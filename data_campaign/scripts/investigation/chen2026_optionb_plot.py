@@ -20,7 +20,7 @@ import numpy as np  # noqa: E402
 
 def main():
     out = sys.argv[1]
-    src = sys.argv[2] if len(sys.argv) > 2 else REPO / "cnsp_datasets/datasets/chen2026/alignment/onsets_optionB.csv"
+    src = sys.argv[2] if len(sys.argv) > 2 else REPO / "nt_datasets/datasets/chen2026/alignment/onsets_optionB.csv"
     with open(src) as f:
         rows = list(csv.DictReader(f))
     subs = sorted({r["sub"] for r in rows})

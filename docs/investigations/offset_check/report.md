@@ -4,7 +4,7 @@
 `docs/VALIDATION.md`). DNN offsets (`data_campaign/scripts/dnn_offsets.py`) use the opposite sign and are flipped
 here.
 
-Code: `cnsp_datasets/validate/offset.py` (`TRF`, `TRUST`, `trf_offsets`, `trust`), branch `phase-offsets`
+Code: `nt_datasets/validate/offset.py` (`TRF`, `TRUST`, `trf_offsets`, `trust`), branch `phase-offsets`
 (study commits e031672, 47b137f); method in `docs/VALIDATION.md` item 7. Scripts:
 `data_campaign/scripts/investigation/offset_check/`. Outputs were written to the scratch root (`paths.R`,
 `phase_offsets/`), which is not kept; the numbers below and the figures in this folder are the record.
@@ -29,7 +29,7 @@ default EEG offset check, and when can its estimate be trusted?
   `compute_stats.py` -> `analyse.py 1-15` / `analyse.py 0.5-8` compare envelope, phase-only and PSD-whitened
   regressors and the multichannel vs GFP match (leave one subject out, LOSO; leave one dataset out, LODO; subject
   bootstrap; synthetic delay recovery); `plot.py` draws the figures.
-- **Utility study**: `CNSP_REVIEW=<scratch> run_utility.sh <dataset> ...` (runs `python -m cnsp_datasets.validate
+- **Utility study**: `CNSP_REVIEW=<scratch> run_utility.sh <dataset> ...` (runs `python -m nt_datasets.validate
   <d> --standardised-dir <run2/standardised> --picks eeg --reference average --json <copy> --update-offset` via
   `val.py`); `utility_analyse.py` (table, overview, calibration, per-subject figures); `utility_waveforms.py`
   (fronto-central waveforms).

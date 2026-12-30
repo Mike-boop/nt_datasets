@@ -22,7 +22,7 @@ from scipy.stats import mannwhitneyu, wilcoxon
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")
-from cnsp_datasets.validate import checks, report  # noqa: E402
+from nt_datasets.validate import checks, report  # noqa: E402
 
 vdir, jpath = sys.argv[1:3]
 SUBSETS = ["all", "part1", "part2", "part3", "part4"]
@@ -249,7 +249,7 @@ for s in bw:
 out["trial_validation_tier_counts"] = dict(Counter(t["tier"] for t in out["trial_validation_tier"]))
 
 # reference numbers (herrmann2025 validation.json: its own and the collected reference datasets)
-H = str(paths.REPO / "cnsp_datasets/datasets/herrmann2025/validation.json")
+H = str(paths.REPO / "nt_datasets/datasets/herrmann2025/validation.json")
 h = json.load(open(H))
 ref = {k: v for k, v in h["reference_datasets"].items() if k != "weissbart2019_same_method_16ch"}
 wb = h["reference_datasets"].get("weissbart2019_same_method_16ch")

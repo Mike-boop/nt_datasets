@@ -1,4 +1,4 @@
-# PLAN: cnsp_datasets v2 (agentic): the data campaign
+# PLAN: nt_datasets v2 (agentic): the data campaign
 
 Goal: download public continuous-speech M/EEG datasets, align the neural data with the speech (best effort,
 including clock drift correction), and store both in one standard format with common preprocessing utilities.

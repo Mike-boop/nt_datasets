@@ -61,7 +61,7 @@ Validate each conversion by modelling the relation between the stimuli and the n
 - **Subjects and sessions:** keep the original subject names (usually numbers, but not necessarily); this helps when
   discussing the data. Label sessions as accurately as possible.
 - **Notes:** write usage notes, assumptions and conventions to `notes.md` in the dataset's folder
-  (`cnsp_datasets/datasets/<dataset_id>/`).
+  (`nt_datasets/datasets/<dataset_id>/`).
 
 ## Validation
 - **Forward models, 0.5-8 Hz:** per-channel correlation between the model's prediction and the recorded signal.
@@ -92,4 +92,4 @@ Some datasets are very poorly aligned. For these, CNN-based match-mismatch decod
   where necessary, the drift.
 - **Plots:** show the results, with the four-panel validation before and after the CNN-based estimate.
 - **Results:** the CNN values are normally not used in the standardisation. They are documented in a json in the
-  dataset's folder in `cnsp_datasets` for possible future use.
+  dataset's folder in `nt_datasets` for possible future use.

@@ -24,7 +24,7 @@ from pathlib import Path  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402
-from cnsp_datasets.datasets.bentum2023.adaptor import Bentum2023Adapter  # noqa: E402
+from nt_datasets.datasets.bentum2023.adaptor import Bentum2023Adapter  # noqa: E402
 
 out = sys.argv[1]
 INK, MUTED, BLUE, ORANGE, GREEN = "#52514e", "#a3a29c", "#2a78d6", "#eb6834", "#3a9a5b"

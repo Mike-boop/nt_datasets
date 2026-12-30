@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from scipy.spatial import cKDTree
 
-from cnsp_datasets.preprocess.neural import forward as fw
+from nt_datasets.preprocess.neural import forward as fw
 
 
 def _sphere(n, r=0.09, seed=0):
@@ -189,7 +189,7 @@ def test_comp_grade_from_coil_type():
     """CTF compensation grade read from the MEG channels' coil type (upper 16 bits); 0 without MEG."""
     import mne
 
-    from cnsp_datasets.preprocess.neural.forward import comp_grade
+    from nt_datasets.preprocess.neural.forward import comp_grade
     info = mne.create_info(["M1", "E1"], 1000.0, ["mag", "eeg"])
     assert comp_grade(info) == 0
     with info._unlock():

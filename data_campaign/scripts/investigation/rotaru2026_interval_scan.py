@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402  (puts the repository on sys.path)
 import glob, os
 import numpy as np
-from cnsp_datasets.datasets.rotaru2026.adaptor import FS, _bursts
+from nt_datasets.datasets.rotaru2026.adaptor import FS, _bursts
 for b in sorted(glob.glob(f"{paths.R}/rotaru2026/extracted/eeg/sub-*/*_eeg.bdf")):
     if not os.path.exists(b[:-4] + "_preprocessed.mat"):
         continue

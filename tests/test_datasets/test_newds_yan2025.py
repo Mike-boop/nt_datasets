@@ -3,8 +3,8 @@ import mne
 import numpy as np
 from scipy.io import savemat
 
-from cnsp_datasets.datasets.yan2024 import adaptor as base
-from cnsp_datasets.datasets.yan2025 import adaptor as mod
+from nt_datasets.datasets.yan2024 import adaptor as base
+from nt_datasets.datasets.yan2025 import adaptor as mod
 from tests.test_datasets.test_newds_yan2024 import T, _write_bdf, _write_poly5
 
 

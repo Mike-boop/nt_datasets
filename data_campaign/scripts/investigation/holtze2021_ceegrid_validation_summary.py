@@ -14,7 +14,7 @@ from scipy.stats import binom, wilcoxon  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
-from cnsp_datasets.validate import checks  # noqa: E402
+from nt_datasets.validate import checks  # noqa: E402
 
 V, jout = sys.argv[1:3]
 FIG = str(paths.R / "holtze2021_v2/figures")

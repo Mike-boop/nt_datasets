@@ -20,11 +20,11 @@ import paths  # noqa: E402  (../paths.py: the repository on sys.path, the scratc
 
 import numpy as np  # noqa: E402
 
-import cnsp_datasets  # noqa: E402
-from cnsp_datasets.reader import open_source  # noqa: E402
-from cnsp_datasets.standardise.format_dataset import get_adaptor_class  # noqa: E402
-from cnsp_datasets.validate.checks import _subject_bads  # noqa: E402
-from cnsp_datasets.validate.load import group_by_subject, load_neural, pick_stimulus, resampled, stimulus_feature  # noqa: E402
+import nt_datasets  # noqa: E402
+from nt_datasets.reader import open_source  # noqa: E402
+from nt_datasets.standardise.format_dataset import get_adaptor_class  # noqa: E402
+from nt_datasets.validate.checks import _subject_bads  # noqa: E402
+from nt_datasets.validate.load import group_by_subject, load_neural, pick_stimulus, resampled, stimulus_feature  # noqa: E402
 
 OUT = paths.R / "phase_offsets" / "cache"
 FS = 128

@@ -8,7 +8,7 @@ import pytest
 import soundfile
 import yaml
 
-from cnsp_datasets.datasets.cantisani2019 import adaptor as mod
+from nt_datasets.datasets.cantisani2019 import adaptor as mod
 
 NAMES = ["F3", "Fz", "Cz", "O1", "ECG", "AUX1", "ESUTimestamp", "Tilt X", "STI 014"]
 TYPES = ["eeg"] * 4 + ["misc"] * 5

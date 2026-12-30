@@ -23,5 +23,5 @@ secrets.json
 urls.txt
 tmp/
 
-# local configuration (cnsp_datasets.config)
+# local configuration (nt_datasets.config)
 paths.json

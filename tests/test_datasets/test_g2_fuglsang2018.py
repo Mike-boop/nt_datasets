@@ -9,8 +9,8 @@ import pytest
 import soundfile
 from scipy.io import savemat
 
-from cnsp_datasets.datasets.fuglsang2018 import adaptor as fg
-from cnsp_datasets.datasets.fuglsang2018.expinfo import read_table
+from nt_datasets.datasets.fuglsang2018 import adaptor as fg
+from nt_datasets.datasets.fuglsang2018.expinfo import read_table
 
 FS = 512
 

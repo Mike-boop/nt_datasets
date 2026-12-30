@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import numpy as np  # noqa: E402
 
 import inv_lib as L  # noqa: E402
-from cnsp_datasets.validate.models import autocorr, convolve, forward_trf, xcorr  # noqa: E402
+from nt_datasets.validate.models import autocorr, convolve, forward_trf, xcorr  # noqa: E402
 
 STD = (-0.2, 0.6)
 

@@ -3,7 +3,7 @@ import mne
 import numpy as np
 import pytest
 
-from cnsp_datasets.datasets.wang2022.adaptor import annotation_files, beg_end, copied_lead, merged_intervals
+from nt_datasets.datasets.wang2022.adaptor import annotation_files, beg_end, copied_lead, merged_intervals
 
 
 def _raw(pulses, n=20000, first_samp=6000, boundary=None):

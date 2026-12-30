@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
-from cnsp_datasets.datasets.momenian2024 import adaptor as A
+from nt_datasets.datasets.momenian2024 import adaptor as A
 R = str(paths.R / "momenian2024")
 SUBS = sys.argv[2:] or ["HK001", "HK023", "HK025"]
 FS, WIN, STEP = 100, int(sys.argv[1]) * 100, int(sys.argv[1]) * 50

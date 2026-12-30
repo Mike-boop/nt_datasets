@@ -16,9 +16,9 @@ from scipy.stats import zscore  # noqa: E402
 
 import pkueeg2025_drift_run as run  # noqa: E402
 import paths  # noqa: E402
-from cnsp_datasets.preprocess.base import get_stim_array  # noqa: E402
-from cnsp_datasets.standardise.legacy_flat import FlatSourceV1  # noqa: E402
-from cnsp_datasets.validate.load import pick_stimulus, stimulus_feature  # noqa: E402
+from nt_datasets.preprocess.base import get_stim_array  # noqa: E402
+from nt_datasets.standardise.legacy_flat import FlatSourceV1  # noqa: E402
+from nt_datasets.validate.load import pick_stimulus, stimulus_feature  # noqa: E402
 
 STD = str(paths.R / "weissbart2019/standardised")
 OUTD = f"{run.OUT}/refcheck"

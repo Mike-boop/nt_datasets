@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402
 
 R = paths.R / "wang2025"
-CSV = paths.REPO / "cnsp_datasets/datasets/wang2025/alignment/onsets.csv"
+CSV = paths.REPO / "nt_datasets/datasets/wang2025/alignment/onsets.csv"
 marks = {}
 for line in (R / "headers.txt").read_text().splitlines():
     m = re.match(r"(sub-\d+) 500\.0", line)

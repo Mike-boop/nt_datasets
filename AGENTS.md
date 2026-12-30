@@ -1,4 +1,4 @@
-# cnsp_datasets
+# nt_datasets
 
 The repository downloads public continuous-speech M/EEG datasets, aligns the neural data with the stimuli
 (onsets, clock drift), stores both in one standard format and validates the result by modelling. The repository is
@@ -11,14 +11,14 @@ validating and grading datasets, and the rules for records, storage and Zenodo.
 - `docs/`: the package spec: standard format, alignment rules and grades, validation tiers, code and adaptor
   conventions (index: `docs/README.md`).
 - `data_campaign/`: the data campaign (rules: `data_campaign/AGENTS.md`).
-- `cnsp_datasets/datasets/<name>/notes.md`: per-dataset findings; read it before touching an adaptor.
+- `nt_datasets/datasets/<name>/notes.md`: per-dataset findings; read it before touching an adaptor.
 - **Checkouts.** `/home/gu08wuvu/cnsp_datasets` (typically checked out on `dev` during active dataset work) and the
   worktree `/home/gu08wuvu/cnsp_datasets_main` (checked out on `main`). New datasets are built on `dev`; check
   `git branch --show-current` / `git worktree list` before running or merging.
 - **Credentials.** `secrets.json` (git-ignored; older keys are in `tmp/api_keys.json`), read through
-  `cnsp_datasets.config.get_secret(NAME)` (environment variable first). Local corpus paths: `paths.json` /
+  `nt_datasets.config.get_secret(NAME)` (environment variable first). Local corpus paths: `paths.json` /
   `get_path`. Never print them.
-- **Dataset metadata and code conventions.** `cnsp_datasets/datasets/<name>/dataset.json` (registry, downloads,
+- **Dataset metadata and code conventions.** `nt_datasets/datasets/<name>/dataset.json` (registry, downloads,
   catalogue fields); conventions for adaptors, shared helpers, logging and precomputed `alignment/` tables:
   `docs/CONVENTIONS.md`. Non-public datasets: the private repo `cnsp_datasets_fau`.
 

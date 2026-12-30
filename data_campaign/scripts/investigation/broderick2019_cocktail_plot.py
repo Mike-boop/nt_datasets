@@ -13,7 +13,7 @@ import numpy as np  # noqa: E402
 
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
-from cnsp_datasets.datasets.broderick2019_cocktail.adaptor import ATTENDED_20000  # noqa: E402
+from nt_datasets.datasets.broderick2019_cocktail.adaptor import ATTENDED_20000  # noqa: E402
 
 ATT, IGN, NULL, INK = "#2a78d6", "#eb6834", "#a3a29c", "#52514e"
 root, out = sys.argv[1], sys.argv[2]

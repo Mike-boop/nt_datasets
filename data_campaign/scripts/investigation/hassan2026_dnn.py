@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # repository
 import numpy as np  # noqa: E402
 
 import dnn_offsets as d  # noqa: E402
-from cnsp_datasets.standardise.flat_sink import FlatSourceV1  # noqa: E402
+from nt_datasets.standardise.flat_sink import FlatSourceV1  # noqa: E402
 
 d.MAX_LAG_S, d.MAX_TRIALS = 1.5, 100000
 d.LAGS = np.arange(-round(d.MAX_LAG_S * d.FS), round(d.MAX_LAG_S * d.FS) + 1)

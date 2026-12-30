@@ -44,7 +44,7 @@ def words(textgrid: Path) -> np.ndarray:
 
 def cache(root: Path, work: Path):
     import pandas as pd
-    from cnsp_datasets.reader import load_neural
+    from nt_datasets.reader import load_neural
     out = work / "cache"
     out.mkdir(parents=True, exist_ok=True)
     tg = root / "derivatives/cnsp_features/audio/textgrid"

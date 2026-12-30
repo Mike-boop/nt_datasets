@@ -3,12 +3,12 @@ import numpy as np
 import pytest
 import soundfile
 
-from cnsp_datasets.datasets.diliberto2020 import adaptor as dl20
-from cnsp_datasets.datasets.levy2024 import adaptor as levy
-from cnsp_datasets.datasets.piazza2025_base import adaptor as piazza
-from cnsp_datasets.datasets.piazza2025_l1l import adaptor as l1l
-from cnsp_datasets.datasets.piazza2025_l2l import adaptor as l2l
-from cnsp_datasets.standardise.adaptor import BaseAdaptor
+from nt_datasets.datasets.diliberto2020 import adaptor as dl20
+from nt_datasets.datasets.levy2024 import adaptor as levy
+from nt_datasets.datasets.piazza2025_base import adaptor as piazza
+from nt_datasets.datasets.piazza2025_l1l import adaptor as l1l
+from nt_datasets.datasets.piazza2025_l2l import adaptor as l2l
+from nt_datasets.standardise.adaptor import BaseAdaptor
 
 
 def test_piazza_variants(monkeypatch):

@@ -11,7 +11,7 @@ Estimators (Theil-Sen slopes, ppm = 1e3 x ms/s):
   story   per story, then the median over stories (subject-day) - noisy, reported for completeness
   pooled  block curves averaged over the stories at the same time-in-story, one Theil-Sen line (subject-day);
           CI by bootstrapping stories
-  joint   (B only) cnsp_datasets.align.scan.joint_fit per story + pooled_drift per subject-day (jackknife SE)
+  joint   (B only) nt_datasets.align.scan.joint_fit per story + pooled_drift per subject-day (jackknife SE)
 Per system: block curves averaged over subjects (days 1+2 pooled per subject for NeuroScan), one line; CI by
 bootstrapping subjects; plus the median of the per-subject pooled estimates (bootstrap CI).
 """
@@ -25,7 +25,7 @@ from scipy.stats import theilslopes
 
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
 import paths  # noqa: E402  (puts the repository on sys.path)
-from cnsp_datasets.align.scan import joint_fit, peak_offset, pooled_drift  # noqa: E402
+from nt_datasets.align.scan import joint_fit, peak_offset, pooled_drift  # noqa: E402
 
 OUT = str(paths.R / "pkueeg2025/drift_reestimate")
 FS_DNN, SEG = 128, 640

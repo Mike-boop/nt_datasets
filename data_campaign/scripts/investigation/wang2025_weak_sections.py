@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
 ZMIN = 2.0
-d = pd.read_csv(paths.REPO / "cnsp_datasets/datasets/wang2025/alignment/dnn_onsets.csv")
+d = pd.read_csv(paths.REPO / "nt_datasets/datasets/wang2025/alignment/dnn_onsets.csv")
 
 
 def fallback(w):

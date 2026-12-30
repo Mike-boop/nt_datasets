@@ -18,7 +18,7 @@ from scipy.stats import wilcoxon
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")
-from cnsp_datasets.validate import checks, report  # noqa: E402
+from nt_datasets.validate import checks, report  # noqa: E402
 
 vdir, jpath = sys.argv[1:3]
 V = "asis"
@@ -300,7 +300,7 @@ out["sanity"] = dict(
          "stimulus (64 Hz envelope length)")
 out["validation_tier"] = pop
 
-D = str(paths.REPO / "cnsp_datasets/datasets")
+D = str(paths.REPO / "nt_datasets/datasets")
 out["reference_datasets"] = {}
 hz = json.load(open(f"{D}/habersetzer2025/validation.json"))
 yz = json.load(open(f"{D}/yang2026_base/validation.json"))

@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import runlib  # noqa: E402
 
 sys.path.insert(0, runlib.settings()["CNSP_REPO"])
-from cnsp_datasets.download import download_helpers as dh  # noqa: E402
+from nt_datasets.download import download_helpers as dh  # noqa: E402
 
 SUFFIXES = (".zip", ".tar", ".tar.gz", ".tgz", ".rar")
 

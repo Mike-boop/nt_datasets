@@ -15,9 +15,9 @@ import time
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")
-from cnsp_datasets.standardise.clock import crop_on_audio_clock  # noqa: E402
-from cnsp_datasets.reader import open_source  # noqa: E402
-from cnsp_datasets.validate import checks, group_by_subject  # noqa: E402
+from nt_datasets.standardise.clock import crop_on_audio_clock  # noqa: E402
+from nt_datasets.reader import open_source  # noqa: E402
+from nt_datasets.validate import checks, group_by_subject  # noqa: E402
 
 std, out = sys.argv[1:3]
 DRIFTS = [-500.0, 0.0, 250.0, 485.0, 750.0, 1000.0]

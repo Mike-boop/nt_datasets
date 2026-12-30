@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import paths  # noqa: E402  (../paths.py: the repository on sys.path, the scratch root paths.R)
-from cnsp_datasets.validate import offset  # noqa: E402
+from nt_datasets.validate import offset  # noqa: E402
 
 U = paths.R / "phase_offsets" / "utility"
 FC = ["Fz", "FCz", "Cz", "FC1", "FC2", "C1", "C2", "F1", "F2"]

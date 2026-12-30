@@ -20,7 +20,7 @@ from scipy.stats import wilcoxon  # noqa: E402
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
 import paths  # noqa: E402  (puts the repository on sys.path)
 import pkueeg2025_drift_estimate as E  # noqa: E402
-from cnsp_datasets.validate.models import forward_trf  # noqa: E402
+from nt_datasets.validate.models import forward_trf  # noqa: E402
 
 R = f"{E.OUT}/results"
 OFFSET_MS = {"NeuroScan": 77, "Neuracle": 42}  # notes 13: DNN offsets days 1-2 -74/-79 ms, day 3 -42 ms

@@ -3,8 +3,8 @@ import mne
 import numpy as np
 import pytest
 
-from cnsp_datasets.datasets.narayanan2021 import adaptor as mod
-from cnsp_datasets.datasets.narayanan2021.adaptor import pulse_drift, train_onset
+from nt_datasets.datasets.narayanan2021 import adaptor as mod
+from nt_datasets.datasets.narayanan2021.adaptor import pulse_drift, train_onset
 
 
 def _trigger(starts, n=600_000):

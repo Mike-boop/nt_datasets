@@ -1,12 +1,12 @@
 import numpy as np
 import pytest
 
-from cnsp_datasets.datasets.bentum2023.drift import (
+from nt_datasets.datasets.bentum2023.drift import (
     BlockTiming,
     estimate_drift,
     estimate_marker_offset,
 )
-from cnsp_datasets.standardise.clock import to_audio_clock
+from nt_datasets.standardise.clock import to_audio_clock
 
 
 def _synthetic_timings(offset=-1.5, n_recordings=60, seed=0):
@@ -69,7 +69,7 @@ def test_to_audio_clock_without_drift_is_identity():
 
 
 def test_file_starts_use_exact_durations_and_nominal_gaps():
-    from cnsp_datasets.datasets.bentum2023.drift import file_starts_ms
+    from nt_datasets.datasets.bentum2023.drift import file_starts_ms
     # XML: files of 1000.4 and 2000.4 ms rounded to 1000 and 2000, 900 ms gap; the exact onsets drift away
     starts = file_starts_ms([1000.4, 2000.4, 500.0], fid_st=[1, 1901, 4801], fid_et=[1001, 3901, 5301])
     np.testing.assert_allclose(starts, [0, 1900.4, 4800.8, 5300.8])
@@ -78,7 +78,7 @@ def test_file_starts_use_exact_durations_and_nominal_gaps():
 
 def test_block_timings_use_wav_durations(tmp_path):
     from scipy.io import wavfile
-    from cnsp_datasets.datasets.bentum2023.drift import read_block_timings
+    from nt_datasets.datasets.bentum2023.drift import read_block_timings
     wav_dir = tmp_path / "wav"
     wav_dir.mkdir()
     for name, n in (("fa", 16_007), ("fb", 32_007)):   # 1000.4375 and 2000.4375 ms at 16 kHz

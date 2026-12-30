@@ -92,7 +92,7 @@ stay marked there.
      etard2019), so the envelope is kept (`offset.TRF['regressor']`; 'phase' / 'psd' implemented for comparison).
      Hardware-aligned datasets still differ by ~10 ms in latency (template pairs: 2-12 ms), the resolution of an
      absolute offset; real latency differences (noise, children, attention, other stimuli) shift it too.
-     An existing result gets the `trf` offset without re-validation from the data: `python -m cnsp_datasets.validate
+     An existing result gets the `trf` offset without re-validation from the data: `python -m nt_datasets.validate
      <dataset> --standardised-dir DIR --picks eeg --reference average --json <validation.json> --update-offset`
      (computes only the offset TRFs of the result's subjects, merges them, recomputes `summary.offset`; the previous
      offsets stay under `summary.pre_offset_update`).
@@ -111,8 +111,8 @@ stay marked there.
    the dataset's curve read at template lag + d (cubic spline; parabolic peak refinement; NaN at the search edge),
    per subject (`subjects_ms`, `subjects_r`), on the subject-mean curve (`pooled_ms`) with a 95 % bootstrap CI over
    subjects (1000 resamples, `ci95_ms`), and as the median of the subject lags, per modality and template. Templates
-   are in `validate/templates.json` (`python -m cnsp_datasets.validate.make_templates name=validation.json ...`).
-   `python -m cnsp_datasets.validate.offset validation.json [--write] [--fig-dir DIR]` recomputes all offsets (and
+   are in `validate/templates.json` (`python -m nt_datasets.validate.make_templates name=validation.json ...`).
+   `python -m nt_datasets.validate.offset validation.json [--write] [--fig-dir DIR]` recomputes all offsets (and
    the drift) from a result's stored per-subject statistics; results without `offset_trf` get a note to run
    `--update-offset`.
 
@@ -143,7 +143,7 @@ in the ladder) when the subject-mean 30-250 Hz GFP (relative to its null median)
 the latency window with a peak ≥ 2, or already reaches 2 before the stimulus (−10..−2 ms): stimulus pickup (armeni2022,
 gwilliams2023 MEG) and the cochlear-implant artefact (jehn2025_ci). The mlr tier is not checked this way (the
 zero-phase 30-60 Hz filter smears a strong early response to 0 ms). `summary.<tier>` reports `zero_ms_ratio`,
-`zero_ms_peak`, `pre_stimulus_peak` and `artefact`. `python -m cnsp_datasets.validate.offset validation.json --retier
+`zero_ms_peak`, `pre_stimulus_peak` and `artefact`. `python -m nt_datasets.validate.offset validation.json --retier
 --write` applies these rules to an existing result from its per-subject statistics (the earlier labels are kept under
 `summary.pre_retier`, the rules under `summary.retiered`).
 

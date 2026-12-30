@@ -7,14 +7,14 @@ import pandas as pd
 import pytest
 from scipy.signal import butter, sosfiltfilt
 
-from cnsp_datasets import reader
-from cnsp_datasets.standardise import format_dataset as fd
-from cnsp_datasets.standardise.clock import crop_on_audio_clock
-from cnsp_datasets.standardise.continuous_sink import ContinuousSink
-from cnsp_datasets.standardise.default_sink import DefaultSink
-from cnsp_datasets.standardise.provenance import provenance
-from cnsp_datasets.standardise.trial_record import RecordingRef, StimulusRecord, TrialRecord
-from cnsp_datasets.validate import group_by_subject, validate
+from nt_datasets import reader
+from nt_datasets.standardise import format_dataset as fd
+from nt_datasets.standardise.clock import crop_on_audio_clock
+from nt_datasets.standardise.continuous_sink import ContinuousSink
+from nt_datasets.standardise.default_sink import DefaultSink
+from nt_datasets.standardise.provenance import provenance
+from nt_datasets.standardise.trial_record import RecordingRef, StimulusRecord, TrialRecord
+from nt_datasets.validate import group_by_subject, validate
 from tests.test_validate import _records as _validation_records
 
 FS = 1000.0
@@ -258,7 +258,7 @@ def test_layout_option():
 
 def test_validator_slices_with_the_drift(both, monkeypatch):
     """The validator CLI reads continuous-layout trials with align="drift" (comparable with per-trial results)."""
-    from cnsp_datasets.validate import __main__ as cli
+    from nt_datasets.validate import __main__ as cli
     seen = {}
 
     def fake_validate(subjects, *args, **kwargs):

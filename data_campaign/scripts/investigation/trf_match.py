@@ -26,7 +26,7 @@ import numpy as np  # noqa: E402
 from scipy.linalg import toeplitz  # noqa: E402
 
 from analyse import FS, REF_JSON, lag_samples, peak_interp, prep  # noqa: E402
-from cnsp_datasets.validate.models import autocorr, xcorr  # noqa: E402
+from nt_datasets.validate.models import autocorr, xcorr  # noqa: E402
 
 C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300"]
 

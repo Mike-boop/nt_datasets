@@ -15,7 +15,7 @@ import numpy as np  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).parent))
 import paths  # noqa: E402, F401  (puts the repository on sys.path)
-from cnsp_datasets.validate import checks, report  # noqa: E402
+from nt_datasets.validate import checks, report  # noqa: E402
 
 TRUE, NULL, MM, INK = "#2a78d6", "#a3a29c", "#eb6834", "#52514e"
 vdir = sys.argv[1]
