@@ -75,12 +75,34 @@ def test_shared_download_group(R):
 
 # --- markers and states -------------------------------------------------------------------------------------------
 
+def test_output_directory_is_not_a_completion_marker(R, monkeypatch):
+    import dl_export
+
+    row = {"source": "stdq", "dataset": "a"}
+    monkeypatch.setattr(dl_export, "REVIEW", R)
+    monkeypatch.setattr(dl_export, "RUN", runlib.RUN)
+    (job,) = entry("a||", R).jobs(R)
+    job.std.mkdir(parents=True)
+    # On a case-sensitive test disk, simulate the directory also resolving via the old spelling.
+    (job.run / "STANDARDISED").mkdir(exist_ok=True)
+    assert runlib.job_state(job) == "waiting" and not dl_export.std_ready(row)
+    (job.run / "STANDARDISED.ok").touch()
+    assert runlib.job_state(job) == "ready" and dl_export.std_ready(row)
+
+
+def test_legacy_completion_file_is_still_recognised(R):
+    (job,) = entry("a||", R).jobs(R)
+    job.run.mkdir(parents=True)
+    (job.run / "STANDARDISED").touch()
+    assert runlib.job_state(job) == "ready"
+
+
 def test_dataset_and_job_state(R):
     (job,) = entry("a||", R).jobs(R)
     run = job.run
     assert runlib.dataset_state(run) == "pending" and runlib.job_state(job) == "waiting"
     run.mkdir(parents=True)
-    (run / "STANDARDISED").touch()
+    (run / "STANDARDISED.ok").touch()
     assert runlib.job_state(job) == "ready"
     (run / "FAILED_fetch.txt").write_text("x")
     assert runlib.dataset_state(run) == "failed_fetch" and runlib.job_state(job) == "blocked"
@@ -120,6 +142,28 @@ def test_claim_live_stale_release(tmp_path):
     assert not runlib.claim(c)
 
 
+def test_linux_claim_and_memory_units(tmp_path, monkeypatch):
+    # Preserve start ticks in existing Linux claims, including a process name containing ')'.
+    proc = tmp_path / "proc"
+    (proc / "42").mkdir(parents=True)
+    (proc / "42/stat").write_text("42 (x)y) R " + "0 " * 18 + "9876 0\n")
+    (proc / "meminfo").write_text("MemTotal:  8388608 kB\nMemAvailable:  3145728 kB\n")
+    monkeypatch.setattr(runlib, "sys", Namespace(platform="linux"))
+    monkeypatch.setattr(runlib, "Path", lambda name: tmp_path / name.lstrip("/"))
+    assert runlib.pid_start(42) == "9876"
+    assert runlib.pid_start(43) is None
+    assert runlib.mem_available_gb() == 3
+
+
+def test_claim_checks_start_time_after_pid_reuse(tmp_path, monkeypatch):
+    path = tmp_path / "CLAIMED"
+    monkeypatch.setattr(runlib, "pid_start", lambda pid: "first")
+    assert runlib.claim(path)
+    monkeypatch.setattr(runlib, "pid_start", lambda pid: "second")
+    assert runlib.claim(path)
+    assert runlib.claim_holder(path)["start"] == "second"
+
+
 def test_claim_other_host_counts_as_live(tmp_path):
     c = tmp_path / "CLAIMED"
     c.write_text('{"pid": 1, "start": "1", "host": "some-other-host"}')
@@ -156,7 +200,7 @@ def test_dispatch_takes_whichever_is_ready(R):
     for d in "abc":
         runlib.run_dir(R, d).mkdir(parents=True)
     (runlib.run_dir(R, "b") / "FAILED_fetch.txt").write_text("x")
-    (runlib.run_dir(R, "c") / "STANDARDISED").touch()
+    (runlib.run_dir(R, "c") / "STANDARDISED.ok").touch()
     started, naps = [], []
 
     def launcher(job):
@@ -169,7 +213,7 @@ def test_dispatch_takes_whichever_is_ready(R):
     def sleep(_):
         naps.append(1)
         if len(naps) == 3:  # 'a' becomes standardised while the dispatcher runs
-            (runlib.run_dir(R, "a") / "STANDARDISED").touch()
+            (runlib.run_dir(R, "a") / "STANDARDISED.ok").touch()
 
     args = Namespace(max_val=4, min_gb=0, settle=0, poll=0, retry_failed=False)
     valq.dispatch(jobs, [], args, sleep=sleep, launcher=launcher, load=lambda: (0, 99))
@@ -181,7 +225,7 @@ def test_dispatch_respects_slots_and_failure_marker(R):
     for d in "ab":
         run = runlib.run_dir(R, d)
         run.mkdir(parents=True)
-        (run / "STANDARDISED").touch()
+        (run / "STANDARDISED.ok").touch()
     loads = iter([(4, 99), (4, 99), (0, 1), (0, 99), (0, 99), (0, 99), (0, 99)])  # full slots, no memory, then free
     started = []
 
@@ -217,6 +261,20 @@ def test_sizes_sum_override_and_gate(R):
     (R / "GATE_OVERRIDE_GB").write_text("5\n")
     assert sizes.used_gb(R)[0] == 5
     assert sizes.main(["gate", "--limit", "10"]) == 0 and sizes.main(["gate", "--limit", "1"]) == 1
+
+
+def test_size_measurement_failure_keeps_previous_record(R, monkeypatch):
+    run = runlib.run_dir(R, "a")
+    run.mkdir(parents=True)
+    sizes.size_file(run).write_text("5.00 0\n")
+
+    def fail(cmd):
+        raise subprocess.CalledProcessError(1, cmd)
+
+    monkeypatch.setattr(subprocess, "check_output", fail)
+    with pytest.raises(subprocess.CalledProcessError):
+        sizes.record(R, "a")
+    assert sizes.used_gb(R)[0] == 5
 
 
 def test_sizes_env_override_wins(R, monkeypatch):
@@ -274,7 +332,7 @@ def test_prune_watch_shared_download_waits_for_all(R):
     said = []
     for d in ("n", "r", "av"):
         runlib.run_dir(R, d).mkdir(parents=True, exist_ok=True)
-        (runlib.run_dir(R, d) / "STANDARDISED").touch()
+        (runlib.run_dir(R, d) / "STANDARDISED.ok").touch()
 
     def validate(d):
         out = runlib.run_dir(R, d) / "validation"
@@ -297,7 +355,7 @@ def test_prune_watch_keeps_raw_when_a_member_failed(R):
     (R / "n/run2/validation").mkdir()
     for d in ("n", "r"):
         runlib.run_dir(R, d).mkdir(parents=True, exist_ok=True)
-    (runlib.run_dir(R, "n") / "STANDARDISED").touch()
+    (runlib.run_dir(R, "n") / "STANDARDISED.ok").touch()
     (R / "n/run2/validation/validation.json").write_text("{}")
     (runlib.run_dir(R, "r") / "FAILED_standardise.txt").write_text("x")
     said = []
@@ -311,7 +369,7 @@ def test_prune_watch_counts_marker_only_members(R):
     es = [entry(f"n|{dl}|x", R)]
     (R / "n/run2/validation").mkdir()
     (R / "n/run2/validation/validation.json").write_text("{}")
-    (runlib.run_dir(R, "n") / "STANDARDISED").touch()
+    (runlib.run_dir(R, "n") / "STANDARDISED.ok").touch()
     (R / "other/run2").mkdir(parents=True)
     (R / "other/run2/DOWNLOAD_DIR").write_text(str(dl))  # not in the given specs, same download, not validated
     assert prune_watch.group_state(R, dl, es) == "waiting"
@@ -386,6 +444,36 @@ def run_stdq(spec_text, env, tmp_path, name="spec.txt"):
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="bash")
+def test_stdq_legacy_file_skips_completed_run(fake, R, tmp_path):
+    run = runlib.run_dir(R, "old")
+    run.mkdir(parents=True)
+    (run / "STANDARDISED").touch()
+    res = run_stdq("old||x\n", fake, tmp_path)
+    assert res.returncode == 0 and "old already standardised" in res.stdout
+    assert not (run / "DOWNLOAD_DIR").exists()
+
+
+def test_stdq_claim_error_stops_queue(fake, R, tmp_path):
+    run = runlib.run_dir(R, "broken")
+    (run / "CLAIMED").mkdir(parents=True)  # a directory cannot be replaced as a stale claim
+    res = run_stdq("broken||x\nnext||x\n", fake, tmp_path)
+    assert res.returncode != 0 and "claim failed" in res.stderr
+    assert not (R / "next").exists()
+
+
+@pytest.mark.parametrize("fetch", ["", "true"])
+def test_stdq_measurement_error_stops_queue_and_releases_claim(fake, R, tmp_path, fetch):
+    du = tmp_path / "du"
+    du.write_text("#!/bin/sh\nexit 1\n")
+    du.chmod(0o755)
+    env = dict(fake, PATH=f"{tmp_path}:{fake['PATH']}")
+    res = run_stdq(f"first||x|{fetch}\nnext||x\n", env, tmp_path)
+    assert res.returncode != 0 and "size measurement failed" in res.stderr
+    assert not (runlib.run_dir(R, "first") / "CLAIMED").exists()
+    assert not (R / "next").exists()
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash")
 def test_stdq_markers_and_shared_download(fake, R, tmp_path):
     spec = (f"good||x|echo fetched >> {R}/fetch_seen\n"
             "crash||x\n"
@@ -396,9 +484,9 @@ def test_stdq_markers_and_shared_download(fake, R, tmp_path):
     res = run_stdq(spec, fake, tmp_path)
     assert res.returncode == 0, res.stderr
     run = lambda d: R / d / "run2"  # noqa: E731
-    assert (run("good") / "STANDARDISED").exists() and (run("good") / "FETCHED").exists()
+    assert (run("good") / "STANDARDISED.ok").is_file() and (run("good") / "FETCHED").exists()
     assert "fetched" in (R / "fetch_seen").read_text() and (run("good") / "standardised/ok").exists()
-    assert (run("crash") / "FAILED_standardise.txt").exists() and not (run("crash") / "STANDARDISED").exists()
+    assert (run("crash") / "FAILED_standardise.txt").exists() and not (run("crash") / "STANDARDISED.ok").is_file()
     assert "SHORTFALL" in (run("short") / "FAILED_standardise.txt").read_text()
     assert "nope" in (run("badfetch") / "FAILED_fetch.txt").read_text()  # terminal fetch marker with the log tail
     assert (run("sharedb") / "FAILED_fetch.txt").exists()  # inherits the shared download's failure
@@ -423,14 +511,14 @@ def test_stdq_skips_claimed_dataset(fake, R, tmp_path):
     runlib.claim(R / "busy/run2/CLAIMED")  # another live queue (this test process)
     res = run_stdq("busy||x\nfree||x\n", fake, tmp_path)
     assert "busy claimed by another queue" in res.stdout
-    assert not (R / "busy/run2/STANDARDISED").exists() and (R / "free/run2/STANDARDISED").exists()
+    assert not (R / "busy/run2/STANDARDISED.ok").is_file() and (R / "free/run2/STANDARDISED.ok").is_file()
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="bash")
 def test_stdq_stop_file(fake, R, tmp_path):
     (R / "STOP_QUEUES").touch()
     res = run_stdq("a||x\n", fake, tmp_path)
-    assert "STOP_QUEUES present" in res.stdout and not (R / "a/run2/STANDARDISED").exists()
+    assert "STOP_QUEUES present" in res.stdout and not (R / "a/run2/STANDARDISED.ok").is_file()
 
 
 @pytest.fixture
@@ -452,11 +540,11 @@ def test_valq_end_to_end_montages_and_failures(fake_validator, R, tmp_path):
                     "nofetch||--x\ncrash||--x\n")
     for d in ("holtze", "crash"):
         (R / d / "run2").mkdir(parents=True)
-        (R / d / "run2/STANDARDISED").touch()
+        (R / d / "run2/STANDARDISED.ok").touch()
     (R / "nofetch/run2").mkdir(parents=True)
     (R / "nofetch/run2/FAILED_fetch.txt").write_text("x")  # blocks nothing
     (R / "late/run2").mkdir(parents=True)
-    (R / "late/run2/STANDARDISED").touch()  # ready last in time, first in the spec: all start anyway
+    (R / "late/run2/STANDARDISED.ok").touch()  # ready last in time, first in the spec: all start anyway
     res = subprocess.run([sys.executable, "-I", str(RUN / "valq.py"), str(spec), "--poll", "1", "--settle", "0",
                           "--min-gb", "0"], env=fake_validator, capture_output=True, text=True, timeout=120)
     assert res.returncode == 0, res.stdout + res.stderr
@@ -498,11 +586,39 @@ def test_fetch_woody_with_stub_rsync(fake, R, tmp_path):
 @pytest.mark.skipif(shutil.which("bash") is None, reason="bash")
 def test_stdq_run_folder_from_env(fake, R, tmp_path):
     (R / "old/run2").mkdir(parents=True)
-    (R / "old/run2/STANDARDISED").touch()  # an earlier run's marker does not skip the new run folder
+    (R / "old/run2/STANDARDISED.ok").touch()  # an earlier run's marker does not skip the new run folder
     res = run_stdq("old||x\n", dict(fake, CNSP_RUN="dlexp"), tmp_path)
     assert res.returncode == 0, res.stderr
-    assert (R / "old/dlexp/STANDARDISED").exists() and (R / "old/dlexp/standardised/ok").exists()
+    assert (R / "old/dlexp/STANDARDISED.ok").is_file() and (R / "old/dlexp/standardised/ok").exists()
     assert (R / "old/dlexp/DOWNLOAD_DIR").read_text().strip() == str(R / "old/dlexp/download")
+
+
+def test_dl_export_queue_error_is_terminal(tmp_path, monkeypatch):
+    import dl_export
+
+    monkeypatch.setattr(dl_export, "REVIEW", tmp_path)
+    monkeypatch.setattr(dl_export, "mem_available_gb", lambda: 100)
+    row = {"dataset": "example", "source": "stdq"}
+    driver = dl_export.Driver([row], tmp_path, poll=0)
+    log = tmp_path / "stdq.log"
+    log.write_text("size measurement failed\n")
+    driver.jobs["std0"] = ("example", Namespace(poll=lambda: 1), log)
+    assert not driver.tick()
+    assert driver.stage(row) == "FAILED_stdq"
+    assert (tmp_path / "example/FAILED_stdq.txt").read_text() == log.read_text()
+    assert not driver.tick()
+
+
+def test_dl_export_driver_marker(tmp_path):
+    import dl_export
+
+    lock = tmp_path / "DRIVER.pid"
+    assert dl_export.live_driver(lock) is None
+    for text in ("", "invalid", "-1", "0"):
+        lock.write_text(text)
+        assert dl_export.live_driver(lock) is None
+    lock.write_text(str(os.getpid()))
+    assert dl_export.live_driver(lock) == os.getpid()
 
 
 def test_dl_export_plan(tmp_path):

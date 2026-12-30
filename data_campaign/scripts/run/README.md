@@ -12,6 +12,10 @@ deleting data other than raw downloads needs the user; never download from Zenod
 write into a user's folder. Starting queues, downloads and prunes is a campaign decision: do not start them casually.
 
 ## Settings
+On macOS, install the development dependencies (including `psutil`) for process start times and available memory.
+Linux keeps the original `/proc` start times so running queues retain their claims. Both platforms use
+`du -sk` to measure allocated disk space in KiB and convert it to GiB.
+
 Each is an environment variable, else `paths.json` (`nt_datasets.config.get_path`) where it is a path, else the
 documented default for this server (machine-specific: `data_campaign/LOCAL_PATHS.md`).
 
@@ -64,7 +68,7 @@ Examples:
 | `DOWNLOAD_DIR` | stdq.sh | the download dir used (lets prune_watch.py find datasets sharing it) |
 | `FETCHED` | stdq.sh | fetch succeeded (datasets sharing the download wait for it) |
 | `FAILED_fetch.txt` | stdq.sh | fetch failed (log tail), or the shared download's fetch failed. **Terminal** |
-| `STANDARDISED` | stdq.sh | standardisation finished and the completeness check says `-> OK` |
+| `STANDARDISED.ok` | stdq.sh | standardisation finished and the completeness check says `-> OK` |
 | `FAILED_standardise.txt` | stdq.sh | standardisation failed (log tail) or the completeness check did not pass. **Terminal** |
 | `counts.txt`, `standardise.log`, `fetch.log` | stdq.sh | logs |
 | `validation*/validation.json` | validator | validated |
@@ -73,12 +77,17 @@ Examples:
 | `PRUNED` | prune_watch.py | raw download pruned (or too small to prune) |
 | `size_gb.txt` | sizes.py | size of this run folder, measured when a stage ended |
 
+New runs write `STANDARDISED.ok` after the completeness check. Older `STANDARDISED` files still count.
+The `standardised/` directory alone never marks a run complete, even on a case-insensitive volume.
+The `claim` command returns 3 for an existing live claim. The queue skips that dataset and stops on other
+claim errors. If measuring disk use fails, the queue releases its claim and stops before starting more work.
+
 ## Behaviour (what was fixed after run 2)
 1. **Failed fetch is terminal.** stdq.sh writes `FAILED_fetch.txt` (log tail). valq.py treats it like a failed
    standardisation: the dataset is dropped, nothing waits for it. prune_watch.py keeps the raw data of a group with a
    failure (reported once).
 2. **No head-of-line blocking.** valq.py rescans every `--poll` seconds and starts the first *ready* job in spec order
-   (STANDARDISED, a free slot: fewer than `--max-val` validators, `MemAvailable >= --min-gb`, `--settle` seconds since
+   (`STANDARDISED.ok`, a free slot: fewer than `--max-val` validators, `MemAvailable >= --min-gb`, `--settle` seconds since
    the last start). Several spec files may be given to one dispatcher.
 3. **Several montages.** `ns_types=` makes one job per montage with `--ns-type`; outputs `validation/`,
    `validation_<ns>/`.

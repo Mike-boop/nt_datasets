@@ -27,7 +27,6 @@ import argparse
 import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -52,10 +51,7 @@ MIN_MEM_GB = float(os.environ.get("DL_MIN_MEM_GB") or 25)  # MemAvailable needed
 
 
 def mem_available_gb() -> float:
-    for line in Path("/proc/meminfo").read_text().splitlines():
-        if line.startswith("MemAvailable:"):
-            return int(line.split()[1]) / 1e6
-    return 0.0
+    return runlib.mem_available_kib() / 1e6
 
 
 def parse_plan(path) -> list:
@@ -79,7 +75,7 @@ def std_dir(row) -> Path:
 
 def std_ready(row) -> bool:
     if row["source"] == "stdq":
-        return (REVIEW / row["dataset"] / RUN / "STANDARDISED").exists()
+        return runlib.dataset_state(REVIEW / row["dataset"] / RUN) == "standardised"
     return (Path(row["source"]) / "dataset_description.json").exists()
 
 
@@ -167,6 +163,11 @@ class Driver:
                         self.mark(d, "FAILED_export.txt").write_text(_tail(log))
             elif slot == "transfer" and rc != 0:
                 self.mark(d, "FAILED_transfer.txt").write_text(_tail(log))
+            elif slot.startswith("std") and rc != 0:
+                # Queue errors (claims, disk accounting) can precede any per-run failure marker.
+                marker = self.mark(d, "FAILED_stdq.txt")
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                marker.write_text(_tail(log))
 
     def attempts(self, d) -> str:
         p = self.mark(d, "attempts_export")
@@ -178,7 +179,7 @@ class Driver:
         running = [s for s, (dd, _, _) in self.jobs.items() if dd == d]
         if running:
             return f"running:{running[0]}"
-        for name in ("FAILED_export.txt", "FAILED_transfer.txt"):
+        for name in ("FAILED_stdq.txt", "FAILED_export.txt", "FAILED_transfer.txt"):
             if m(name):
                 return name.split(".")[0]
         if m("CLEANED"):
@@ -380,6 +381,15 @@ def cleanup(plan, out: Path) -> None:
             mark(name).touch()
 
 
+def live_driver(lock: Path) -> int | None:
+    """Read the driver's PID once and ignore missing, incomplete or stale markers."""
+    try:
+        pid = int(lock.read_text())
+    except (FileNotFoundError, ValueError):
+        return None
+    return pid if 0 < pid < 2**31 and runlib.pid_start(pid) is not None else None
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -402,20 +412,17 @@ def main(argv=None) -> int:
     if a.cmd == "transfer":
         transfer(a.dataset, a.out)
         return 0
+    lock = a.out / "DRIVER.pid"
     if a.cmd == "cleanup":
         while True:
             cleanup(parse_plan(a.plan), a.out)
-            lock = a.out / "DRIVER.pid"
-            alive = lock.exists() and Path(f"/proc/{lock.read_text().strip()}").exists()
-            if not a.watch or not alive:
+            if not a.watch or live_driver(lock) is None:
                 return 0
             time.sleep(a.watch)
-    lock = a.out / "DRIVER.pid"
-    if lock.exists() and re.fullmatch(r"\d+", lock.read_text().strip()):
-        pid = int(lock.read_text())
-        if pid != os.getpid() and Path(f"/proc/{pid}").exists():
-            print(f"driver already running (pid {pid})", file=sys.stderr)
-            return 1
+    pid = live_driver(lock)
+    if pid is not None and pid != os.getpid():
+        print(f"driver already running (pid {pid})", file=sys.stderr)
+        return 1
     lock.write_text(str(os.getpid()))
     print(f"=== {time.strftime('%F %T')} driver start, repo {S['CNSP_REPO']}, run folder {RUN}", flush=True)
     Driver(parse_plan(a.plan), a.out, a.poll).run()

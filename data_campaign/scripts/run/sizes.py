@@ -26,10 +26,10 @@ def size_file(run: Path) -> Path:
 
 
 def measure_gb(path: Path) -> float:
-    """du of one folder (not the whole tree), niced."""
-    cmd = ["nice", "-n", "19"] + (["ionice", "-c3"] if shutil.which("ionice") else []) + ["du", "-s", "-B1M", str(path)]
-    out = subprocess.run(cmd, capture_output=True, text=True).stdout.split()
-    return int(out[0]) / 1024 if out else 0.0
+    """Allocated GiB for one folder. Both BSD and GNU du report KiB with -k."""
+    cmd = ["nice", "-n", "19"] + (["ionice", "-c3"] if shutil.which("ionice") else [])
+    out = subprocess.check_output([*cmd, "du", "-sk", str(path)])
+    return int(out.split()[0]) / (1024 * 1024)
 
 
 def record(review, dataset) -> float:

@@ -193,7 +193,8 @@ def dataset_state(run: Path) -> str:
         return "failed_fetch"
     if (run / "FAILED_standardise.txt").exists():
         return "failed_standardise"
-    if (run / "STANDARDISED").exists():
+    # On case-insensitive volumes the old marker name also resolves to the output directory.
+    if (run / "STANDARDISED.ok").is_file() or (run / "STANDARDISED").is_file():
         return "standardised"
     return "pending"
 
@@ -238,10 +239,17 @@ def dep_state(entries, entry, review) -> str:
 # --- claims ---------------------------------------------------------------------------------------------------------
 
 def pid_start(pid: int) -> str | None:
-    """Process start time (field 22 of /proc/<pid>/stat), so a recycled pid is not taken for the claim's owner."""
+    """Identify the process across PID reuse, retaining Linux start ticks for existing claims."""
+    if sys.platform != "linux":
+        import psutil
+
+        try:
+            return str(psutil.Process(pid).create_time())
+        except psutil.NoSuchProcess:
+            return None
     try:
         stat = Path(f"/proc/{pid}/stat").read_text()
-    except OSError:
+    except (FileNotFoundError, ProcessLookupError):
         return None
     return stat.rsplit(")", 1)[1].split()[19]
 
@@ -261,7 +269,8 @@ def claim_holder(path) -> dict | None:
     if c.get("host") != socket.gethostname():
         return c  # cannot check a process on another host: treat as live (remove the file by hand if it is dead)
     now = pid_start(c["pid"])
-    return c if now is not None and now == c.get("start") else None
+    # Older non-Linux queues recorded no start time. Keep their claim while the PID is live.
+    return c if now is not None and c.get("start") in (None, now) else None
 
 
 def claim(path, pid: int | None = None, note="") -> bool:
@@ -305,11 +314,20 @@ def release(path) -> None:
 
 # --- machine load ---------------------------------------------------------------------------------------------------
 
-def mem_available_gb() -> int:
+def mem_available_kib() -> int:
+    """Available memory in KiB for the validation and export queues."""
+    if sys.platform != "linux":
+        import psutil
+
+        return psutil.virtual_memory().available // 1024
     for line in Path("/proc/meminfo").read_text().splitlines():
         if line.startswith("MemAvailable"):
-            return int(line.split()[1]) // 1048576
+            return int(line.split()[1])
     return 0
+
+
+def mem_available_gb() -> int:
+    return mem_available_kib() // 1048576
 
 
 def count_processes(pattern: str, exclude=()) -> int:
@@ -352,7 +370,8 @@ def main(argv=None) -> int:
     elif a.cmd == "claim":
         if a.pid is None:
             p.error("claim needs --pid (the long-running process that holds it, e.g. the queue's $$)")
-        return 0 if claim(run_dir(review, a.dataset) / a.name, a.pid) else 1
+        # Distinguish a busy queue from a Python error (1) or an invalid invocation (2).
+        return 0 if claim(run_dir(review, a.dataset) / a.name, a.pid) else 3
     elif a.cmd == "release":
         release(run_dir(review, a.dataset) / a.name)
     elif a.cmd == "state":

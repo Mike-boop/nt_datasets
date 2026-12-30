@@ -1,6 +1,6 @@
 """
 Validation dispatcher. Reads one or more spec files (README.md) and starts one validation per dataset and montage as
-soon as that dataset is ready, whatever the spec order: STANDARDISED present, a free slot (fewer than --max-val
+soon as that dataset is ready, whatever the spec order: STANDARDISED.ok present, a free slot (fewer than --max-val
 validator processes) and enough MemAvailable. A dataset whose fetch or standardisation failed (FAILED_fetch.txt /
 FAILED_standardise.txt) is dropped, so it never blocks the others. A validator that exits non-zero leaves
 FAILED_validate.txt (log tail) in its output folder; `validation.json` means done. Each validation is claimed
