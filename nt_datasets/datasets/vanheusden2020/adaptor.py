@@ -62,14 +62,23 @@ class Vanheusden2020Adaptor(BaseAdaptor):
         super().__init__(download_dir)
         pattern = re.compile(r"S_(\d{3})_(aided|unaided)_speech(-deci|_rep)\.bdf", re.IGNORECASE)
         self.files = {}
-        for path in self.sorted_glob(download_dir, "S_*.bdf"):
-            m = pattern.fullmatch(os.path.basename(path))  # the loose S_001 "_Deci" duplicate does not match
+        self.wavs = {}
+        for path in self.sorted_glob(download_dir, "*"):
+            name = os.path.basename(path)
+            stem, ext = os.path.splitext(name.lower())
+            if ext == ".wav" and stem in FIXED:
+                if stem in self.wavs:
+                    raise ValueError(f"two audio files for {stem}: {self.wavs[stem]}, {path}")
+                self.wavs[stem] = path
+            m = pattern.fullmatch(name)  # the loose S_001 "_Deci" duplicate does not match
             if m:
                 files = self.files.setdefault(int(m.group(1)), {})
                 if m.group(2).lower() in files:
                     raise ValueError(f"two recordings for one condition: {files[m.group(2).lower()]}, {path}")
                 files[m.group(2).lower()] = path
-        self.wavs = {name: os.path.join(download_dir, f"{name}.wav") for name in FIXED}
+        for name in FIXED:
+            if name not in self.wavs:
+                raise FileNotFoundError(f"missing {name}.wav in {download_dir}")
         self.n_audio = {name: _n_audio(path) for name, path in self.wavs.items()}
 
     def parse(self) -> Iterable[TrialRecord]:

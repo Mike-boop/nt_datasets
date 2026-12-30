@@ -25,6 +25,8 @@ Download (`/data_storage/gu08wuvu/datasets/vanheusden2020/download/`, read-only)
   `S_<id>_<Aided|Unaided>_Speech-Deci.bdf` (case varies: `speech`, `unaided`, `UnAided`; S_002 is
   `..._Speech_Rep.bdf` / `..._Speech_rep.bdf`). No `__MACOSX` entries.
 - `S_001_Unaided_Speech_Deci.bdf` (loose, underscore instead of hyphen): a duplicate, see section 3.
+- The adaptor matches BDF and WAV names without regard to case and opens each file with its on-disk spelling.
+  It rejects two recordings for one subject and condition or two WAVs for one segment.
 
 Subjects: **20 with data** (S_001, 002, 004-014, 016-020, 024, 027), both conditions each, 40 files. The paper has
 17 (Table 1, IDs 01-17; subject 13 then removed from the EEG analysis for a "technical issue"; two subjects did not
