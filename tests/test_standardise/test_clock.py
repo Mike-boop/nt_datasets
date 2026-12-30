@@ -2,7 +2,7 @@ import mne
 import numpy as np
 import pytest
 
-from cnsp_datasets.standardise.clock import crop_on_audio_clock
+from nt_datasets.standardise.clock import crop_on_audio_clock
 
 
 @pytest.mark.parametrize("drift", [0.0, 8e-6, -46e-6])
@@ -25,7 +25,7 @@ def test_crop_on_audio_clock_decimates():
 
 def test_truncated_trial_is_logged_or_raises(caplog):
     raw = mne.io.RawArray(np.zeros((1, 1000)), mne.create_info(1, 1000.0, "eeg"), verbose="ERROR")
-    with caplog.at_level("WARNING", logger="cnsp_datasets"):
+    with caplog.at_level("WARNING", logger="nt_datasets"):
         out = crop_on_audio_clock(raw, 900, 200)
     assert out.n_times == 100 and "ends 100 of 200" in caplog.text
     with pytest.raises(ValueError, match="ends 100 of 200"):
@@ -34,7 +34,7 @@ def test_truncated_trial_is_logged_or_raises(caplog):
 
 def test_large_positions_are_interpolated_not_snapped():
     """maddox_base used np.allclose, which rounded fractional positions near 1e6 to the nearest sample."""
-    from cnsp_datasets.standardise.clock import resample_on_audio_clock
+    from nt_datasets.standardise.clock import resample_on_audio_clock
     n = 1_200_000
     x = np.sin(2 * np.pi * 0.37 * np.arange(n) / 1000)[None, :]
     onset = 1_000_000.3
@@ -44,7 +44,7 @@ def test_large_positions_are_interpolated_not_snapped():
 
 
 def test_to_audio_clock_matches_positions():
-    from cnsp_datasets.standardise.clock import to_audio_clock
+    from nt_datasets.standardise.clock import to_audio_clock
     x = np.sin(2 * np.pi * 2 * np.arange(10_000) / 1000)[None, :]
     drift = 50e-6
     y = to_audio_clock(x, drift)[0]
@@ -57,7 +57,7 @@ def _read(x):
 
 
 def test_spline_is_the_default_interpolation():
-    from cnsp_datasets.standardise.clock import resample_on_audio_clock, to_audio_clock
+    from nt_datasets.standardise.clock import resample_on_audio_clock, to_audio_clock
     x = np.random.default_rng(1).standard_normal((3, 20_000))
     for args in [(x.shape[1], 1024.0, 100.3, 15_000, -4e-5), (x.shape[1], 1200.0, 50.5, 10_000, 7e-6, 1000.0)]:
         assert np.array_equal(resample_on_audio_clock(_read(x), *args),
@@ -68,7 +68,7 @@ def test_spline_is_the_default_interpolation():
 @pytest.mark.parametrize("onset, drift, sfreq_out", [(100.3, -4e-5, None), (6, 8e-6, None), (50.5, 7e-6, 1000.0)])
 def test_linear_interpolation_shape_and_accuracy(onset, drift, sfreq_out):
     """Linear: same shape as spline, exact on a line, less accurate than the spline on a smooth signal."""
-    from cnsp_datasets.standardise.clock import positions_on_audio_clock, resample_on_audio_clock
+    from nt_datasets.standardise.clock import positions_on_audio_clock, resample_on_audio_clock
     sfreq, n, n_out = 1200.0, 40_000, 20_000
     t = np.arange(n)
     smooth = np.sin(2 * np.pi * 40 * t / sfreq)
@@ -87,7 +87,7 @@ def test_linear_interpolation_shape_and_accuracy(onset, drift, sfreq_out):
 
 
 def test_linear_reaches_the_last_sample_without_extrapolating():
-    from cnsp_datasets.standardise.clock import resample_on_audio_clock
+    from nt_datasets.standardise.clock import resample_on_audio_clock
     x = np.arange(10.0)[None, :]
     y = resample_on_audio_clock(_read(x), 10, 1.0, 0.5, 20, interpolation="linear")[0]
     assert np.allclose(y, 0.5 + np.arange(9))  # positions 0.5 .. 8.5; 9.5 onwards lie outside and are dropped
@@ -96,7 +96,7 @@ def test_linear_reaches_the_last_sample_without_extrapolating():
 
 
 def test_unknown_interpolation_raises():
-    from cnsp_datasets.standardise.clock import resample_on_audio_clock, to_audio_clock
+    from nt_datasets.standardise.clock import resample_on_audio_clock, to_audio_clock
     x = np.zeros((1, 100))
     with pytest.raises(ValueError, match="interpolation"):
         resample_on_audio_clock(_read(x), 100, 1.0, 0.0, 50, interpolation="cubic")
@@ -108,7 +108,7 @@ def test_unknown_interpolation_raises():
 
 
 def test_crop_and_to_audio_clock_pass_interpolation_through():
-    from cnsp_datasets.standardise.clock import resample_on_audio_clock, to_audio_clock
+    from nt_datasets.standardise.clock import resample_on_audio_clock, to_audio_clock
     x = np.random.default_rng(2).standard_normal((2, 5000))
     raw = mne.io.RawArray(x, mne.create_info(2, 1000.0, "eeg"), verbose="ERROR")
     direct = resample_on_audio_clock(_read(x), 5000, 1000.0, 10.25, 4000, 2e-5, interpolation="linear")

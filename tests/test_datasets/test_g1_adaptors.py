@@ -5,14 +5,14 @@ import numpy as np
 import pytest
 import soundfile
 
-from cnsp_datasets.datasets.karunathilake2023_aging import adaptor as k23a
-from cnsp_datasets.datasets.kulasingham2020 import adaptor as k20
-from cnsp_datasets.datasets.polonenko2021 import adaptor as p21
-from cnsp_datasets.datasets.shan2024 import adaptor as shan
-from cnsp_datasets.datasets.simon_base import common
-from cnsp_datasets.datasets.stoll2025 import adaptor as stoll
-from cnsp_datasets.datasets.stoll2025_cortex import adaptor as stoll_cortex
-from cnsp_datasets.standardise.adaptor import BaseAdaptor
+from nt_datasets.datasets.karunathilake2023_aging import adaptor as k23a
+from nt_datasets.datasets.kulasingham2020 import adaptor as k20
+from nt_datasets.datasets.polonenko2021 import adaptor as p21
+from nt_datasets.datasets.shan2024 import adaptor as shan
+from nt_datasets.datasets.simon_base import common
+from nt_datasets.datasets.stoll2025 import adaptor as stoll
+from nt_datasets.datasets.stoll2025_cortex import adaptor as stoll_cortex
+from nt_datasets.standardise.adaptor import BaseAdaptor
 from tests.test_datasets.simon_helpers import kit_raw, write_wav
 
 GROUP = ["brodbeck2018", "brodbeck2022", "kulasingham2020", "kulasingham2021", "karunathilake2023",
@@ -22,7 +22,7 @@ GROUP = ["brodbeck2018", "brodbeck2022", "kulasingham2020", "kulasingham2021", "
 
 @pytest.mark.parametrize("name", GROUP)
 def test_adaptor_is_base_adaptor(name, tmp_path):
-    cls = importlib.import_module(f"cnsp_datasets.datasets.{name}.adaptor").ADAPTOR
+    cls = importlib.import_module(f"nt_datasets.datasets.{name}.adaptor").ADAPTOR
     assert issubclass(cls, BaseAdaptor)
     assert cls(str(tmp_path)).download_dir == str(tmp_path)
 

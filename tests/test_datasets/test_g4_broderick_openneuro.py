@@ -6,8 +6,8 @@ import pandas as pd
 import soundfile
 from pybv import write_brainvision
 
-from cnsp_datasets.datasets.broderick2019_natural.cnd import CHANNELS
-from cnsp_datasets.datasets.broderick2019_natural_openneuro import adaptor
+from nt_datasets.datasets.broderick2019_natural.cnd import CHANNELS
+from nt_datasets.datasets.broderick2019_natural_openneuro import adaptor
 
 TG = """File type = "ooTextFile"
 Object class = "TextGrid"

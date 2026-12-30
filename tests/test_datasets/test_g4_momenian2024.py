@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 import soundfile
 
-from cnsp_datasets.datasets.momenian2024.adaptor import _read_mono, _trim
+from nt_datasets.datasets.momenian2024.adaptor import _read_mono, _trim
 
 
 def test_trim():

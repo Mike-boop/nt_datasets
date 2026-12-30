@@ -24,7 +24,7 @@ Engineering work agreed with the user but not done yet (from `data_campaign/ENGI
 - Montages, scalp caps (second pass, user 2026-11-26): give template positions to scalp files that ship none;
   ear-EEG templates are done (`standardise/ear_templates.py`, 2026-11-29).
 - Validation files: a schema for `validation.json` (user-facing format not decided yet).
-- DNN alignment code (`cnsp_datasets/align/`, torch): integrate properly in a later round; until then adaptors
+- DNN alignment code (`nt_datasets/align/`, torch): integrate properly in a later round; until then adaptors
   read precomputed tables only (zhang2023, bentum2023, kern2022, li2022, hassan2026, ...).
 - Heavy loading: `lru_cache` on instance methods (das2019, fuglsang2018, libribrain100) and `lru_cache(maxsize=1)`
   readers that assume parse order; find a better way to share heavy loading/preprocessing between trials.

@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from cnsp_datasets.datasets.wang2022.adaptor import annotation_files, merged_intervals
+from nt_datasets.datasets.wang2022.adaptor import annotation_files, merged_intervals
 
 
 def test_merged_intervals():

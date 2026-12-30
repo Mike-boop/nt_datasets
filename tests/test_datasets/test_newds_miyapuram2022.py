@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 import soundfile
 
-from cnsp_datasets.datasets.miyapuram2022 import adaptor as mod
+from nt_datasets.datasets.miyapuram2022 import adaptor as mod
 
 FS = 100.0
 ORDER = [3, 1, 12, 2, 4, 5, 6, 7, 8, 9, 10, 11]

@@ -1,7 +1,7 @@
 """wang2025: patched BrainVision header outlives the call (synthetic)."""
 import os
 
-from cnsp_datasets.datasets.wang2025.adaptor import patched_header
+from nt_datasets.datasets.wang2025.adaptor import patched_header
 
 
 def test_patched_header(tmp_path):
@@ -22,7 +22,7 @@ def _vmrk(tmp_path, markers):
 
 
 def test_onsets_rules(tmp_path):
-    from cnsp_datasets.datasets.wang2025.alignment import onsets as on
+    from nt_datasets.datasets.wang2025.alignment import onsets as on
     mk = on.markers(_vmrk(tmp_path, [(11, 10001), (11, 20001)]))
     assert mk == {"S11": 20.0}  # first marker, 0-based
     rows = on.subject_rows(1, mk)  # group A, timeline

@@ -4,7 +4,7 @@ import pytest
 from scipy.io import savemat
 from scipy.signal import butter, sosfilt
 
-from cnsp_datasets.datasets.simon2024 import adaptor as A
+from nt_datasets.datasets.simon2024 import adaptor as A
 
 NAMES = ["2_MD.", "1_SF.", "3_MC."]  # presentation order of subject 1
 TRIALS = [4, 9, 17]

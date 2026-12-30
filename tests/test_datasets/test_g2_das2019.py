@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import soundfile
 
-from cnsp_datasets.datasets.das2019 import adaptor as das
+from nt_datasets.datasets.das2019 import adaptor as das
 
 
 def _download(tmp_path):

@@ -26,5 +26,5 @@ Report numbers, not impressions:
 
 Do not judge alignment from TRF shapes. State pass/fail per tier using the defined criteria, the highest tier passed
 per trial, and anything anomalous (single subjects failing, lag-sweep offsets, bimodal score distributions).
-Write the JSON summary to `cnsp_datasets/datasets/<name>/validation.json` (kept in the repo). Figures go under
+Write the JSON summary to `nt_datasets/datasets/<name>/validation.json` (kept in the repo). Figures go under
 `/data_storage/gu08wuvu/datasets/tmp/review/<name>/validation/`, which is temporary.

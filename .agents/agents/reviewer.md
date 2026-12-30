@@ -13,7 +13,7 @@ Look for:
   otherwise check by reading.
 - Code that isn't minimal: dead code, speculative options, defensive checks for impossible cases, needless
   abstractions, duplicated logic.
-- Reimplementations of existing helpers (`cnsp_datasets/preprocess`, `cnsp_datasets/align/scan.py`,
+- Reimplementations of existing helpers (`nt_datasets/preprocess`, `nt_datasets/align/scan.py`,
   `standardise/iohelpers.py`, `standardise/default_sink.py`, other adaptors).
 - Missing, wrong or verbose docstrings: one line, or a short paragraph for non-obvious logic.
 - Format violations of docs/FORMAT.md (channel types, units, provenance sidecar) that are visible in the code.

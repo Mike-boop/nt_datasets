@@ -6,9 +6,9 @@ import numpy as np
 import pandas as pd
 import soundfile
 
-from cnsp_datasets import reader
-from cnsp_datasets.datasets.thornton2025 import adaptor as a
-from cnsp_datasets.standardise.default_sink import DefaultSink
+from nt_datasets import reader
+from nt_datasets.datasets.thornton2025 import adaptor as a
+from nt_datasets.standardise.default_sink import DefaultSink
 
 
 def _release(root):

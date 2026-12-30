@@ -1,0 +1,99 @@
+# Preprocessing
+
+`pipeline.py` holds the lazy `Pipeline` of steps on TrialRecords (neural and stimulus streams, `targets` / `on`,
+every step recorded in the provenance; see its docstring and `docs/CONVENTIONS.md`), the shared steps (`Resample`,
+`Bandpass`, `Reference`, `Compress`, `OnsetEnvelope`) and `preprocess_dataset`, which writes a preprocessed copy of
+a dataset in the default format. Stimulus front-ends are in `stimulus/` (`HilbertEnvelope`, `GammatoneEnvelope`,
+`Cochleogram`), sensor positions in `neural/sensors.py`, and `training.py` puts them together for model training.
+
+## Training data (`training.py`, 2026-11-28)
+
+For large stimulus-response models (match-mismatch decoders on many EEG/MEG datasets): a standardised dataset
+becomes a new default-format dataset with the neural data at one rate, a gammatone cochleogram per stimulus and the
+sensor positions with every neural file.
+
+    python -m nt_datasets.preprocess.training <standardised_dir> <out_dir> --sfreq 512 --cochleogram-fs 100 \
+        --bands 64 [--audio-fs 16000] [--subjects 001 002] [--max-trials 2] [--n-jobs 3] [--cochleogram-workers 4]
+
+```python
+from nt_datasets.preprocess.training import TrainingConfig, prepare_training_dataset
+from nt_datasets.reader import read_dataset, load_neural, load_feature
+prepare_training_dataset(std_dir, out_dir, TrainingConfig(sfreq=512, cochleogram_fs=100, n_bands=64), n_jobs=3)
+df = read_dataset(out_dir)
+raw = load_neural(df.loc[0, ("trial", "neural_path")])          # 512 Hz, positions, bads, annotations
+coch = load_feature(df.loc[0, ("attended", "cochleogram")])     # {"fs": 100, "data": (64, n_frames), ...}
+```
+
+- **Output.** `read_dataset(out_dir)` works as for any standardised dataset. Each stimulus slot (`attended`,
+  `ignored`, ...; one per stream of competing-talker trials) has a `cochleogram` column (npz in
+  `derivatives/cnsp_features/<modality>/cochleogram/`, written once per stimulus). The audio is dropped unless
+  `--audio-fs` keeps it, resampled (e.g. 16 kHz for waveform encoders such as wav2vec 2.0 / HuBERT / Whisper);
+  TextGrids and transcripts are copied; other array features (shipped envelopes) are resampled to the cochleogram
+  rate. `dataset_description.json` has the full configuration (`CnspTraining`), the pipeline
+  (`CnspPreprocessing`), the source (`SourceDatasets`) and the source's metadata; `training_report.json` the
+  hours, sizes and position sources; `sensor_positions.tsv` one row per trial.
+- **Resumable and parallel.** Trials already written are skipped before anything is computed; a resume with
+  another configuration is refused. `--n-jobs` worker processes compute the neural data (at most 2 x n_jobs trials
+  in flight, so memory stays bounded) and each stimulus feature once, in the worker of the first trial that uses
+  it (`--cochleogram-workers` threads each); the main process only writes. Neural files are read lazily, 32
+  channels at a time.
+
+### Neural resampling (`pipeline.Resample`, `resample_array`)
+- Polyphase resampling (`scipy.signal.resample_poly`) with exact rational factors from the decimal rates, so
+  fractional rates are exact (1017.25 -> 512 Hz: 2048/4069; 24414.0625 -> 512 Hz: 1/5 then 8192/78125).
+- Anti-alias filter: Kaiser-window linear-phase FIR, delay compensated (zero phase), designed per stage
+  (`resample_plan`): flat (ripple < 0.001 dB) up to 0.4 x the new rate (204.8 Hz at 512 Hz), >= 80 dB down from
+  the new Nyquist (256 Hz) on. Measured: sinusoids above the new Nyquist come out at <= -89 dB. Both are options
+  (`pass_ratio`, `atten_db`). scipy's own default (Kaiser beta 5, cutoff at the new Nyquist) is only -6 dB at
+  Nyquist and aliases the band just above it; `anti_alias="scipy"` keeps it to reproduce old results.
+  `info["lowpass"]` becomes the pass-band edge (MNE's convention).
+- Downsampling by 4 or more starts with an integer decimation whose stop band begins at fs1 - fs_out / 2 (only
+  what would fold into the final band), chosen to make the next stage's up factor smallest (48 kHz -> 100 Hz:
+  /240 then /2).
+- Timing: output sample k is at k / fs_out (t = 0 kept); the output has ceil(n x fs_out / fs) samples. Edges are
+  padded along the line through the first and last samples, so DC offsets (BioSemi) do not ring.
+- Never upsampled: a recording below the target keeps its native rate (`below="keep"`, recorded in the provenance
+  `resampling`), or is left out (`--below-target skip`) or raises (`error`). `cochleogram_fs="neural"` needs a
+  single output rate.
+- Bads stay in the data and in `info["bads"]`; annotations, channel types, positions, `dev_head_t`, digitisation
+  and the provenance are kept; the filter (stages, taps, pass/stop edges) is recorded in the provenance
+  (`resampling`) and the step in `preprocessing`.
+
+### Cochleogram (`stimulus/cochleogram.py`)
+Per band: causal gammatone (order 4, 1.019 ERB, exact IIR of `envelope.gammatone_sos`, 0 dB at its CF) ->
+half-wave rectification -> power 0.3 (before smoothing, as `GammatoneEnvelope` and Biesmans et al. 2017; `"log"`
+takes log10 after smoothing, floor 1e-6; `None` linear) -> the same zero-phase anti-alias resampler as the neural
+data, to `fs`. Bands are equally spaced on the ERB-rate scale (Glasberg & Moore), default 64 from 80 Hz to 8 kHz;
+a band whose CF is above 0.45 x the audio rate (16 kHz audio: CF > 7.2 kHz) is set to 0 and `band_valid` False,
+so every dataset has the same bands. Multichannel audio is averaged (identical channels: the first one).
+- **Frame timing.** Frame k is the band envelope at t_k = k / fs after the first audio sample. The stimulus starts
+  at t = 0 of its trial (events.tsv onset 0), so frame k lines up with neural sample k x sfreq / fs. The
+  filterbank is causal (nothing before a sound; test), so the only delay is the gammatone's own (half level of a
+  1 kHz tone burst 4.3 ms after its onset, at 100 and 512 frames/s); the smoothing adds no delay and spreads an
+  abrupt onset over about +-1/fs (leakage 40 ms before an onset < 1 % of the plateau at 100 frames/s).
+  n_frames = ceil(n_audio x fs / fs_audio). The npz has `fs`, `data` (bands, frames, float32), `center_freqs`,
+  `bandwidths`, `band_valid`, `t0` (0.0), `compression`.
+- **Rate.** Default 100 frames/s, the frame rate of common speech front-ends (10 ms hop log-mel, wav2vec 2.0 /
+  HuBERT features at 50 Hz, Whisper at 100 Hz) and enough for cortical envelope tracking (< 40 Hz). `"neural"`
+  gives the neural rate (512 Hz: band envelopes up to 205 Hz, F0 periodicity for brainstem-type responses), five
+  times larger.
+- Levels are as the wav files have them (no per-stimulus normalisation); normalise at the point of use.
+- Speed: ~7 s per minute of 48 kHz audio on one thread for 64 bands (~2.3 s on four).
+
+### Sensor positions (`neural/sensors.py`, `SensorPositions`)
+- EEG positions are classified: compared with every MNE built-in montage on the same channel names (within 0.5
+  mm: `template` + montage name), otherwise `digitised` (or a non-standard template: see the dataset's notes).
+  Scalp EEG without positions gets the matching template (`standard_1005` for 10-05 names, or a cap montage whose
+  channel set is exactly the recording's: letter-number names such as A1..D32 are ambiguous, so no subsets),
+  recorded as `template`, never as digitised. Ear-EEG montages (ear, around-ear / cEEGrid, in-ear) and iEEG get
+  none and are flagged: decided per dataset with the user (`docs/DEFERRED.md`, "Montages").
+- Written as for any EEG dataset: `electrodes.tsv` + `coordsystem.json` per session (now with
+  `CnspPositionSource` and `CnspTemplateMontage`) and the `.vhdr` `[Coordinates]`.
+- MEG: the fif keeps sensor positions and orientations, `dev_head_t`, fiducials, HPI coils and head shape
+  (checked after resampling). The sink also writes `sub-<s>_ses-<s>_sensors.tsv` (every MEG and reference sensor:
+  position and coil normal in the device frame, coil type, status) and `_coordsystem.json` (BIDS MEG fields,
+  fiducials and HPI coils in head coordinates, head-shape count, the session's first `dev_head_t`), and each run's
+  `dev_head_t` as `CnspDevHeadT` in its `_meg.json`.
+- The provenance field `sensor_positions` (`eeg`: source, montage, counts; `meg`: coil types, whether
+  `dev_head_t` was measured, fiducial / HPI / head-shape counts) is summarised per trial in
+  `sensor_positions.tsv`.

@@ -3,8 +3,8 @@ import numpy as np
 import pytest
 import soundfile
 
-from cnsp_datasets.standardise import iohelpers as io
-from cnsp_datasets.standardise.adaptor import BaseAdaptor
+from nt_datasets.standardise import iohelpers as io
+from nt_datasets.standardise.adaptor import BaseAdaptor
 
 
 @pytest.mark.parametrize("subtype,scale", [("PCM_16", 2 ** 15), ("PCM_24", 2 ** 23), ("PCM_32", 2 ** 31)])
@@ -101,7 +101,7 @@ def test_sorted_glob_skips_hidden(tmp_path):
 
 
 def test_textgrid_clips_overlaps_with_a_warning_by_default(caplog):
-    with caplog.at_level("WARNING", logger="cnsp_datasets"):
+    with caplog.at_level("WARNING", logger="nt_datasets"):
         text = io.textgrid({"w": [(0, 1, "a"), (0.5, 2, "b"), (1.2, 1.5, "inside")]})
     assert "xmin = 1.0" in text and "inside" not in text
     assert "overlaps the previous one" in caplog.text and "dropped" in caplog.text
@@ -126,7 +126,7 @@ def test_unique_index():
 
 def test_trim_overlaps_sorted(caplog):
     ivs = [(1.0, 2.0, "b"), (0.0, 1.0005, "a"), (1.5, 1.9, "c"), (2.0, 3.0, "d"), (3.5, 2.8, "r")]
-    with caplog.at_level("DEBUG", logger="cnsp_datasets.standardise.iohelpers"):
+    with caplog.at_level("DEBUG", logger="nt_datasets.standardise.iohelpers"):
         out = io.trim_overlaps(ivs, "words", warn_s=0.02)
     assert out == [(0.0, 1.0005, "a"), (1.0005, 2.0, "b"), (2.0, 3.0, "d"), (3.5, 2.8, "r")]
     assert [r.levelname for r in caplog.records] == ["DEBUG", "WARNING"]  # 0.5 ms, then "c" inside "b"

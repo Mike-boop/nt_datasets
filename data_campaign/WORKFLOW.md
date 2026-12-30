@@ -46,12 +46,12 @@ Code conventions (adaptor base class, shared I/O, resampler, bads, logging, prec
 tables): `../docs/CONVENTIONS.md`.
 
 ## 1. Download
-- **Registry entry.** Create `cnsp_datasets/datasets/<d>/dataset.json` on `dev` (schema: `cnsp_datasets/registry.py`;
+- **Registry entry.** Create `nt_datasets/datasets/<d>/dataset.json` on `dev` (schema: `nt_datasets/registry.py`;
   its `downloads` hold the source, identifiers and include/exclude patterns) and check that the downloader supports
   the source.
-  - Add a missing source to `cnsp_datasets/download/`, with a test: all downloading code lives in the repo.
+  - Add a missing source to `nt_datasets/download/`, with a test: all downloading code lives in the repo.
   - If the source needs a key, ask the user to put it in `secrets.json` under its environment-variable name (read
-    with `cnsp_datasets.config.get_secret`). Manual downloading is the worst case.
+    with `nt_datasets.config.get_secret`). Manual downloading is the worst case.
 - **Check the listing first** (API metadata), before downloading anything:
   - stimuli: are the audio (or at least envelopes) in the release? Some releases ship none (straetmans2021);
   - total size, against `du -s --block-size=1G /data_storage/gu08wuvu/datasets/tmp`;
@@ -70,7 +70,7 @@ tables): `../docs/CONVENTIONS.md`.
 
 ## 2. Explore (agent `data-explorer`)
 Read the paper (`papers/<id>.pdf`), the authors' code and the README first. The explorer then writes
-`cnsp_datasets/datasets/<d>/notes.md` from the template in `PLAN.md` ("Explorer report template"). It covers:
+`nt_datasets/datasets/<d>/notes.md` from the template in `PLAN.md` ("Explorer report template"). It covers:
 - subjects;
 - conditions;
 - raw audio or only derived features;
@@ -86,7 +86,7 @@ It ends with **open questions, each with a recommended default**, and a proposed
 **Human checkpoint:** the user approves the alignment plan and answers the open questions.
 
 ## 3. Standardise (agent `data-standardiser`)
-- **Adaptor.** Write `cnsp_datasets/datasets/<d>/adaptor.py` following the approved plan and the conventions in
+- **Adaptor.** Write `nt_datasets/datasets/<d>/adaptor.py` following the approved plan and the conventions in
   `../docs/CONVENTIONS.md`.
 - **Pilot.** First write one trial and estimate the total output size from it. Then run a pilot sized from that
   estimate (about 20 subjects if it fits) into `R/<d>/standardised/` (`scripts/standardise_validate.sh <d>` runs
@@ -100,7 +100,7 @@ It ends with **open questions, each with a recommended default**, and a proposed
 - **Bad channels.** Mark flat or electrical-noise-only channels in `info['bads']`, per participant.
 
 ## 4. Validate (agent `validator`)
-Run `python -m cnsp_datasets.validate <d> --standardised-dir R/<d>/standardised --reference average --tiers
+Run `python -m nt_datasets.validate <d> --standardised-dir R/<d>/standardised --reference average --tiers
 low,mlr,brainstem --json R/<d>/validation.json --fig-dir R/<d>`. For a filtered subset of trials, use
 `scripts/validate_subset.py`.
 - **Reference.** Use an average reference for 32 or more EEG channels and mastoids for fewer. The data themselves
@@ -152,7 +152,7 @@ For residual drift, run `scripts/dnn_drift_check.py`, which compares early and l
 - **What to expect.** Clean speech sits within ±5 ms; speech in noise at about -15 ms.
 - **Offsets are documented in `notes.md`, not applied** (user, 2026-11-22).
 - **When alignment is very poor** (software triggers with large latency or jitter), estimate onset and drift per
-  trial with `cnsp_datasets/align/scan.py` (`lag_scores`, `joint_fit`, `pooled_drift`, `refine_onset`).
+  trial with `nt_datasets/align/scan.py` (`lag_scores`, `joint_fit`, `pooled_drift`, `refine_onset`).
   - Show the 4-panel validation before and after.
   - Store the estimates as a json/csv in the dataset's repo folder. They are normally not applied.
   - The values are circular: they come from the same EEG they would correct, so say so.
@@ -162,7 +162,7 @@ User, 2026-11-29: every dataset whose alignment departs from the shipped or hard
 report in the repository. That covers brain-based onsets or drift (applied or opt-in), rebuilt onsets, mappings or
 stimuli, and timing decisions taken on ambiguous evidence. `tmp` is deleted, so the report, its figures and the
 code that made them must be in the repository.
-- **Where.** `cnsp_datasets/datasets/<d>/investigation/`: `report.md` plus its figures (PNG, ~100-300 KB each,
+- **Where.** `nt_datasets/datasets/<d>/investigation/`: `report.md` plus its figures (PNG, ~100-300 KB each,
   at most ~6 per dataset; downsize with `data_campaign/scripts/shrink_png.py`). The scripts that compute the
   numbers go in `<d>/alignment/` (if they make a table the adaptor reads) or `data_campaign/scripts/` (analyses).
   `notes.md` links the report and keeps a one-paragraph summary.
@@ -182,7 +182,7 @@ code that made them must be in the repository.
   decides) with one line of evidence, and record it in `notes.md`, the README, `STATUS.md` (`alignment`) and the
   spreadsheet (`alignment_quality`).
 - **Documentation.**
-  - Write the user-facing `cnsp_datasets/datasets/<d>/README.md`.
+  - Write the user-facing `nt_datasets/datasets/<d>/README.md`.
   - `notes.md` keeps the findings that explain the code, with validation numbers and figure paths.
   - Upstream errors go in `notes.md` ("Upstream issues") and in `R/upstream_issues.md`. The user sends them; never
     contact authors.

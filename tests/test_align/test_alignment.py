@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from cnsp_datasets.align.scan import correct_drift, joint_fit, peak_offset, pooled_drift, upsample_lags
+from nt_datasets.align.scan import correct_drift, joint_fit, peak_offset, pooled_drift, upsample_lags
 
 FS, SEG = 256, 5 * 256
 

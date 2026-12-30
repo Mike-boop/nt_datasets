@@ -5,10 +5,10 @@ import soundfile
 from scipy.io import savemat
 from scipy.signal import resample_poly
 
-from cnsp_datasets.datasets.broderick2019_av import adaptor as av
-from cnsp_datasets.datasets.broderick2019_cocktail import adaptor as cocktail
-from cnsp_datasets.datasets.broderick2019_natural import adaptor as natural
-from cnsp_datasets.datasets.broderick2019_natural import cnd
+from nt_datasets.datasets.broderick2019_av import adaptor as av
+from nt_datasets.datasets.broderick2019_cocktail import adaptor as cocktail
+from nt_datasets.datasets.broderick2019_natural import adaptor as natural
+from nt_datasets.datasets.broderick2019_natural import cnd
 
 N = 300  # samples (> 130, so the orientation is unambiguous)
 

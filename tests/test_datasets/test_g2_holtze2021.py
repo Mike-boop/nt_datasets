@@ -6,7 +6,7 @@ import pytest
 import soundfile
 from scipy.io import savemat
 
-from cnsp_datasets.datasets.holtze2021 import adaptor as h
+from nt_datasets.datasets.holtze2021 import adaptor as h
 
 
 def _download(root):

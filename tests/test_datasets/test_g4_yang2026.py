@@ -1,7 +1,7 @@
 """yang2026 TextGrid from the MFA start-time tables (synthetic)."""
 import numpy as np
 
-from cnsp_datasets.datasets.yang2026_en.adaptor import Yang2026ENAdaptor
+from nt_datasets.datasets.yang2026_en.adaptor import Yang2026ENAdaptor
 
 
 def test_textgrid(tmp_path):

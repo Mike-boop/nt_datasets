@@ -4,7 +4,7 @@ import pytest
 import soundfile
 from scipy.io import savemat
 
-from cnsp_datasets.datasets.marion2021 import adaptor as mod
+from nt_datasets.datasets.marion2021 import adaptor as mod
 
 ONSETS = {"chor-019": 27, "chor-038": 28, "chor-096": 29, "chor-101": 38}
 

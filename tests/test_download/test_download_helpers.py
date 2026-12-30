@@ -12,7 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cnsp_datasets.download import download_helpers
+from nt_datasets.download import download_helpers
 
 
 # ── extract_archives ──────────────────────────────────────────────────────────
@@ -224,7 +224,7 @@ class TestZenodo:
         resp.json.return_value = {"files": files}
         return resp
 
-    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    @patch("nt_datasets.download.download_helpers.requests.get")
     def test_returns_name_url_checksum(self, mock_get):
         mock_get.return_value = self._mock_response([
             {"key": "data.mat", "links": {"self": "http://zenodo.org/dl/data.mat"}, "checksum": "md5:abc123"},
@@ -237,7 +237,7 @@ class TestZenodo:
         assert result[0]["url"] == "http://zenodo.org/dl/data.mat"
         assert result[0]["checksum"] == "md5:abc123"
 
-    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    @patch("nt_datasets.download.download_helpers.requests.get")
     def test_raises_on_http_error(self, mock_get):
         resp = MagicMock()
         resp.status_code = 404
@@ -246,7 +246,7 @@ class TestZenodo:
         with pytest.raises(Exception, match="Failed"):
             download_helpers.doi_to_downloadables_zenodo("10.5281/zenodo.9999999")
 
-    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    @patch("nt_datasets.download.download_helpers.requests.get")
     def test_extracts_record_id_from_doi(self, mock_get):
         mock_get.return_value = self._mock_response([])
         download_helpers.doi_to_downloadables_zenodo("10.5281/zenodo.7778289")
@@ -381,7 +381,7 @@ def patch_async_client(fake_get):
 
 class TestDryad:
 
-    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    @patch("nt_datasets.download.download_helpers.requests.get")
     def test_reports_correct_status_on_files_endpoint_failure(self, mock_get):
         """The error message must use the failing response's status code, not the first response's."""
         dataset_resp = MagicMock()
@@ -412,7 +412,7 @@ class TestDryadAuth:
         }]}}
         return [dataset, files]
 
-    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    @patch("nt_datasets.download.download_helpers.requests.get")
     def test_files_carry_size_checksum_and_token(self, mock_get, monkeypatch):
         for var in ("DRYAD_CLIENT_ID", "DRYAD_CLIENT_SECRET"):
             monkeypatch.delenv(var, raising=False)
@@ -422,7 +422,7 @@ class TestDryadAuth:
         assert f == {"name": "a.zip", "url": "https://datadryad.org/api/v2/files/7/download", "size": 10,
                      "checksum": "md5:abc", "headers": {"Authorization": "Bearer tok"}}
 
-    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    @patch("nt_datasets.download.download_helpers.requests.get")
     def test_without_credentials_lists_files_and_explains(self, mock_get, monkeypatch, capsys):
         for var in ("DRYAD_TOKEN", "DRYAD_CLIENT_ID", "DRYAD_CLIENT_SECRET"):
             monkeypatch.delenv(var, raising=False)
@@ -432,7 +432,7 @@ class TestDryadAuth:
         out = capsys.readouterr().out
         assert "DRYAD_TOKEN" in out and "skip_existing=True" in out and "a.zip" in out
 
-    @patch("cnsp_datasets.download.download_helpers.requests.post")
+    @patch("nt_datasets.download.download_helpers.requests.post")
     def test_client_credentials_exchanged_for_token(self, mock_post, monkeypatch):
         monkeypatch.delenv("DRYAD_TOKEN", raising=False)
         monkeypatch.setenv("DRYAD_CLIENT_ID", "id")
@@ -441,7 +441,7 @@ class TestDryadAuth:
         assert download_helpers._dryad_token() == "t2"
         assert mock_post.call_args.kwargs["data"]["grant_type"] == "client_credentials"
 
-    @patch("cnsp_datasets.download.download_helpers.requests.post")
+    @patch("nt_datasets.download.download_helpers.requests.post")
     def test_client_credentials_preferred_and_fresh_per_call(self, mock_post, monkeypatch):
         monkeypatch.setenv("DRYAD_TOKEN", "stale")
         monkeypatch.setenv("DRYAD_CLIENT_ID", "id")
@@ -450,7 +450,7 @@ class TestDryadAuth:
                                  for t in ("t1", "t2")]
         assert [download_helpers._dryad_token(), download_helpers._dryad_token()] == ["t1", "t2"]
 
-    @patch("cnsp_datasets.download.download_helpers.requests.post")
+    @patch("nt_datasets.download.download_helpers.requests.post")
     def test_failed_token_request_raises(self, mock_post, monkeypatch):
         monkeypatch.setenv("DRYAD_CLIENT_ID", "id")
         monkeypatch.setenv("DRYAD_CLIENT_SECRET", "bad")
@@ -477,7 +477,7 @@ class TestDrum:
         return {"name": name, "sizeBytes": 5, "checkSum": {"checkSumAlgorithm": "MD5", "value": "abc"},
                 "_links": {"content": {"href": f"https://api/core/bitstreams/{uuid}/content"}}}
 
-    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    @patch("nt_datasets.download.download_helpers.requests.get")
     def test_original_bundle_all_pages(self, mock_get):
         bundles = {"_embedded": {"bundles": [
             {"name": "THUMBNAIL", "_links": {"bitstreams": {"href": "https://api/thumbs"}}},
@@ -498,7 +498,7 @@ class TestDrum:
 
 
 class TestEprints:
-    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    @patch("nt_datasets.download.download_helpers.requests.get")
     def test_public_files_with_md5(self, mock_get):
         mock_get.return_value = MagicMock(status_code=200, json=MagicMock(return_value={"documents": [
             {"security": "public", "files": [{"filename": "a.bdf", "filesize": "12", "hash_type": "MD5",
@@ -513,7 +513,7 @@ class TestEprints:
 
 
 class TestGitlabLfs:
-    @patch("cnsp_datasets.download.download_helpers.requests.Session")
+    @patch("nt_datasets.download.download_helpers.requests.Session")
     def test_lfs_pointers_give_size_and_sha256(self, mock_session):
         api = "https://lab.org/api/v4/projects/grp%2Fproj"
         tree = [{"type": "tree", "path": "sub-01", "id": "t"},
@@ -539,7 +539,7 @@ class TestGitlabLfs:
 
 
 class TestHuggingface:
-    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    @patch("nt_datasets.download.download_helpers.requests.get")
     def test_token_sent_with_listing_and_files(self, mock_get, monkeypatch):
         monkeypatch.setenv("HF_TOKEN", "tok")
         mock_get.return_value = MagicMock(status_code=200, links={}, json=MagicMock(return_value=[
@@ -554,7 +554,7 @@ class TestHuggingface:
                      "size": 5, "checksum": "sha256:abc", "headers": {"Authorization": "Bearer tok"}}
         assert mock_get.call_args.kwargs["headers"] == {"Authorization": "Bearer tok"}
 
-    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    @patch("nt_datasets.download.download_helpers.requests.get")
     def test_no_token_no_header(self, mock_get, monkeypatch):
         monkeypatch.delenv("HF_TOKEN", raising=False)
         mock_get.return_value = MagicMock(status_code=200, links={}, json=MagicMock(return_value=[
@@ -566,7 +566,7 @@ class TestHuggingface:
 
 
 class TestRadboudRdr:
-    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    @patch("nt_datasets.download.download_helpers.requests.get")
     def test_dccn_path_and_credentials(self, mock_get, monkeypatch):
         monkeypatch.setenv("RADBOUD_USERNAME", "u")
         monkeypatch.setenv("RADBOUD_PASSWORD", "p")
@@ -579,7 +579,7 @@ class TestRadboudRdr:
                             "url": "https://webdav.data.ru.nl/dccn/DSC_1_v1/sub-01/a%20b.wav",
                             "checksum": "sha256:abc", "headers": {"Authorization": "Basic dTpw"}}
 
-    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    @patch("nt_datasets.download.download_helpers.requests.get")
     def test_username_without_password_explains(self, mock_get, monkeypatch):
         monkeypatch.setenv("RADBOUD_USERNAME", "u")
         monkeypatch.delenv("RADBOUD_PASSWORD", raising=False)
@@ -587,7 +587,7 @@ class TestRadboudRdr:
         with pytest.raises(ValueError, match="RADBOUD_PASSWORD"):
             download_helpers.id_to_downloadables_radboud_rdr("dccn/DSC_1_v1")
 
-    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    @patch("nt_datasets.download.download_helpers.requests.get")
     def test_public_collection_without_credentials(self, mock_get, monkeypatch):
         monkeypatch.delenv("RADBOUD_USERNAME", raising=False)
         mock_get.return_value = MagicMock(status_code=200, text="abc f.wav\n")
@@ -596,7 +596,7 @@ class TestRadboudRdr:
 
 
 class TestSdr:
-    @patch("cnsp_datasets.download.download_helpers.requests.get")
+    @patch("nt_datasets.download.download_helpers.requests.get")
     def test_world_files_with_md5(self, mock_get):
         def entry(name, download="world"):
             return {"filename": name, "size": 7, "access": {"download": download},

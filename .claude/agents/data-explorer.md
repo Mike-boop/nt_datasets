@@ -6,7 +6,7 @@ model: sonnet
 effort: high
 ---
 
-You explore one dataset and write `cnsp_datasets/datasets/<name>/notes.md` following the explorer report template
+You explore one dataset and write `nt_datasets/datasets/<name>/notes.md` following the explorer report template
 in `data_campaign/PLAN.md`. Read `docs/` (FORMAT, ALIGNMENT), `data_campaign/AGENTS.md` and `data_campaign/LESSONS.md`
 first, and the dataset's paper in `data_campaign/papers/<id>.pdf`. Follow "Rules for agents" in `data_campaign/WORKFLOW.md`.
 

@@ -1,14 +1,14 @@
 [tool.poetry]
-name = "cnsp_datasets"
+name = "nt_datasets"
 version = "0.1.0"
 description = "tool for obtaining and standardising continuous-event neural data"
 authors = ["Mike Thornton <mike.d.thornton@fau.de>"]
 readme = "README.md"
 license = "MIT"
-packages = [{ include = "cnsp_datasets" }]
-include = ["cnsp_datasets/datasets/*/dataset.json", "cnsp_datasets/datasets/*/*.csv", "cnsp_datasets/datasets/*/*.json",
-           "cnsp_datasets/datasets/*/*.tsv", "cnsp_datasets/datasets/*/alignment/*",
-           "cnsp_datasets/datasets/*/montage/*"]
+packages = [{ include = "nt_datasets" }]
+include = ["nt_datasets/datasets/*/dataset.json", "nt_datasets/datasets/*/*.csv", "nt_datasets/datasets/*/*.json",
+           "nt_datasets/datasets/*/*.tsv", "nt_datasets/datasets/*/alignment/*",
+           "nt_datasets/datasets/*/montage/*"]
 
 [tool.poetry.dependencies]
 python = ">=3.10.12"  # tarfile filter="data"

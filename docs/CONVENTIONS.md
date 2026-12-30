@@ -29,14 +29,14 @@ The "Deferred" list is in `DEFERRED.md`.
   recorded: `data_campaign/CLAUDE.md`).
 
 ## Code conventions
-- **Dataset metadata.** Every dataset folder has `dataset.json` (`cnsp_datasets/registry.py`: schema, loader).
+- **Dataset metadata.** Every dataset folder has `dataset.json` (`nt_datasets/registry.py`: schema, loader).
   Its `downloads` replace the old `download/dataset_registry.json`; extra downloads of one dataset are extra keys
   (`<name>_audio`, ...). Folders with only shared code (`simon_base`, `maddox_base`, `jehn2025_base`, `nmed_base`) have none.
 - **Non-public datasets** live in the private repository `cnsp_datasets_fau` (same folder layout), found through
   `CNSP_DATASET_PACKAGES=cnsp_datasets_fau.datasets`. No `internal` branch.
-- **Secrets and local paths.** `cnsp_datasets.config.get_secret(NAME)` / `get_path(NAME)`: environment variable
-  first, then `secrets.json` / `paths.json` (`$CNSP_SECRETS` / `$CNSP_PATHS`, `~/.config/cnsp_datasets/`, repo
-  root). Key names are the environment-variable names (HF_TOKEN, DRYAD_CLIENT_ID, RADBOUD_USERNAME, ...). Corpora
+- **Secrets and local paths.** `nt_datasets.config.get_secret(NAME)` / `get_path(NAME)`: environment variable
+  first, then `secrets.json` / `paths.json` (`$CNSP_SECRETS` / `$CNSP_PATHS`, `~/.config/nt_datasets/`,
+  legacy `~/.config/cnsp_datasets/`, repo root). Key names are the environment-variable names (HF_TOKEN, DRYAD_CLIENT_ID, RADBOUD_USERNAME, ...). Corpora
   that cannot be downloaded (IFADV, CGN) are paths: `CNSP_IFADV_DIR`, `CNSP_CGN_DIR`. Never secrets on the command
   line.
 - **Adaptors** subclass `standardise.adaptor.BaseAdaptor`; options are validated with `choice`/`require` (no
@@ -53,7 +53,7 @@ The "Deferred" list is in `DEFERRED.md`.
   Bads a release already marks are kept: a dataset's own list is merged with them (`iohelpers.mark_bads`), never
   replaces them (user, 2026-11-25, for simon_base.crop_meg and in general).
 - **Standardised format.** One default format (`standardise/default_sink.py`, `FORMAT.md`), read with
-  `cnsp_datasets.reader`. Adaptors set `TrialRecord.task` (or rely on dataset.json `task`) and `factors`.
+  `nt_datasets.reader`. Adaptors set `TrialRecord.task` (or rely on dataset.json `task`) and `factors`.
 - **Preprocessing** (`preprocess/pipeline.py`): one ordered, lazy `Pipeline` of steps on TrialRecords (from an
   adaptor or `reader.DefaultSource`); each step has `targets` (neural / stimulus / both) and `on` (datatype or
   montage, feature names). Shared steps (`Resample`, `Bandpass`) use one implementation for EEG/MEG and features,
@@ -68,7 +68,7 @@ The "Deferred" list is in `DEFERRED.md`.
   response and moved the envelope ~50 ms early (every TRF latency read off it was ~50 ms too short); it is kept
   only as an explicit, non-causal opt-in. Nothing in the repository (adaptors, alignment tables, validator) used it.
 - **Training data** (`preprocess/training.py`, `preprocess/README.md`; 2026-11-28): one entry point
-  (`python -m cnsp_datasets.preprocess.training`) writes a default-format copy of a standardised dataset for model
+  (`python -m nt_datasets.preprocess.training`) writes a default-format copy of a standardised dataset for model
   training: neural data resampled to one rate (default 512 Hz) by `Resample`, a gammatone `Cochleogram` per
   stimulus (default 64 ERB-spaced bands 80 Hz - 8 kHz, power 0.3, 100 frames/s; frame k at k / fs from the
   stimulus onset = t = 0 of the trial) and sensor positions with every file (`SensorPositions`: digitised /
@@ -95,7 +95,7 @@ The "Deferred" list is in `DEFERRED.md`.
   failed. Adaptors never change MNE's log level; users set `MNE_LOGGING_LEVEL`.
 - **Precomputed alignment.** Onsets, drifts and other alignment tables that need heavy or brain-based
   computation (DNN, TRF scans; anything needing torch) are precomputed and shipped in `<dataset>/alignment/`
-  together with the scripts that make them (`python -m cnsp_datasets.datasets.<name>.alignment.<script>`). The
+  together with the scripts that make them (`python -m nt_datasets.datasets.<name>.alignment.<script>`). The
   adaptor only reads the tables; users can re-run or improve the scripts.
 - **MNE is pinned** (pyproject.toml): li2025 and libribrain100 use `raw._raw_extras`; `tests/test_mne_private_api.py`
   must pass before the pin is raised.

@@ -1,6 +1,6 @@
 """
 Constant timing offset of each reviewed dataset relative to accou2023 (the data the match-mismatch classifiers were
-trained on), from lag scans of the fs128_1020-64 broadband classifier (cnsp_datasets.align.scan.lag_scores).
+trained on), from lag scans of the fs128_1020-64 broadband classifier (nt_datasets.align.scan.lag_scores).
 
 Per trial: EEG prepared with the classifier's own steps (high-pass, interpolation onto the 64-channel 10-20 montage,
 128 Hz), envelope with its stimulus steps (Hilbert envelope + resampling; shipped envelopes skip the Hilbert step),
@@ -24,12 +24,12 @@ import numpy as np  # noqa: E402
 import torch  # noqa: E402
 from scipy.stats import zscore  # noqa: E402
 
-from cnsp_datasets.align.scan import lag_scores, peak_offset  # noqa: E402
-from cnsp_datasets.align.specs import load_classifier  # noqa: E402
-from cnsp_datasets.preprocess.base import get_stim_array  # noqa: E402
-from cnsp_datasets.preprocess.neural import ResampleNeural  # noqa: E402
-from cnsp_datasets.standardise.legacy_flat import FlatSourceV1  # noqa: E402
-from cnsp_datasets.standardise.format_dataset import get_adaptor_class  # noqa: E402
+from nt_datasets.align.scan import lag_scores, peak_offset  # noqa: E402
+from nt_datasets.align.specs import load_classifier  # noqa: E402
+from nt_datasets.preprocess.base import get_stim_array  # noqa: E402
+from nt_datasets.preprocess.neural import ResampleNeural  # noqa: E402
+from nt_datasets.standardise.legacy_flat import FlatSourceV1  # noqa: E402
+from nt_datasets.standardise.format_dataset import get_adaptor_class  # noqa: E402
 
 MODEL = "/home/gu08wuvu/cnsp_datasets/playground/accou2023/classifiers/fs128_1020-64_broadband.pt"
 T = "/data_storage/gu08wuvu/datasets/tmp/review"

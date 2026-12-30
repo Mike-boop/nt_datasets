@@ -12,9 +12,9 @@ cd ${CNSP_REPO:-/home/gu08wuvu/cnsp_datasets}
 export MNE_DONTWRITE_HOME=true
 echo "=== $d standardise start $(date) ${opts[*]}"
 rm -rf $R/$d/standardised
-/home/gu08wuvu/cnsp_datasets/.venv/bin/python -u -m cnsp_datasets.standardise.format_dataset "$d" "$R/$d/download" \
+/home/gu08wuvu/cnsp_datasets/.venv/bin/python -u -m nt_datasets.standardise.format_dataset "$d" "$R/$d/download" \
     "$R/$d/standardised" "${opts[@]}" > "$R/$d/standardise.log" 2>&1
 echo "=== $d standardise exit $? $(date)"
-/home/gu08wuvu/cnsp_datasets/.venv/bin/python -u -m cnsp_datasets.validate $d --standardised-dir $R/$d/standardised --n-subjects 0 \
+/home/gu08wuvu/cnsp_datasets/.venv/bin/python -u -m nt_datasets.validate $d --standardised-dir $R/$d/standardised --n-subjects 0 \
     --json $R/$d/validation.json --fig-dir $R/$d --reference average "$@" > $R/$d/validate.log 2>&1
 echo "=== $d validate exit $? $(date)"

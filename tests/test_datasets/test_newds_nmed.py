@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 from scipy.io import savemat
 
-from cnsp_datasets.datasets.nmed_base import adaptor as base
-from cnsp_datasets.datasets.nmed_base import clicks
+from nt_datasets.datasets.nmed_base import adaptor as base
+from nt_datasets.datasets.nmed_base import clicks
 
 DRIFT = -40e-6  # EEG samples per audio sample - 1
 
@@ -63,7 +63,7 @@ def test_clicks_missing_click_raises():
 
 @pytest.fixture
 def nmedh(tmp_path, monkeypatch):
-    from cnsp_datasets.datasets.kaneshiro2020 import adaptor as mod
+    from nt_datasets.datasets.kaneshiro2020 import adaptor as mod
     monkeypatch.setattr(mod, "SONGS", {s: (t, 44100 * 130) for s, (t, _) in mod.SONGS.items()})
     monkeypatch.setattr(mod.Kaneshiro2020Adaptor, "STIMULI", mod._stimuli())
     rng = np.random.default_rng(0)
@@ -135,7 +135,7 @@ def _write_v73(path, events, n_ms, rng):
 
 @pytest.fixture
 def nmedt(tmp_path, monkeypatch):
-    from cnsp_datasets.datasets.losorelli2017 import adaptor as mod
+    from nt_datasets.datasets.losorelli2017 import adaptor as mod
     monkeypatch.setattr(mod.Losorelli2017Adaptor, "STIMULI", {
         21: base.Stimulus("song01", 200.0, "listening", {"song": 1}, "test"),
         22: base.Stimulus("song02", 200.0, "listening", {"song": 2}, "test")})
@@ -162,7 +162,7 @@ def test_losorelli2017_v73_and_gap(nmedt):
 
 @pytest.fixture
 def nmede(tmp_path):
-    from cnsp_datasets.datasets.kaneshiro2024 import adaptor as mod
+    from nt_datasets.datasets.kaneshiro2024 import adaptor as mod
     rng = np.random.default_rng(3)
     ev = []
     t = 5_000
@@ -195,7 +195,7 @@ def test_kaneshiro2024_baselines_and_physio(nmede):
 
 def test_dauer2021_tremolo_audio_and_rereferenced(tmp_path, monkeypatch):
     import soundfile
-    from cnsp_datasets.datasets.dauer2021 import adaptor as mod
+    from nt_datasets.datasets.dauer2021 import adaptor as mod
     monkeypatch.setattr(mod.Dauer2021Adaptor, "STIMULI", {
         c: base.Stimulus(s.name, 70.0, s.condition, s.factors, "test") for c, s in mod.STIMULI.items()})
     monkeypatch.setattr(mod.Dauer2021Adaptor, "REREFERENCED", {("S11", "1"): "unknown"})

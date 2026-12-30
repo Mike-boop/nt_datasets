@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 import soundfile
 
-from cnsp_datasets.datasets.libribrain100.adaptor import LibriBrain100Adaptor, _audio_loader, _textgrid_loader
+from nt_datasets.datasets.libribrain100.adaptor import LibriBrain100Adaptor, _audio_loader, _textgrid_loader
 
 
 def test_h5_lookup(tmp_path):

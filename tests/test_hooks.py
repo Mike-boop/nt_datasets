@@ -44,8 +44,8 @@ def test_command_guard_blocks(cmd):
 @pytest.mark.parametrize("cmd", [
     "ps -eo pid,args | awk '/[p]attern/'",
     "pgrep -x cron",
-    "git add -- cnsp_datasets/datasets/x/adaptor.py",
-    "git add cnsp_datasets/x.py tests/y.py",
+    "git add -- nt_datasets/datasets/x/adaptor.py",
+    "git add nt_datasets/x.py tests/y.py",
     "echo done",
     "git commit -m 'Hooks: command_guard (pkill/pgrep -f, git add -A)'",
     "git commit -m 'docs: explain git push and secrets.json rules'",

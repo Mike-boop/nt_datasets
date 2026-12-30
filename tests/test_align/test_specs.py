@@ -3,8 +3,8 @@ import numpy as np
 import pytest
 import torch
 
-from cnsp_datasets.align.classifiers import SimilarityDetector
-from cnsp_datasets.align.specs import (
+from nt_datasets.align.classifiers import SimilarityDetector
+from nt_datasets.align.specs import (
     ClassifierSpec, CzLinkedMastoids, HighPassStimulus, MONTAGES, choose_spec, load_classifier, save_classifier,
 )
 
@@ -101,7 +101,7 @@ def test_choose_spec():
 
 
 def test_linked_mastoids_reference_and_rectified_stimulus():
-    from cnsp_datasets.align.specs import HalfWaveRectify, LinkedMastoidsReference
+    from nt_datasets.align.specs import HalfWaveRectify, LinkedMastoidsReference
     raw = _raw(MONTAGES["1020-26"], extra=["A1", "A2"])
     eeg, a1, a2 = raw.get_data(picks="eeg"), raw.get_data(picks=["A1"])[0], raw.get_data(picks=["A2"])[0]
     out = LinkedMastoidsReference(("A1", "A2")).run(raw)

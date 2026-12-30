@@ -1,7 +1,7 @@
 """Shared windowed xcorr fit (jehn2025_base.alignment.xcorr) on synthetic signals."""
 import numpy as np
 
-from cnsp_datasets.datasets.jehn2025_base.alignment.xcorr import window_fit
+from nt_datasets.datasets.jehn2025_base.alignment.xcorr import window_fit
 
 
 def test_window_fit_recovers_lag():

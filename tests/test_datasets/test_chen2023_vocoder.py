@@ -1,7 +1,7 @@
 import numpy as np
 from scipy.signal import butter, hilbert, sosfiltfilt
 
-from cnsp_datasets.datasets.chen2023.vocoder import BAND_ORDER, RANGE_HZ, greenwood_bands, vocode
+from nt_datasets.datasets.chen2023.vocoder import BAND_ORDER, RANGE_HZ, greenwood_bands, vocode
 
 
 def test_greenwood_edges():

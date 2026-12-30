@@ -16,7 +16,7 @@ As needed:
 - `docs/` (`docs/README.md`): the standard format, the alignment rules and the validation tiers (the spec).
 - `data_campaign/PLAN.md`: the campaign plan: agents and workflow, the explorer report template (`notes.md`),
   order of work, storage, Zenodo limits, future work and the second pass.
-- `cnsp_datasets/datasets/<name>/notes.md`: per-dataset findings; read it before touching an adaptor.
+- `nt_datasets/datasets/<name>/notes.md`: per-dataset findings; read it before touching an adaptor.
 
 ## Where things are
 - **Branches.**

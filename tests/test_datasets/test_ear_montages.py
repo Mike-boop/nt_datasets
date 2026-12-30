@@ -9,16 +9,16 @@ import pandas as pd
 import pytest
 from scipy.io import savemat
 
-from cnsp_datasets import reader
-from cnsp_datasets.datasets.fuglsang2020 import adaptor as fuglsang
-from cnsp_datasets.datasets.geirnaert2025 import adaptor as geirnaert
-from cnsp_datasets.datasets.holtze2021 import adaptor as holtze
-from cnsp_datasets.datasets.nguyen2025 import adaptor as nguyen
-from cnsp_datasets.datasets.zhang2025 import adaptor as zhang
-from cnsp_datasets.standardise import ear_templates as et
-from cnsp_datasets.standardise.default_sink import DefaultSink
-from cnsp_datasets.standardise.provenance import provenance
-from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
+from nt_datasets import reader
+from nt_datasets.datasets.fuglsang2020 import adaptor as fuglsang
+from nt_datasets.datasets.geirnaert2025 import adaptor as geirnaert
+from nt_datasets.datasets.holtze2021 import adaptor as holtze
+from nt_datasets.datasets.nguyen2025 import adaptor as nguyen
+from nt_datasets.datasets.zhang2025 import adaptor as zhang
+from nt_datasets.standardise import ear_templates as et
+from nt_datasets.standardise.default_sink import DefaultSink
+from nt_datasets.standardise.provenance import provenance
+from nt_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 FS = 100.0
 

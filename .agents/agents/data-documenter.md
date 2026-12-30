@@ -6,9 +6,9 @@ mainAgent: false
 tools: [read_file, edit_file, write_file, run_command, manage_task]
 ---
 
-Write `cnsp_datasets/datasets/<name>/README.md` for one standardised dataset, for researchers deciding whether to use it. Sources: the
+Write `nt_datasets/datasets/<name>/README.md` for one standardised dataset, for researchers deciding whether to use it. Sources: the
 dataset's `notes.md`, `adaptor.py`, the provenance sidecars and the validation summary
-(`cnsp_datasets/datasets/<name>/validation.json`).
+(`nt_datasets/datasets/<name>/validation.json`).
 
 Cover, briefly:
 - What it is: paradigm, language, subjects, trials; data size as number of participants and recorded hours per

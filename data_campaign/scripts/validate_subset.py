@@ -6,8 +6,8 @@ e.g.   validate_subset.py libribrain100 DIR OUT meg low,mlr "r.subject <= 12" 2
 import json, os, sys
 sys.path.insert(0, "/home/gu08wuvu/cnsp_datasets")
 os.environ.setdefault("MNE_DONTWRITE_HOME", "true")
-from cnsp_datasets.standardise.format_dataset import get_adaptor_class
-from cnsp_datasets.validate import group_by_subject, report, validate
+from nt_datasets.standardise.format_dataset import get_adaptor_class
+from nt_datasets.validate import group_by_subject, report, validate
 
 name, ddir, out, picks, tiers, flt = sys.argv[1:7]
 n_jobs = int(sys.argv[7]) if len(sys.argv) > 7 else 2

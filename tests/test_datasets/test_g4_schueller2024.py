@@ -6,8 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cnsp_datasets.datasets.schueller2024 import adaptor as mod
-from cnsp_datasets.datasets.schueller2024.adaptor import subject_rows
+from nt_datasets.datasets.schueller2024 import adaptor as mod
+from nt_datasets.datasets.schueller2024.adaptor import subject_rows
 
 
 def _table(drift_b=9.0):

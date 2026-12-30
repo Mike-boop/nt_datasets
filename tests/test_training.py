@@ -6,14 +6,14 @@ import numpy as np
 import pytest
 from mne.io.constants import FIFF
 
-from cnsp_datasets import reader
-from cnsp_datasets.preprocess import Cochleogram, Resample
-from cnsp_datasets.preprocess.neural.sensors import SensorPositions, choose_template, classify_eeg
-from cnsp_datasets.preprocess.pipeline import resample_array, resample_plan
-from cnsp_datasets.preprocess.training import TrainingConfig, main, prepare_training_dataset
-from cnsp_datasets.standardise.default_sink import DefaultSink
-from cnsp_datasets.standardise.provenance import provenance
-from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
+from nt_datasets import reader
+from nt_datasets.preprocess import Cochleogram, Resample
+from nt_datasets.preprocess.neural.sensors import SensorPositions, choose_template, classify_eeg
+from nt_datasets.preprocess.pipeline import resample_array, resample_plan
+from nt_datasets.preprocess.training import TrainingConfig, main, prepare_training_dataset
+from nt_datasets.standardise.default_sink import DefaultSink
+from nt_datasets.standardise.provenance import provenance
+from nt_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 EEG_NAMES = ["Fz", "Cz", "Pz", "Oz", "C3", "C4"]
 

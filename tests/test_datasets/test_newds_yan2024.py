@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from scipy.io import savemat
 
-from cnsp_datasets.datasets.yan2024 import adaptor as mod
+from nt_datasets.datasets.yan2024 import adaptor as mod
 
 SCALP = [*mne.channels.make_standard_montage("standard_1005").ch_names[:59], "ECG", "HEOR", "HEOL", "VEOU", "VEOL"]
 T = 2.0  # trial length in the fake release (s)

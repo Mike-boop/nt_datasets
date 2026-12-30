@@ -2,7 +2,7 @@
 
 ## Files on disk (default format, 2026-11-26)
 One standardised format, BIDS-shaped, written by `standardise/default_sink.py` (`DefaultSink`, the default of
-`format_dataset`) and read by `cnsp_datasets/reader.py`. Layout and rules are in the module docstring; in short:
+`format_dataset`) and read by `nt_datasets/reader.py`. Layout and rules are in the module docstring; in short:
 - one file per trial, the trial being the BIDS `run`:
   `sub-<sub>/ses-<ses>/<datatype>/sub-<sub>_ses-<ses>_task-<task>[_acq-<montage>]_run-<trial>_<datatype>.<ext>`;
   EEG/iEEG as BrainVision (float32, pybv; the electrode layout is also written into the `.vhdr` `[Coordinates]`
@@ -25,7 +25,7 @@ One standardised format, BIDS-shaped, written by `standardise/default_sink.py` (
   TextGrids, text) in `/derivatives/cnsp_features/<modality>/<feature>/`; `stimuli.tsv` lists every file with fs,
   length, sha1; names are percent-encoded where needed, and two stimuli can never share a file;
 - `dataset_description.json` carries the adaptor options, the git commit and the dataset.json metadata.
-`cnsp_datasets.reader.read_dataset(root)` returns one row per trial file with MultiIndex columns grouped for
+`nt_datasets.reader.read_dataset(root)` returns one row per trial file with MultiIndex columns grouped for
 filtering: `trial` (subject, session, run, task, acq, datatype, neural_path, sfreq, bads, stimuli, ...),
 `condition` (label + one column per factor, typed from scans.json; vocabulary in `standardise/factors.py`),
 `provenance` (whatever the adaptor recorded), and one group per

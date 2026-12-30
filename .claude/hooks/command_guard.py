@@ -20,11 +20,11 @@ import sys
 REVIEW = "/data_storage/gu08wuvu/datasets/tmp/review"
 ZENODO_FLAG = os.path.join(REVIEW, "ZENODO_BLOCKED")
 LOCAL_DATASETS_DIR = os.path.normpath(
-    os.path.join(os.path.dirname(__file__), "..", "..", "cnsp_datasets", "datasets")
+    os.path.join(os.path.dirname(__file__), "..", "..", "nt_datasets", "datasets")
 )
 DATASETS_DIRS = (
     LOCAL_DATASETS_DIR,
-    "/home/gu08wuvu/cnsp_datasets/cnsp_datasets/datasets",  # one dataset.json per dataset folder
+    "/home/gu08wuvu/cnsp_datasets/nt_datasets/datasets",  # one dataset.json per dataset folder
 )
 
 # Only where the word starts a command (line start, after ; & | `, `$(`, `!`, or a shell keyword), so commit messages
@@ -140,7 +140,7 @@ def check(cmd, mode="claude"):
         block(f"Blocked: command contains what looks like a {secret_label}. Never pass or log secrets.", mode)
     scanned = _mask_non_shell_quotes(cmd)
     if SECRET_FILE_READ.search(scanned):
-        block("Blocked: never print or cat secrets.json or api_keys.json; use cnsp_datasets.config.get_secret().", mode)
+        block("Blocked: never print or cat secrets.json or api_keys.json; use nt_datasets.config.get_secret().", mode)
     if KILL.search(scanned):
         block("Blocked: `pkill -f`/`pgrep -f` can match this tool's own shell. Find the PID with "
               "`ps -eo pid,args | awk '/[p]attern/'` and kill it by PID.", mode)

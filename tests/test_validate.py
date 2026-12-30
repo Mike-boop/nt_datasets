@@ -2,10 +2,10 @@ import mne
 import numpy as np
 from scipy.signal import resample_poly
 
-from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
-from cnsp_datasets.validate import group_by_subject, validate
-from cnsp_datasets.validate.load import stimulus_feature
-from cnsp_datasets.validate.models import peak_shift
+from nt_datasets.standardise.trial_record import StimulusRecord, TrialRecord
+from nt_datasets.validate import group_by_subject, validate
+from nt_datasets.validate.load import stimulus_feature
+from nt_datasets.validate.models import peak_shift
 
 FS_AUDIO, FS, DUR = 8000, 1000, 40
 
@@ -86,7 +86,7 @@ def test_load_neural_excludes_bads():
     """Bad channels are left out of the picks and of the average reference."""
     import mne
     from types import SimpleNamespace
-    from cnsp_datasets.validate.load import load_neural
+    from nt_datasets.validate.load import load_neural
     data = np.vstack([np.ones(100), 3 * np.ones(100), np.zeros(100)])  # C is a dead (all-zero) channel
     raw = mne.io.RawArray(data, mne.create_info(["A", "B", "C"], 100.0, "eeg"), verbose=False)
     raw.info["bads"] = ["C"]
@@ -112,7 +112,7 @@ def test_peak_shift_interior_and_edge():
 
 
 def test_score_from_statistics_equals_prediction_correlation():
-    from cnsp_datasets.validate.models import autocorr, convolve, corr, score, xcorr
+    from nt_datasets.validate.models import autocorr, convolve, corr, score, xcorr
     rng = np.random.default_rng(1)
     n, lags = 5003, np.arange(-13, 40)  # odd length: the padded FFT path
     s = np.convolve(rng.standard_normal(n), np.ones(5), "same") + 0.3  # non-zero mean
@@ -124,7 +124,7 @@ def test_score_from_statistics_equals_prediction_correlation():
 
 
 def test_circular_xcorr_matches_np_roll():
-    from cnsp_datasets.validate.models import xcorr
+    from nt_datasets.validate.models import xcorr
     rng = np.random.default_rng(2)
     for n in (997, 1024):  # prime (padded and folded) and fast lengths
         x, s = rng.standard_normal((2, n)), rng.standard_normal(n)
@@ -134,7 +134,7 @@ def test_circular_xcorr_matches_np_roll():
 
 
 def test_known_trf_is_recovered_by_both_solvers():
-    from cnsp_datasets.validate.models import autocorr, convolve, forward_trf, xcorr
+    from nt_datasets.validate.models import autocorr, convolve, forward_trf, xcorr
     rng = np.random.default_rng(3)
     n, fs = 64 * 600, 64
     lags = np.arange(round(-0.2 * fs), round(0.6 * fs) + 1)
@@ -151,7 +151,7 @@ def test_known_trf_is_recovered_by_both_solvers():
 def test_coherence_matches_scipy_and_a_known_linear_system():
     """|coherency|^2 equals scipy's Welch coherence; for y = h * x + noise it follows |H|^2 Sxx / Syy."""
     from scipy.signal import coherence as msc, lfilter
-    from cnsp_datasets.validate.coherence import COH, trial_coherency
+    from nt_datasets.validate.coherence import COH, trial_coherency
     rng = np.random.default_rng(4)
     fs, n = 128, 128 * 600
     x = rng.standard_normal(n)
@@ -168,7 +168,7 @@ def test_coherence_matches_scipy_and_a_known_linear_system():
 
 
 def test_coherence_is_reported_and_trfs_saved(tmp_path):
-    from cnsp_datasets.validate import report
+    from nt_datasets.validate import report
     result = validate(group_by_subject(_records(n_subjects=2)), picks="eeg", n_jobs=2,
                       tiers=["low", "mlr", "coherence"], save_trfs=True)
     s = result["summary"]
@@ -195,7 +195,7 @@ def test_low_tier_nulls_do_not_depend_on_other_tiers():
 
 
 def test_all_shifts_equals_shifted_cross():
-    from cnsp_datasets.validate.coherence import all_shifts, shifted_cross
+    from nt_datasets.validate.coherence import all_shifts, shifted_cross
     rng = np.random.default_rng(5)
     S = rng.standard_normal((7, 23)) + 1j * rng.standard_normal((7, 23))
     X = rng.standard_normal((7, 23, 3)) + 1j * rng.standard_normal((7, 23, 3))
@@ -206,7 +206,7 @@ def test_all_shifts_equals_shifted_cross():
 
 def _shifts(fs, n, seed, cfg):
     """The window count and the null shifts trial_coherency draws with this seed."""
-    from cnsp_datasets.validate.coherence import COH
+    from nt_datasets.validate.coherence import COH
     nperseg = round(COH["window"] * fs)
     hop = nperseg - round(COH["overlap"] * nperseg)
     n_frames = 1 + (n - nperseg) // hop
@@ -228,7 +228,7 @@ def _bursts(rng, fs=128, n=128 * 300, starts=(40, 150, 260)):
 
 def test_coherence_rejection_matches_reference_and_never_reuses_rejected_windows():
     """Fast masked nulls equal the direct pair-wise computation: rejected windows never enter any shift."""
-    from cnsp_datasets.validate.coherence import (COH, keep_windows, masked_shifted_coherency, trial_coherency,
+    from nt_datasets.validate.coherence import (COH, keep_windows, masked_shifted_coherency, trial_coherency,
                                                   windowed_fft)
     fs = 128
     x, y = _bursts(np.random.default_rng(6), fs)
@@ -254,8 +254,8 @@ def test_coherence_rejection_removes_spurious_outlier_coherence():
     A few loud windows in both signals create coherence far above the shift null; rejection removes most of it (the
     windows that only touch a burst's edge stay below the threshold and leave a small residue).
     """
-    from cnsp_datasets.validate.coherence import COH, trial_coherency
-    from cnsp_datasets.validate.models import p_value
+    from nt_datasets.validate.coherence import COH, trial_coherency
+    from nt_datasets.validate.models import p_value
     x, y = _bursts(np.random.default_rng(7))
     res = {}
     for key, cfg in (("off", {**COH, "reject_neural": None, "reject_stim": None}), ("on", COH)):
@@ -270,7 +270,7 @@ def test_coherence_rejection_leaves_a_genuine_linear_system_unchanged():
     """Speech-like power fluctuations (up to ~4x) are not rejected: the coherency equals the unrejected one."""
     from scipy.signal import lfilter
 
-    from cnsp_datasets.validate.coherence import COH, trial_coherency
+    from nt_datasets.validate.coherence import COH, trial_coherency
     rng = np.random.default_rng(8)
     fs, n = 128, 128 * 400
     slow = np.repeat(0.5 + 1.5 * rng.random(n // (2 * fs) + 1), 2 * fs)[:n]  # amplitude 0.5-2 in 2 s steps
@@ -286,9 +286,9 @@ def test_coherence_rejection_leaves_a_genuine_linear_system_unchanged():
 
 def test_offset_against_a_template_recovers_a_known_shift(tmp_path):
     import json
-    from cnsp_datasets.validate import report
-    from cnsp_datasets.validate.make_templates import build
-    from cnsp_datasets.validate.offset import offsets
+    from nt_datasets.validate import report
+    from nt_datasets.validate.make_templates import build
+    from nt_datasets.validate.offset import offsets
     tiers = ["low", "brainstem"]
     ref = validate(group_by_subject(_records(n_subjects=3)), picks="eeg", n_jobs=3, tiers=tiers)
     report.save(ref, tmp_path / "ref.json")
@@ -308,7 +308,7 @@ def test_offset_against_a_template_recovers_a_known_shift(tmp_path):
 
 
 def test_drift_within_and_across_trials():
-    from cnsp_datasets.validate.offset import drift, subject_drift
+    from nt_datasets.validate.offset import drift, subject_drift
     trials = [dict(session=1, trial=i, neural_s=600.0, offset_s=0.001 + 20e-6 * (300 + 600 * i)) for i in range(6)]
     sub = dict(subject=1, low=dict(drift_ppm=[18.0, 22.0, 20.0, 19.0, None]), trials=trials)
     d = subject_drift(sub)
@@ -321,7 +321,7 @@ def test_drift_within_and_across_trials():
 
 
 def test_hf_coherence_grand_trf_and_four_panel_figure(tmp_path):
-    from cnsp_datasets.validate import report
+    from nt_datasets.validate import report
     result = validate(group_by_subject(_records(n_subjects=2)), picks="eeg", n_jobs=2,
                       tiers=["low", "mlr", "brainstem", "coherence", "coherence_hf"])
     s = result["summary"]
@@ -355,7 +355,7 @@ def _smooth_eeg(bads, positions=True):
 
 
 def test_bads_are_interpolated_so_trials_keep_the_same_channels():
-    from cnsp_datasets.validate.load import load_neural
+    from nt_datasets.validate.load import load_neural
     a = load_neural(_Rec(lambda: _smooth_eeg(["Cz"])), "eeg")
     b = load_neural(_Rec(lambda: _smooth_eeg(["P3", "F4"])), "eeg")
     assert a.ch_names == b.ch_names and len(a.ch_names) == 10 and not a.info["bads"]
@@ -365,7 +365,7 @@ def test_bads_are_interpolated_so_trials_keep_the_same_channels():
 
 
 def test_bads_without_positions_are_left_out_as_before():
-    from cnsp_datasets.validate.load import load_neural
+    from nt_datasets.validate.load import load_neural
     raw = load_neural(_Rec(lambda: _smooth_eeg(["Cz"], positions=False)), "eeg")
     assert "Cz" not in raw.ch_names and len(raw.ch_names) == 9
     off = load_neural(_Rec(lambda: _smooth_eeg(["Cz"])), "eeg", interpolate=False)
@@ -387,7 +387,7 @@ def test_unpositioned_bads_fall_back_to_the_subject_union():
     """Bads that cannot be interpolated (no positions) are merged over the subject, so trials keep one channel set."""
     import mne
     from types import SimpleNamespace
-    from cnsp_datasets.validate.load import load_neural
+    from nt_datasets.validate.load import load_neural
     info = mne.create_info(["A", "B", "C", "D"], 100.0, "eeg")  # no positions: no interpolation
     rng = np.random.default_rng(0)
     trials = []
@@ -400,7 +400,7 @@ def test_unpositioned_bads_fall_back_to_the_subject_union():
 
 
 def test_cli_selection_by_ns_type_session_and_condition():
-    from cnsp_datasets.validate.__main__ import select
+    from nt_datasets.validate.__main__ import select
     from types import SimpleNamespace as N
     recs = [N(ns_type=t, session=s, condition=c) for t in ("eeg", "ear-eeg") for s in (1, 2, 4) for c in ("story", "rep")]
     assert len(list(select(recs, "ear-eeg"))) == 6
@@ -420,7 +420,7 @@ def test_empty_dataset_is_refused():
 
 
 def test_nan_statistic_never_passes():
-    from cnsp_datasets.validate.models import p_value
+    from nt_datasets.validate.models import p_value
     assert p_value(float("nan"), [0.1, 0.2, 0.3]) == 1.0
 
 
@@ -438,14 +438,14 @@ def _tier_subject(peak_lag_s, pre=1.0, fs_hf=1000, modality="eeg"):
 
 
 def test_tier_artefact_flags_zero_ms_and_pre_stimulus_responses():
-    from cnsp_datasets.validate.checks import tier_summaries
+    from nt_datasets.validate.checks import tier_summaries
     assert not tier_summaries([_tier_subject(0.006)])["brainstem"]["artefact"]  # wave V-like, 6 ms
     assert tier_summaries([_tier_subject(0.0)])["brainstem"]["artefact"]  # stimulus pickup at 0 ms
     assert tier_summaries([_tier_subject(0.006, pre=3.0)])["brainstem"]["artefact"]  # response before the sound
 
 
 def test_retier_drops_low_rate_nan_and_artefact_tiers():
-    from cnsp_datasets.validate.checks import retier
+    from nt_datasets.validate.checks import retier
     for subject, expected in ((_tier_subject(0.006, fs_hf=100), "low"), (_tier_subject(0.0), "mlr"),
                               (_tier_subject(0.006), "brainstem")):
         result = dict(config=dict(tiers=["low", "mlr", "brainstem"]), subjects=[subject],
@@ -463,7 +463,7 @@ def test_single_long_trial_is_cut_into_cv_segments():
     records = [r for r in _records(n_subjects=1, n_trials=1)]
     res = validate(group_by_subject(records), picks="eeg", n_jobs=1, tiers=["low"])
     assert "low" not in res["subjects"][0]  # 40 s: too short for two 60 s segments, no cross-validation
-    from cnsp_datasets.validate.checks import LOW, segments
+    from nt_datasets.validate.checks import LOW, segments
     x, s = np.zeros((2, 64 * 300)), np.zeros(64 * 300)
     xs, ss, names = segments(x, s, "a", 64)
     assert len(xs) == LOW["n_folds"] and sum(v.shape[1] for v in xs) == 64 * 300 and names == ["a"] * 5
@@ -472,7 +472,7 @@ def test_single_long_trial_is_cut_into_cv_segments():
 def test_trials_with_every_channel_bad_are_skipped_with_a_message(capsys):
     """A montage whose channels are all bad (nguyen2025 / geirnaert2025 ear-EEG) is skipped, not an MNE pick error."""
     import pytest
-    from cnsp_datasets.validate.load import NoGoodChannels, load_neural
+    from nt_datasets.validate.load import NoGoodChannels, load_neural
     with pytest.raises(NoGoodChannels, match="all 10 channels picked by 'eeg' are bad"):
         load_neural(_Rec(lambda: _smooth_eeg(_smooth_eeg([]).ch_names, positions=False)), "eeg")
     records = _records(n_subjects=2)

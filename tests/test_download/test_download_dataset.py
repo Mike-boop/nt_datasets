@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import pytest
 
-from cnsp_datasets.download.download_dataset import load_registry, Dataset, _gather
+from nt_datasets.download.download_dataset import load_registry, Dataset, _gather
 
 
 MINIMAL_REGISTRY = {
@@ -82,23 +82,23 @@ class TestResolveDownloadables:
 
     def test_raises_when_no_files_resolved(self):
         ds = Dataset(key="x", source="zenodo", identifiers=["10.5281/zenodo.0"], description="")
-        with patch("cnsp_datasets.download.download_helpers.doi_to_downloadables_zenodo", return_value=[]):
+        with patch("nt_datasets.download.download_helpers.doi_to_downloadables_zenodo", return_value=[]):
             with pytest.raises(RuntimeError, match="No files"):
                 ds.resolve_downloadables()
 
     def test_routes_to_correct_helper(self):
         helpers = {
-            "zenodo": "cnsp_datasets.download.download_helpers.doi_to_downloadables_zenodo",
-            "osf": "cnsp_datasets.download.download_helpers.doi_to_downloadables_osf",
-            "dryad": "cnsp_datasets.download.download_helpers.doi_to_downloadables_dryad",
-            "dataverse": "cnsp_datasets.download.download_helpers.doi_to_downloadables_dataverse",
-            "openneuro": "cnsp_datasets.download.download_helpers.doi_to_downloadables_openneuro",
-            "deepblue": "cnsp_datasets.download.download_helpers.id_to_downloadables_deepblue",
-            "drum": "cnsp_datasets.download.download_helpers.id_to_downloadables_drum",
-            "eprints": "cnsp_datasets.download.download_helpers.id_to_downloadables_eprints",
-            "gitlab_lfs": "cnsp_datasets.download.download_helpers.id_to_downloadables_gitlab_lfs",
-            "github": "cnsp_datasets.download.download_helpers.id_to_downloadables_github",
-            "sdr": "cnsp_datasets.download.download_helpers.id_to_downloadables_sdr",
+            "zenodo": "nt_datasets.download.download_helpers.doi_to_downloadables_zenodo",
+            "osf": "nt_datasets.download.download_helpers.doi_to_downloadables_osf",
+            "dryad": "nt_datasets.download.download_helpers.doi_to_downloadables_dryad",
+            "dataverse": "nt_datasets.download.download_helpers.doi_to_downloadables_dataverse",
+            "openneuro": "nt_datasets.download.download_helpers.doi_to_downloadables_openneuro",
+            "deepblue": "nt_datasets.download.download_helpers.id_to_downloadables_deepblue",
+            "drum": "nt_datasets.download.download_helpers.id_to_downloadables_drum",
+            "eprints": "nt_datasets.download.download_helpers.id_to_downloadables_eprints",
+            "gitlab_lfs": "nt_datasets.download.download_helpers.id_to_downloadables_gitlab_lfs",
+            "github": "nt_datasets.download.download_helpers.id_to_downloadables_github",
+            "sdr": "nt_datasets.download.download_helpers.id_to_downloadables_sdr",
         }
         dummy_file = [{"url": "http://x.com/f", "name": "f.mat", "checksum": None}]
 
@@ -113,11 +113,11 @@ class TestResolveDownloadables:
 # ── download_dataset (integration-ish) ───────────────────────────────────────
 
 def _dd_module():
-    # cnsp_datasets.download.__init__ re-exports the function `download_dataset` under the
+    # nt_datasets.download.__init__ re-exports the function `download_dataset` under the
     # same name as the submodule, shadowing it in the package namespace. `import ... as`
     # walks parent attributes and hits the function. importlib bypasses that.
     import importlib
-    return importlib.import_module("cnsp_datasets.download.download_dataset")
+    return importlib.import_module("nt_datasets.download.download_dataset")
 
 
 class TestDownloadDataset:
@@ -162,7 +162,7 @@ class TestDownloadDataset:
 def test_download_dataset_extra_filters(tmp_path, monkeypatch):
     """include/exclude given to download_dataset filter on top of the registry entry."""
     import importlib
-    dd = importlib.import_module("cnsp_datasets.download.download_dataset")  # the package exports a same-named function
+    dd = importlib.import_module("nt_datasets.download.download_dataset")  # the package exports a same-named function
     files = [{"name": n, "url": "u", "checksum": None} for n in
              ("README", "sub-01/meg/a.fif", "sub-07/meg/b.fif", "sub-12/meg/c.fif")]
     monkeypatch.setattr(dd.Dataset, "resolve_downloadables", lambda self: files)
@@ -178,7 +178,7 @@ def test_download_dataset_extra_filters(tmp_path, monkeypatch):
 ])
 def test_max_workers_capped_per_source(tmp_path, monkeypatch, source, requested, expected):
     import importlib
-    dd = importlib.import_module("cnsp_datasets.download.download_dataset")
+    dd = importlib.import_module("nt_datasets.download.download_dataset")
     monkeypatch.setattr(dd, "load_registry", lambda path=None: {"x": dd.Dataset("x", source, ["id"], "")})
     monkeypatch.setattr(dd.Dataset, "resolve_downloadables", lambda self: [])
     workers = []
@@ -193,7 +193,7 @@ def test_max_workers_capped_per_source(tmp_path, monkeypatch, source, requested,
 ])
 def test_read_timeout_per_source(tmp_path, monkeypatch, source, requested, expected):
     import importlib
-    dd = importlib.import_module("cnsp_datasets.download.download_dataset")
+    dd = importlib.import_module("nt_datasets.download.download_dataset")
     monkeypatch.setattr(dd, "load_registry", lambda path=None: {"x": dd.Dataset("x", source, ["id"], "")})
     monkeypatch.setattr(dd.Dataset, "resolve_downloadables", lambda self: [])
     timeouts = []
@@ -205,7 +205,7 @@ def test_read_timeout_per_source(tmp_path, monkeypatch, source, requested, expec
 
 def test_registry_include_exclude(monkeypatch):
     import importlib
-    dd = importlib.import_module("cnsp_datasets.download.download_dataset")
+    dd = importlib.import_module("nt_datasets.download.download_dataset")
     files = [{"name": n, "url": "u", "checksum": None} for n in ("a/x.wav", "a/y.txt", "b/z.wav")]
     monkeypatch.setattr(dd.Dataset, "_resolve", lambda self: files)
     ds = dd.Dataset("x", "radboud_rdr", ["id"], "", include=["*.wav"], exclude=["b/*"])

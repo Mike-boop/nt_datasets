@@ -68,7 +68,7 @@ stay marked there.
    (`pooled_ms`) with a 95 % bootstrap CI over subjects (1000 resamples, `ci95_ms`), and as the median of the
    subject lags, separately per modality and per template.
 
-   Templates (`validate/templates.json`, built by `python -m cnsp_datasets.validate.make_templates
+   Templates (`validate/templates.json`, built by `python -m nt_datasets.validate.make_templates
    name=validation.json ...` from run-2 validations): **accou2023** (EEG, average reference; onsets and drift from
    hardware, grade `good`; the user's alignment reference) and **schueller2024** (MEG magnetometers;
    hardware-verified onsets including the stated 6 ms tube delay). Every dataset is compared with both; a template
@@ -76,7 +76,7 @@ stay marked there.
    so the curve shapes differ). The offset measures response latency against the reference, not only timing
    error: speech in noise, children, music, attention and different stimulus features shift it too, and the
    0.5–8 Hz estimate is coarse (broad GFP curves; tens of ms). Use the 30–250 Hz estimate for timing where it
-   exists, and compare within a modality. `python -m cnsp_datasets.validate.offset validation.json [--write]
+   exists, and compare within a modality. `python -m nt_datasets.validate.offset validation.json [--write]
    [--fig-dir DIR]` recomputes it (and the drift) for an existing result.
 
 8. **Drift (summary `drift`).** Per subject, from the low tier's per-trial offsets:
@@ -106,7 +106,7 @@ in the ladder) when the subject-mean 30-250 Hz GFP (relative to its null median)
 the latency window with a peak ≥ 2, or already reaches 2 before the stimulus (−10..−2 ms): stimulus pickup (armeni2022,
 gwilliams2023 MEG) and the cochlear-implant artefact (jehn2025_ci). The mlr tier is not checked this way (the
 zero-phase 30-60 Hz filter smears a strong early response to 0 ms). `summary.<tier>` reports `zero_ms_ratio`,
-`zero_ms_peak`, `pre_stimulus_peak` and `artefact`. `python -m cnsp_datasets.validate.offset validation.json --retier
+`zero_ms_peak`, `pre_stimulus_peak` and `artefact`. `python -m nt_datasets.validate.offset validation.json --retier
 --write` applies these rules to an existing result from its per-subject statistics (the earlier labels are kept under
 `summary.pre_retier`, the rules under `summary.retiered`).
 

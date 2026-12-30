@@ -5,10 +5,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cnsp_datasets import reader
-from cnsp_datasets.standardise import default_sink as ds
-from cnsp_datasets.standardise.provenance import provenance
-from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
+from nt_datasets import reader
+from nt_datasets.standardise import default_sink as ds
+from nt_datasets.standardise.provenance import provenance
+from nt_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 FS = 500.0
 
@@ -194,7 +194,7 @@ def test_stimulus_written_once_and_not_reloaded(tmp_path, feature, data, ext):
 
 
 def test_format_dataset_uses_the_default_sink_and_dataset_task(tmp_path, monkeypatch):
-    from cnsp_datasets.standardise import format_dataset as fd
+    from nt_datasets.standardise import format_dataset as fd
     stim = StimulusRecord("audio", "s", lambda: {"fs": 100, "data": np.zeros((1, 10))})
 
     class Adaptor:
@@ -388,7 +388,7 @@ def test_brainvision_header_carries_the_layout(tmp_path):
     _write(tmp_path)
     vhdr = next((tmp_path / "sub-007/ses-001/eeg").glob("*_run-001_eeg.vhdr"))
     assert "[Coordinates]" in vhdr.read_text()
-    plain = mne.io.read_raw_brainvision(vhdr, verbose="ERROR")  # no cnsp_datasets reader involved
+    plain = mne.io.read_raw_brainvision(vhdr, verbose="ERROR")  # no nt_datasets reader involved
     orig = _eeg()
     for name in ("Fz", "Cz", "Pz"):
         i, j = plain.ch_names.index(name), orig.ch_names.index(name)

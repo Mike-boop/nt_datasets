@@ -1,6 +1,7 @@
 import json
+from pathlib import Path
 
-from cnsp_datasets import config
+from nt_datasets import config
 
 
 def test_environment_wins_then_file_then_legacy_key(tmp_path, monkeypatch):
@@ -15,6 +16,29 @@ def test_environment_wins_then_file_then_legacy_key(tmp_path, monkeypatch):
     assert config.get_secret("DRYAD_TOKEN") is None
     monkeypatch.setenv("HF_TOKEN", "from-env")
     assert config.get_secret("HF_TOKEN") == "from-env"
+
+
+def test_user_config_prefers_new_directory_and_falls_back_per_file(tmp_path, monkeypatch):
+    current = tmp_path / "nt_datasets"
+    legacy = tmp_path / "cnsp_datasets"
+    current.mkdir()
+    legacy.mkdir()
+    monkeypatch.setattr(config, "USER_DIR", current)
+    monkeypatch.setattr(config, "REPO_ROOT", tmp_path)
+    for key in ("CNSP_PATHS", "CNSP_SECRETS", "CNSP_IFADV_DIR", "HF_TOKEN"):
+        monkeypatch.delenv(key, raising=False)
+
+    (tmp_path / "paths.json").write_text('{"CNSP_IFADV_DIR": "repo"}')
+    (legacy / "paths.json").write_text('{"CNSP_IFADV_DIR": "old"}')
+    assert config.get_path("CNSP_IFADV_DIR") == Path("old")
+    (current / "paths.json").write_text('{"CNSP_IFADV_DIR": "new"}')
+    assert config.get_path("CNSP_IFADV_DIR") == Path("new")
+    secrets = legacy / "secrets.json"
+    secrets.write_text('{"HF_TOKEN": "legacy"}')
+    secrets.chmod(0o600)
+    assert config.get_secret("HF_TOKEN") == "legacy"
+    monkeypatch.setenv("CNSP_PATHS", str(tmp_path / "paths.json"))
+    assert config.get_path("CNSP_IFADV_DIR") == Path("repo")
 
 
 def test_paths_and_required(tmp_path, monkeypatch):

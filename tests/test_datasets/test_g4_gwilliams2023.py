@@ -1,7 +1,7 @@
 """gwilliams2023: option check and TextGrid from the word/phoneme events (synthetic)."""
 import pytest
 
-from cnsp_datasets.datasets.gwilliams2023.adaptor import Gwilliams2023Adaptor
+from nt_datasets.datasets.gwilliams2023.adaptor import Gwilliams2023Adaptor
 
 
 def test_onset_option(tmp_path):

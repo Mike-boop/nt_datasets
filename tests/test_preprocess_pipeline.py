@@ -5,14 +5,14 @@ import mne
 import numpy as np
 import pytest
 
-from cnsp_datasets import reader
-from cnsp_datasets.preprocess import (Bandpass, Compress, GammatoneEnvelope, HilbertEnvelope, OnsetEnvelope,
+from nt_datasets import reader
+from nt_datasets.preprocess import (Bandpass, Compress, GammatoneEnvelope, HilbertEnvelope, OnsetEnvelope,
                                       Pipeline, Reference, Resample, ResampleStimulus, apply_preproc_pipeline,
                                       match_length, preprocess_dataset)
-from cnsp_datasets.preprocess.pipeline import resample_array
-from cnsp_datasets.standardise.default_sink import DefaultSink
-from cnsp_datasets.standardise.provenance import provenance
-from cnsp_datasets.standardise.trial_record import StimulusRecord, TrialRecord
+from nt_datasets.preprocess.pipeline import resample_array
+from nt_datasets.standardise.default_sink import DefaultSink
+from nt_datasets.standardise.provenance import provenance
+from nt_datasets.standardise.trial_record import StimulusRecord, TrialRecord
 
 FS = 1000.0
 
@@ -84,7 +84,7 @@ def test_bandpass_is_identical_on_eeg_and_features():
     rec = pipe(_record())
     eeg = rec.neural_data.get_data(picks=["Fz"])[0]
     x = np.sin(2 * np.pi * 3 * np.arange(4000) / FS) * 1e-6
-    from cnsp_datasets.preprocess.pipeline import bandpass_array
+    from nt_datasets.preprocess.pipeline import bandpass_array
     assert np.allclose(eeg, bandpass_array(resample_array(x, FS, 100), 100, 1, 8, 4), atol=1e-15)
     assert rec.neural_data.info["highpass"] == 1 and rec.neural_data.info["lowpass"] == 8
 
