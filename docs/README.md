@@ -28,7 +28,7 @@ this spec to dataset after dataset is in `data_campaign/`.
 **Out (for now)**
 - Anatomy and source localisation (`AnatRecord` stays, unused).
 - CND output: removed (2026-11-26); third parties can convert from the default format.
-- Applying brain-based alignment (DNN, TRF, decoders) in adaptors by default, except when a dataset is unusable
+- Applying brain-based alignment (DNN, TRF, decoders) in adaptors by default, except when a dataset is otherwise unusable
   without it (`ALIGNMENT.md`, "Brain-based corrections"). Otherwise `nt_datasets/align/` is used to check timing and,
   for poorly aligned data, to estimate onsets/drift that are documented (json/csv in the dataset folder), not
   applied.
